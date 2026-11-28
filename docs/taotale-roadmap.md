@@ -96,7 +96,7 @@ The diagram shows a recommended phase order, not extra blocking dependencies. Fo
 | TAO-40 | Reader vocabulary panel | 7 | TAO-38 | Done |
 | TAO-41 | Verified Chinese automatic matching *(conditional)* | 7 | TAO-12, TAO-40 | Done |
 | TAO-42 | Settings and local data | 8 | TAO-10, TAO-14, TAO-26, TAO-40 | Done |
-| TAO-43 | Cleanup, recovery and integrity checks | 8 | TAO-19, TAO-20, TAO-30, TAO-32 | Planned |
+| TAO-43 | Cleanup, recovery and integrity checks | 8 | TAO-19, TAO-20, TAO-30, TAO-32 | Done |
 | TAO-44 | Paired backup and restore | 8 | TAO-43 | Planned |
 | TAO-45 | Legacy import tooling | 9 | TAO-01, TAO-11, TAO-12, TAO-34, TAO-36 | Planned |
 | TAO-46 | Legacy verification and rehearsal | 9 | TAO-26, TAO-45 | Planned |
@@ -983,8 +983,8 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 - Disk-full, permission and missing-file handling with typed errors.
 
 **Exit criteria**
-- [ ] Fault fixtures for missing media and a full disk pass.
-- [ ] Cleanup never deletes live media.
+- [x] The HTTP fixtures verify a missing cover and a full 1 MiB media volume. The integrity fixtures verify missing audio, changed bytes and incorrect decoded duration.
+- [x] PostgreSQL fixtures verify that cleanup retains active recordings, revision bases, latest candidates, unexpired media and open streams. They also exercise interrupted writes and bounded orphan scans. [Cleanup and integrity checks](../backend/README.md#media-cleanup-and-integrity)
 
 **Depends on:** TAO-19, TAO-20, TAO-30, TAO-32
 

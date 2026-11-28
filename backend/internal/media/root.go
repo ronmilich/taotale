@@ -14,7 +14,7 @@ func PrepareRoot(path string) error {
 	}
 	path = filepath.Clean(path)
 	if err := os.MkdirAll(path, 0700); err != nil {
-		return errors.New("cannot create MEDIA_ROOT")
+		return fmt.Errorf("cannot create MEDIA_ROOT: %w", StorageFault(err))
 	}
 	info, err := os.Lstat(path)
 	if err != nil || !info.IsDir() {
@@ -22,7 +22,7 @@ func PrepareRoot(path string) error {
 	}
 	root, err := os.OpenRoot(path)
 	if err != nil {
-		return errors.New("cannot open MEDIA_ROOT")
+		return fmt.Errorf("cannot open MEDIA_ROOT: %w", StorageFault(err))
 	}
 	defer root.Close()
 
@@ -32,7 +32,7 @@ func PrepareRoot(path string) error {
 	for _, dir := range directories {
 		if dir != "." {
 			if err := root.Mkdir(dir, 0700); err != nil && !errors.Is(err, os.ErrExist) {
-				return fmt.Errorf("cannot create media directory %q", dir)
+				return fmt.Errorf("cannot create media directory %q: %w", dir, StorageFault(err))
 			}
 		}
 		info, err := root.Lstat(dir)
@@ -41,7 +41,7 @@ func PrepareRoot(path string) error {
 		}
 		if info.Mode().Perm() != 0700 {
 			if err := root.Chmod(dir, 0700); err != nil {
-				return fmt.Errorf("cannot restrict permissions on media directory %q", dir)
+				return fmt.Errorf("cannot restrict permissions on media directory %q: %w", dir, StorageFault(err))
 			}
 		}
 	}

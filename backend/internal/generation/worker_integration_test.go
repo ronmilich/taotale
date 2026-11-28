@@ -247,7 +247,7 @@ func TestWorkerPostgres(t *testing.T) {
 	// Fail the READY update after file promotion and asset insertion.
 	query("ALTER TABLE audio_generations ADD CONSTRAINT worker_test_rollback CHECK (item_id <> '" + b.String() + "' OR status <> 'READY') NOT VALID")
 	defer query("ALTER TABLE audio_generations DROP CONSTRAINT worker_test_rollback")
-	await(b, admit(b, key(6)), "FAILED", storageError)
+	await(b, admit(b, key(6)), "FAILED", string(media.StorageError))
 	stop()
 	w2, err := Open(ctx, pool, dir, provider)
 	if err != nil {

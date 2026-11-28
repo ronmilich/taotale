@@ -2499,6 +2499,7 @@ export interface operations {
             500: components["responses"]["APIError"];
             503: components["responses"]["APIError"];
             504: components["responses"]["APIError"];
+            507: components["responses"]["APIError"];
         };
     };
     getCoverImage: {

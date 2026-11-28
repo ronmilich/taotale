@@ -2,16 +2,15 @@ package generation
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"taotale/backend/internal/alignment"
 	"taotale/backend/internal/fingerprint"
+	"taotale/backend/internal/media"
 	"taotale/backend/internal/persistence/queries"
 	"taotale/backend/internal/tts"
 )
@@ -21,20 +20,22 @@ func (w *Worker) store(ctx context.Context, job queries.AudioGeneration, id fing
 		return "ALIGNMENT_UNRELIABLE"
 	}
 	stage := "staging/tts-" + job.ID.String() + ".part"
+	releaseStage := media.Lease(w.root.Name(), stage)
+	defer releaseStage()
 	f, err := w.root.OpenFile(stage, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
-		return storageError
+		return string(media.StorageFault(err))
 	}
 	defer w.root.Remove(stage)
 	_, writeErr := f.Write(audio.MP3)
 	if err := errors.Join(writeErr, f.Chmod(0400), f.Sync(), f.Close()); err != nil {
-		return storageError
+		return string(media.StorageFault(err))
 	}
 	// Validate the persisted bytes, including decoded duration, before making
 	// them available under an immutable asset key.
 	audio.MP3, err = w.root.ReadFile(stage)
 	if err != nil {
-		return storageError
+		return string(media.StorageFault(err))
 	}
 	verified, err := alignment.Validate(ctx, id, job.SourceFingerprint, audio)
 	if err != nil {
@@ -42,8 +43,10 @@ func (w *Worker) store(ctx context.Context, job queries.AudioGeneration, id fing
 	}
 	segments, err := json.Marshal(verified.Segments)
 	if err != nil {
-		return storageError
+		return string(media.StorageFault(err))
 	}
+	digest := sha256.Sum256(audio.MP3)
+	var releaseAsset func()
 	err = pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
 		q := queries.New(tx)
 		assetID, err := q.LockGenerationForAsset(ctx, job.ID)
@@ -51,22 +54,26 @@ func (w *Worker) store(ctx context.Context, job queries.AudioGeneration, id fing
 			return err
 		}
 		key := "audio/" + assetID.String() + ".mp3"
+		releaseAsset = media.Lease(w.root.Name(), key)
 		// A hard link atomically promotes without replacing an existing asset.
 		if err := w.promote(stage, key); err != nil {
 			return err
 		}
 		if err := q.InsertVerifiedAsset(ctx, queries.InsertVerifiedAssetParams{
 			AssetID: assetID, GenerationID: job.ID, StorageKey: key, ByteSize: int64(len(audio.MP3)),
-			DurationMs: verified.DurationMS, Segments: segments,
+			Sha256: digest[:], DurationMs: verified.DurationMS, Segments: segments,
 		}); err != nil {
 			return err
 		}
 		return q.FinishGeneration(ctx, queries.FinishGenerationParams{ID: job.ID, AssetID: assetID})
 	})
+	if releaseAsset != nil {
+		releaseAsset()
+	}
 	// A lost commit response can mean the asset is already visible. Recovery
 	// consults the committed references before removing an orphan.
 	if err != nil {
-		return storageError
+		return string(media.StorageFault(err))
 	}
 	return ""
 }
@@ -80,74 +87,4 @@ func (w *Worker) promote(stage, key string) error {
 		return err
 	}
 	return errors.Join(dir.Sync(), dir.Close())
-}
-
-func (w *Worker) cleanOrphans(ctx context.Context) error {
-	for _, dir := range []string{"staging", "audio"} {
-		if err := w.cleanDirectory(ctx, dir); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (w *Worker) cleanDirectory(ctx context.Context, dir string) error {
-	f, err := w.root.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		entries, err := f.ReadDir(128)
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		var keys []string
-		for _, entry := range entries {
-			if entry.Type().IsRegular() && workerFilename(dir, entry.Name()) {
-				keys = append(keys, dir+"/"+entry.Name())
-			}
-		}
-		if len(keys) == 0 {
-			continue
-		}
-		referenced := map[string]bool{}
-		if dir == "audio" {
-			saved, err := queries.New(w.leader).ReferencedAudioFiles(ctx, keys)
-			if err != nil {
-				return err
-			}
-			for _, key := range saved {
-				referenced[key] = true
-			}
-		}
-		for _, key := range keys {
-			if !referenced[key] {
-				if err := w.root.Remove(key); err != nil && !errors.Is(err, os.ErrNotExist) {
-					return err
-				}
-			}
-		}
-	}
-}
-
-func workerFilename(dir, name string) bool {
-	var ok bool
-	if dir == "staging" {
-		name, ok = strings.CutPrefix(name, "tts-")
-		if !ok {
-			return false
-		}
-		name, ok = strings.CutSuffix(name, ".part")
-	} else {
-		name, ok = strings.CutSuffix(name, ".mp3")
-	}
-	var id pgtype.UUID
-	return ok && len(name) == 36 && id.Scan(name) == nil && id.String() == name
 }

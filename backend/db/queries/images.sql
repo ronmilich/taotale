@@ -1,7 +1,7 @@
 -- name: InsertCoverImage :one
-INSERT INTO public.media_images (id, owner_id, storage_key, content_type, size_bytes, width, height, expires_at)
+INSERT INTO public.media_images (id, owner_id, storage_key, content_type, size_bytes, width, height, sha256, expires_at)
 SELECT sqlc.arg(id), u.id, sqlc.arg(storage_key), sqlc.arg(content_type), sqlc.arg(size_bytes),
-       sqlc.arg(width), sqlc.arg(height), now() + interval '24 hours'
+       sqlc.arg(width), sqlc.arg(height), sqlc.arg(sha256)::bytea, now() + interval '24 hours'
 FROM public.users u WHERE u.singleton
 RETURNING *;
 

@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"image"
 	_ "image/jpeg"
@@ -23,19 +24,21 @@ var (
 )
 
 type Cover struct {
-	Key, ContentType string
-	Size             int64
-	Width, Height    int32
+	Size          int64
+	Width, Height int32
+	Checksum      []byte
 }
 
 // SaveCover validates the whole image before atomically making its immutable file available.
-func SaveCover(ctx context.Context, mediaRoot string, source io.Reader, contentType string) (Cover, error) {
+func SaveCover(ctx context.Context, mediaRoot, key string, source io.Reader, contentType string) (Cover, error) {
 	root, err := os.OpenRoot(mediaRoot)
 	if err != nil {
 		return Cover{}, err
 	}
 	defer root.Close()
 	stage := "staging/" + rand.Text()
+	release := Lease(mediaRoot, stage)
+	defer release()
 	file, err := root.OpenFile(stage, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {
 		return Cover{}, err
@@ -43,7 +46,8 @@ func SaveCover(ctx context.Context, mediaRoot string, source io.Reader, contentT
 	defer root.Remove(stage)
 	defer file.Close()
 
-	size, err := io.Copy(file, io.LimitReader(source, MaxCoverBytes+1))
+	digest := sha256.New()
+	size, err := io.Copy(io.MultiWriter(file, digest), io.LimitReader(source, MaxCoverBytes+1))
 	if err != nil {
 		return Cover{}, err
 	}
@@ -80,9 +84,8 @@ func SaveCover(ctx context.Context, mediaRoot string, source io.Reader, contentT
 	if err := file.Close(); err != nil {
 		return Cover{}, err
 	}
-	key := "images/" + rand.Text() + "." + format
 	if err := root.Rename(stage, key); err != nil {
 		return Cover{}, err
 	}
-	return Cover{key, contentType, size, int32(cfg.Width), int32(cfg.Height)}, nil
+	return Cover{Size: size, Width: int32(cfg.Width), Height: int32(cfg.Height), Checksum: digest.Sum(nil)}, nil
 }

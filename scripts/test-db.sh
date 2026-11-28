@@ -32,11 +32,11 @@ wait_postgres() {
 test_network=$(docker network create "taotale-db-check-$$-$(date +%s)")
 source_db=$(fresh_postgres --network "$test_network" --network-alias postgres)
 wait_postgres "$source_db"
-docker run --rm --network "$test_network" -v "$root/backend:/src:ro" -w /src \
+docker run --rm --network "$test_network" --tmpfs /fault-volume:rw,size=1m -e TAOTALE_TEST_FULL_MEDIA_ROOT=/fault-volume -v "$root/backend:/src:ro" -w /src \
     -e 'TAOTALE_TEST_DATABASE_URL=postgres://postgres@postgres/taotale_test?sslmode=disable' \
     golang:1.27.4 sh -ec 'go test -count=1 -v ./internal/persistence -run "^TestPostgresMigrateAndSeed$"
                           go test -count=1 -v ./internal/httpapi -run "^TestLibraryPostgres$"
-                          go test -count=1 -v ./internal/httpapi -run "^TestCoverPostgres$"
+                          go test -count=1 -v ./internal/httpapi -run "^TestCover(Postgres|UploadFullDisk)$"
                           go test -count=1 -v ./internal/httpapi -run "^TestGenerationPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabulary(Postgres|ScalePostgres)$"
                           apt-get update -qq
@@ -44,7 +44,7 @@ docker run --rm --network "$test_network" -v "$root/backend:/src:ro" -w /src \
                           go test -count=1 -v ./internal/httpapi -run "^TestPreviewAudioPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestWorkingRevisionPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabularyMatchingPostgres$"
-                          go test -count=1 -v ./internal/generation -run "^TestWorkerPostgres$"'
+                          go test -count=1 -v ./internal/generation -run "^Test(Worker|MediaMaintenance)Postgres$"'
 
 restored_db=$(fresh_postgres --network none)
 wait_postgres "$restored_db"

@@ -2,7 +2,6 @@ package persistence
 
 import (
 	"context"
-	"os"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -22,7 +21,7 @@ func (s Library) audioPresent(id pgtype.UUID, key string, size int64) bool {
 	return true
 }
 
-func (s Library) OpenItemAudio(ctx context.Context, itemID, assetID pgtype.UUID) (*os.File, int64, error) {
+func (s Library) OpenItemAudio(ctx context.Context, itemID, assetID pgtype.UUID) (*media.File, int64, error) {
 	var storagePath string
 	var byteSize int64
 	err := pgx.BeginTxFunc(ctx, s.Pool, snapshot, func(tx pgx.Tx) error {

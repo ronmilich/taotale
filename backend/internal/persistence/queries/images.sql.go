@@ -15,7 +15,7 @@ const claimCoverImage = `-- name: ClaimCoverImage :one
 UPDATE public.media_images SET expires_at = NULL
 WHERE media_images.id = $1 AND owner_id = (SELECT u.id FROM public.users u WHERE u.singleton)
     AND (expires_at IS NULL OR expires_at > now())
-RETURNING id, owner_id, storage_key, content_type, size_bytes, width, height, expires_at, created_at
+RETURNING id, owner_id, storage_key, content_type, size_bytes, width, height, expires_at, created_at, sha256
 `
 
 func (q *Queries) ClaimCoverImage(ctx context.Context, id pgtype.UUID) (MediaImage, error) {
@@ -31,12 +31,13 @@ func (q *Queries) ClaimCoverImage(ctx context.Context, id pgtype.UUID) (MediaIma
 		&i.Height,
 		&i.ExpiresAt,
 		&i.CreatedAt,
+		&i.Sha256,
 	)
 	return i, err
 }
 
 const getCoverImage = `-- name: GetCoverImage :one
-SELECT id, owner_id, storage_key, content_type, size_bytes, width, height, expires_at, created_at FROM public.media_images
+SELECT id, owner_id, storage_key, content_type, size_bytes, width, height, expires_at, created_at, sha256 FROM public.media_images
 WHERE media_images.id = $1 AND owner_id = (SELECT u.id FROM public.users u WHERE u.singleton)
     AND (expires_at IS NULL OR expires_at > now())
 `
@@ -54,16 +55,17 @@ func (q *Queries) GetCoverImage(ctx context.Context, id pgtype.UUID) (MediaImage
 		&i.Height,
 		&i.ExpiresAt,
 		&i.CreatedAt,
+		&i.Sha256,
 	)
 	return i, err
 }
 
 const insertCoverImage = `-- name: InsertCoverImage :one
-INSERT INTO public.media_images (id, owner_id, storage_key, content_type, size_bytes, width, height, expires_at)
+INSERT INTO public.media_images (id, owner_id, storage_key, content_type, size_bytes, width, height, sha256, expires_at)
 SELECT $1, u.id, $2, $3, $4,
-       $5, $6, now() + interval '24 hours'
+       $5, $6, $7::bytea, now() + interval '24 hours'
 FROM public.users u WHERE u.singleton
-RETURNING id, owner_id, storage_key, content_type, size_bytes, width, height, expires_at, created_at
+RETURNING id, owner_id, storage_key, content_type, size_bytes, width, height, expires_at, created_at, sha256
 `
 
 type InsertCoverImageParams struct {
@@ -73,6 +75,7 @@ type InsertCoverImageParams struct {
 	SizeBytes   int64
 	Width       int32
 	Height      int32
+	Sha256      []byte
 }
 
 func (q *Queries) InsertCoverImage(ctx context.Context, arg InsertCoverImageParams) (MediaImage, error) {
@@ -83,6 +86,7 @@ func (q *Queries) InsertCoverImage(ctx context.Context, arg InsertCoverImagePara
 		arg.SizeBytes,
 		arg.Width,
 		arg.Height,
+		arg.Sha256,
 	)
 	var i MediaImage
 	err := row.Scan(
@@ -95,6 +99,7 @@ func (q *Queries) InsertCoverImage(ctx context.Context, arg InsertCoverImagePara
 		&i.Height,
 		&i.ExpiresAt,
 		&i.CreatedAt,
+		&i.Sha256,
 	)
 	return i, err
 }

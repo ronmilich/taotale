@@ -38,8 +38,24 @@ Saved-draft generation admits at most two active jobs and 60 jobs per owner in a
 
 The API process runs the generation worker. A claimed job records its start and a heartbeat every five seconds. Before reporting `READY`, the worker decodes the staged MP3 with FFmpeg, checks segment alignment, and durably links the validated file under `audio/{audioAssetId}.mp3`. Staging and audio directories must share a filesystem that supports hard links. The asset metadata and completed generation commit together.
 
-Startup acquires a PostgreSQL session lock before recovery. It records existing `PENDING` and `PROCESSING` jobs as `FAILED / GENERATION_INTERRUPTED`, clears abandoned worker staging files and reconciles unreferenced audio files before serving requests. The original key still identifies the interrupted attempt. A deliberate retry requires a new key.
+Startup acquires a PostgreSQL session lock before recovery. It records existing `PENDING` and `PROCESSING` jobs as `FAILED / GENERATION_INTERRUPTED` and runs the first bounded media cleanup pass before serving requests. The original key still identifies the interrupted attempt. A deliberate retry requires a new key.
 
 PostgreSQL 17.11 stores data in the `taotale-backend_postgres` named volume. The API runs as UID 10001 and initializes its absolute `MEDIA_ROOT` at `/var/lib/taotale/media` in the `taotale-backend_media` named volume. The root, `staging/`, `temporary/audio/`, `audio/`, `temporary/images/`, and `images/` use owner-only directory permissions (`0700`).
 
 Use `docker compose logs api` to inspect the service. Use `docker compose stop` to stop it, or `docker compose down` to remove containers while keeping both volumes. Never use `docker compose down -v` for routine shutdown. It deletes the database and media volumes.
+
+## Media cleanup and integrity
+
+The backend runs a cleanup pass at startup and every hour. Set `CLEANUP_INTERVAL` in the Compose environment to change the interval (for example, `30m`). Each pass collects up to 64 rows per cleanup operation and examines up to 64 entries in each managed media directory. Scans resume on the next pass. Interrupted file removals are retried as orphans.
+
+Cleanup reclaims expired unclaimed previews, unused covers and superseded recordings. It retains active recordings, revision bases, the latest surviving output for each draft or revision, and unexpired uploads and previews. File leases protect uploads, generation and open streams through completion. Historical generation outcomes and idempotency keys remain available after superseded bytes are released.
+
+To check a volume, run these commands from the `infra` directory with PostgreSQL running. The checker opens a read-only database snapshot and holds the worker leadership lock throughout the scan.
+
+```sh
+docker compose stop api
+docker compose run --rm --no-deps api -check-integrity
+docker compose start api
+```
+
+The check reports missing files, size or checksum mismatches, MP3 decoding or duration errors, and orphan files. Each finding includes the asset ID or relative orphan key. A clean check exits zero. Findings or an incomplete check exit nonzero. New recordings and covers have SHA-256 digests. Files created before migration 10 report `CHECKSUM_UNRECORDED` because their original digest is unknown. Their size and applicable duration checks still run.

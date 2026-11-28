@@ -5,11 +5,11 @@ import (
 	"errors"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"taotale/backend/internal/maintenance"
 	"taotale/backend/internal/persistence/queries"
 )
 
@@ -50,7 +50,7 @@ func (s Library) DeleteItem(ctx context.Context, id pgtype.UUID) error {
 	}
 	// After commit, the deleted media rows can no longer acquire references.
 	// A filesystem failure leaves an orphan for later cleanup.
-	if err := s.releaseItemMedia(audioKeys, coverKey); err != nil {
+	if err := s.releaseItemMedia(ctx, audioKeys, coverKey); err != nil {
 		slog.WarnContext(ctx, "Could not release deleted item media", "item_id", id.String())
 	}
 	return nil
@@ -68,7 +68,7 @@ func deleteUnusedAudio(ctx context.Context, q *queries.Queries, owner pgtype.UUI
 	return q.DeleteUnreferencedAudio(ctx, queries.DeleteUnreferencedAudioParams(params))
 }
 
-func (s Library) releaseItemMedia(audioKeys []string, coverKey string) error {
+func (s Library) releaseItemMedia(ctx context.Context, audioKeys []string, coverKey string) error {
 	if len(audioKeys) == 0 && coverKey == "" {
 		return nil
 	}
@@ -77,25 +77,8 @@ func (s Library) releaseItemMedia(audioKeys []string, coverKey string) error {
 		return err
 	}
 	defer root.Close()
-	remove := func(key string, dirs ...string) error {
-		if !filepath.IsLocal(key) || filepath.ToSlash(filepath.Clean(key)) != key ||
-			!slices.Contains(dirs, filepath.ToSlash(filepath.Dir(key))) {
-			return errors.New("invalid media key")
-		}
-		info, err := root.Lstat(key)
-		if err == nil && info.Mode().IsRegular() {
-			err = root.Remove(key)
-		}
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	for _, key := range audioKeys {
-		err = errors.Join(err, remove(key, "audio", "temporary/audio"))
-	}
 	if coverKey != "" {
-		err = errors.Join(err, remove(coverKey, "images", "temporary/images"))
+		audioKeys = append(audioKeys, coverKey)
 	}
-	return err
+	return maintenance.RemoveUnused(ctx, s.Pool, root, audioKeys)
 }

@@ -14,6 +14,7 @@ import (
 
 func main() {
 	listen := flag.String("listen", app.DefaultListen, "local HTTP listen address")
+	integrity := flag.Bool("check-integrity", false, "check database and media integrity and exit")
 	flag.Parse()
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	gin.SetMode(gin.ReleaseMode)
@@ -21,7 +22,11 @@ func main() {
 	defer stop()
 	config, err := app.LoadConfig(ctx, *listen, os.Getenv)
 	if err == nil {
-		err = app.Run(ctx, config, logger)
+		if *integrity {
+			err = app.CheckIntegrity(ctx, config, logger)
+		} else {
+			err = app.Run(ctx, config, logger)
+		}
 	}
 	if err != nil {
 		logger.Error("backend stopped", "error", err)

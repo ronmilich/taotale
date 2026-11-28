@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"hash/crc32"
 	"image"
 	"image/jpeg"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"syscall"
 	"testing"
 
 	"taotale/backend/internal/media"
@@ -133,6 +135,10 @@ func TestCoverPostgres(t *testing.T) {
 	if legacy.Body.Len() != media.MaxCoverBytes+1 || legacy.Header().Get("Content-Length") != strconv.Itoa(len(oversized)) {
 		t.Fatal("legacy image must keep all its original bytes")
 	}
+	if err := os.Remove(filepath.Join(root, legacyKey)); err != nil {
+		t.Fatal(err)
+	}
+	assertAPIError(t, call("GET", target, "", nil, "", 503), 503, "MEDIA_MISSING")
 }
 
 func paddedPNG(t *testing.T, size int) []byte {
@@ -147,4 +153,36 @@ func paddedPNG(t *testing.T, size int) []byte {
 	copy(data[4:], "npAd")
 	binary.BigEndian.PutUint32(data[len(data)-4:], crc32.ChecksumIEEE(data[4:len(data)-4]))
 	return bytes.Join([][]byte{raw[:len(raw)-12], data, raw[len(raw)-12:]}, nil)
+}
+
+// The test runner supplies an isolated 1 MiB tmpfs. The fixture writes at most
+// 2 MiB even if a larger filesystem is accidentally supplied.
+func TestCoverUploadFullDisk(t *testing.T) {
+	volume := os.Getenv("TAOTALE_TEST_FULL_MEDIA_ROOT")
+	if volume == "" {
+		t.Skip("requires the disposable 1 MiB test volume")
+	}
+	root, err := os.MkdirTemp(volume, "media-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+	if err := media.PrepareRoot(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "fill"), make([]byte, 2<<20), 0600); !errors.Is(err, syscall.ENOSPC) {
+		t.Fatalf("expected ENOSPC in fixture: %v", err)
+	}
+	api := Router(HealthChecks{}, slog.New(slog.DiscardHandler), "", nil, nil, tts.Mock{}, &persistence.Library{MediaRoot: root})
+	req := httptest.NewRequest("POST", "http://localhost/api/v1/storage/images", bytes.NewReader(paddedPNG(t, 200)))
+	req.Header.Set("Content-Type", "image/png")
+	res := httptest.NewRecorder()
+	api.ServeHTTP(res, req)
+	assertAPIError(t, res, 507, "STORAGE_FULL")
+	for _, dir := range []string{"staging", "images"} {
+		files, err := os.ReadDir(filepath.Join(root, dir))
+		if err != nil || len(files) != 0 {
+			t.Fatal("partial cover left on full volume", files, err)
+		}
+	}
 }

@@ -5,12 +5,12 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
+	"taotale/backend/internal/media"
 	"taotale/backend/internal/persistence"
 )
 
@@ -61,7 +61,7 @@ func previewAudio(store *persistence.Library, download bool) gin.HandlerFunc {
 	}
 }
 
-func serveAudio(c *gin.Context, file *os.File, size int64, cache, filename string, download bool) {
+func serveAudio(c *gin.Context, file *media.File, size int64, cache, filename string, download bool) {
 	start, end, status := int64(0), size-1, http.StatusOK
 	c.Header("Accept-Ranges", "bytes")
 	// The route has no validator for If-Range, so conditional ranges get a

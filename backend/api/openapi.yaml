@@ -1111,6 +1111,7 @@ paths:
         '403': {$ref: '#/components/responses/APIError'}
         '413': {$ref: '#/components/responses/APIError'}
         '415': {$ref: '#/components/responses/APIError'}
+        '507': {$ref: '#/components/responses/APIError'}
         '500': {$ref: '#/components/responses/APIError'}
         '503': {$ref: '#/components/responses/APIError'}
         '504': {$ref: '#/components/responses/APIError'}

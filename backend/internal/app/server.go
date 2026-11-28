@@ -88,6 +88,7 @@ func Run(ctx context.Context, config Config, logger *slog.Logger) error {
 		MaxHeaderBytes:    16 * 1024,
 	}
 	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error { return worker.Cleanup(ctx, config.CleanupInterval, logger) })
 	group.Go(func() error { return worker.Run(ctx, config.GenerationLimits.Active) })
 	group.Go(func() error { return serve(ctx, listener, server) })
 	return group.Wait()

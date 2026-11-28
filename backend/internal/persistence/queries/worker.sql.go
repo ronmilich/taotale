@@ -106,11 +106,11 @@ func (q *Queries) HeartbeatGeneration(ctx context.Context, id pgtype.UUID) (int6
 
 const insertVerifiedAsset = `-- name: InsertVerifiedAsset :exec
 INSERT INTO public.audio_assets (id, user_id, language_code, provider_id, voice_id, speaking_rate, strategy_id, strategy_version,
-    fingerprint_format_version, source_fingerprint, storage_key, byte_size, duration_ms, segments)
+    fingerprint_format_version, source_fingerprint, storage_key, byte_size, duration_ms, segments, sha256)
 SELECT $1::uuid, user_id, language_code, provider_id, voice_id, speaking_rate, strategy_id, strategy_version,
     fingerprint_format_version, source_fingerprint, $2::text, $3::bigint,
-    $4::bigint, $5::jsonb
-FROM public.audio_generations g WHERE g.id = $6
+    $4::bigint, $5::jsonb, $6::bytea
+FROM public.audio_generations g WHERE g.id = $7
 `
 
 type InsertVerifiedAssetParams struct {
@@ -119,6 +119,7 @@ type InsertVerifiedAssetParams struct {
 	ByteSize     int64
 	DurationMs   int64
 	Segments     []byte
+	Sha256       []byte
 	GenerationID pgtype.UUID
 }
 
@@ -129,6 +130,7 @@ func (q *Queries) InsertVerifiedAsset(ctx context.Context, arg InsertVerifiedAss
 		arg.ByteSize,
 		arg.DurationMs,
 		arg.Segments,
+		arg.Sha256,
 		arg.GenerationID,
 	)
 	return err
@@ -155,28 +157,4 @@ func (q *Queries) LockGenerationForAsset(ctx context.Context, id pgtype.UUID) (p
 	var asset_id pgtype.UUID
 	err := row.Scan(&asset_id)
 	return asset_id, err
-}
-
-const referencedAudioFiles = `-- name: ReferencedAudioFiles :many
-SELECT storage_key FROM public.audio_assets WHERE storage_key = ANY($1::text[])
-`
-
-func (q *Queries) ReferencedAudioFiles(ctx context.Context, keys []string) ([]string, error) {
-	rows, err := q.db.Query(ctx, referencedAudioFiles, keys)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var storage_key string
-		if err := rows.Scan(&storage_key); err != nil {
-			return nil, err
-		}
-		items = append(items, storage_key)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

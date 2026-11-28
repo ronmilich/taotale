@@ -15,7 +15,8 @@ COPY backend/ ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/taotale ./cmd/taotale
 RUN mkdir -m 0700 /out/media
 
-FROM scratch AS standard
+FROM debian:bookworm-slim AS standard
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/taotale /taotale
 COPY --from=build --chown=10001:10001 /out/media /var/lib/taotale/media/
 COPY --from=frontend /src/dist/client /opt/taotale/frontend/
@@ -35,26 +36,16 @@ ENV CGO_ENABLED=1 CGO_CFLAGS=-I/opt/speech/include/c_api CGO_LDFLAGS="-L/opt/spe
 RUN go test -tags azure_sdk ./cmd/taotale-azure \
     && go build -tags azure_sdk -trimpath -o /taotale-azure ./cmd/taotale-azure
 
-FROM debian:bookworm-slim AS speech-runtime
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates ffmpeg libasound2 libssl3 libstdc++6 libuuid1 \
+FROM standard AS speech-runtime
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libasound2 libssl3 libstdc++6 libuuid1 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=speech-worker /opt/speech/lib/x64/ /opt/speech/lib/x64/
 COPY --from=speech-worker /taotale-azure /usr/local/bin/taotale-azure
-COPY --from=standard /taotale /taotale
-COPY --from=standard --chown=10001:10001 /var/lib/taotale/media/ /var/lib/taotale/media/
-COPY --from=standard /opt/taotale/frontend/ /opt/taotale/frontend/
-ENV LD_LIBRARY_PATH=/opt/speech/lib/x64 SERVE_FRONTEND_DIST=/opt/taotale/frontend
+ENV LD_LIBRARY_PATH=/opt/speech/lib/x64
 USER 10001:10001
-ENTRYPOINT ["/taotale"]
 
-FROM debian:bookworm-slim AS mock-runtime
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=standard /taotale /taotale
-COPY --from=standard --chown=10001:10001 /var/lib/taotale/media/ /var/lib/taotale/media/
-COPY --from=standard /opt/taotale/frontend/ /opt/taotale/frontend/
-ENV SERVE_FRONTEND_DIST=/opt/taotale/frontend TAOTALE_TTS_PROVIDER=mock
-USER 10001:10001
-ENTRYPOINT ["/taotale"]
+FROM standard AS mock-runtime
+ENV TAOTALE_TTS_PROVIDER=mock
 
 FROM standard AS default-runtime
