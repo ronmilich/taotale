@@ -97,7 +97,7 @@ The diagram shows a recommended phase order, not extra blocking dependencies. Fo
 | TAO-41 | Verified Chinese automatic matching *(conditional)* | 7 | TAO-12, TAO-40 | Done |
 | TAO-42 | Settings and local data | 8 | TAO-10, TAO-14, TAO-26, TAO-40 | Done |
 | TAO-43 | Cleanup, recovery and integrity checks | 8 | TAO-19, TAO-20, TAO-30, TAO-32 | Done |
-| TAO-44 | Paired backup and restore | 8 | TAO-43 | Planned |
+| TAO-44 | Paired backup and restore | 8 | TAO-43 | Done |
 | TAO-45 | Legacy import tooling | 9 | TAO-01, TAO-11, TAO-12, TAO-34, TAO-36 | Planned |
 | TAO-46 | Legacy verification and rehearsal | 9 | TAO-26, TAO-45 | Planned |
 | TAO-47 | Visual polish and supported-device QA | 10 | TAO-21 – TAO-42 | Planned |
@@ -1003,7 +1003,7 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 - Rehearse restore into a fresh volume and an empty media root, then compare integrity. Verify commands for the target OS (OPEN-06).
 
 **Exit criteria**
-- [ ] NFR-08: the restored instance has zero missing active assets, and identical fingerprints, timings, favorites, topics and vocabulary.
+- [x] NFR-08 verified on Windows PowerShell with Docker Desktop. Fresh PostgreSQL and media volumes matched the source database row digest and every file checksum. The integrity check reported zero findings. Mandarin and Korean Readers served the same notes, favorites, topics, vocabulary, timing and audio and resumed playback from browser-local positions. A modified checksum file was rejected before restore. [Rehearsal script](../scripts/test-backup.ps1)
 
 **Depends on:** TAO-43
 

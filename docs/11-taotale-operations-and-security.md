@@ -91,7 +91,7 @@ TaoTale app-local CSS and native controls are presentation only, **never securit
 
 **Backup must represent one consistent point in time across database and filesystem.** Tested manual backup/restore is an MVP gate; an automated Settings button is optional/post-MVP.
 
-Settings provides copyable PowerShell commands for the default Compose installation. They pause the API, save the paired database dump and media archive, and restore them into an independent Compose project. Preserve the browser profile and local setup credentials separately. TAO-44 owns the release manifest and full integrity comparison.
+Settings provides copyable PowerShell commands for the default Compose installation. The script pauses the API, saves the PostgreSQL dump and complete media archive with SHA-256 checksums and a versioned manifest, and restores them into an independent Compose project. The manifest records schema, app and segmentation versions and allowlisted runtime settings. Restore compares the complete database row digest and media file checksums, then runs the read-only media integrity check before starting the API. Preserve the browser profile and local setup credentials separately. [Windows usage](../README.md#back-up-and-restore-on-windows)
 
 **Backup procedure (conceptual):**
 
@@ -115,4 +115,4 @@ Settings should show honest manual instructions/status, **not** an inert Backup 
 
 **Deferred:** app accounts/auth/HTTPS for public exposure, billing and multi-tenant quotas, hosted database/storage, cross-device sync, public dashboards, AI runtime credentials/inference, phone support, network-connected tablet deployment, high-availability worker coordination and one-click backup UI.
 
-Remaining setup decisions include production Azure runtime packaging, MP3 decoding, backup paths and procedures, and Chinese automatic vocabulary matching. See the [decision register](02-taotale-decision-register.md#6-implementation-decision-register).
+Remaining setup decisions include production Azure runtime packaging, MP3 decoding and Chinese automatic vocabulary matching. See the [decision register](02-taotale-decision-register.md#6-implementation-decision-register).

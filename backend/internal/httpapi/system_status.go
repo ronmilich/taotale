@@ -11,7 +11,7 @@ import (
 	"taotale/backend/internal/tts"
 )
 
-const appVersion = "0.1.0-dev"
+const AppVersion = "0.1.0-dev"
 
 type HealthChecks struct {
 	Database, Schema, Media func(context.Context) error
@@ -66,7 +66,7 @@ func systemStatus(health HealthChecks, provider tts.VoiceCatalog) gin.HandlerFun
 		}
 		c.Header("Cache-Control", "no-store")
 		c.JSON(http.StatusOK, gin.H{
-			"appVersion": appVersion, "database": database, "schema": schema,
+			"appVersion": AppVersion, "database": database, "schema": schema,
 			"expectedSchemaRevision": revision, "media": media, "segmentation": strategies,
 			"speech": gin.H{"provider": providerID, "azureConfigured": configured, "available": available},
 		})

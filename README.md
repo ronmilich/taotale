@@ -22,6 +22,21 @@ To stop the stack and keep your database and recordings, run this from the root.
 .\taotale.cmd stop
 ```
 
+## Back up and restore on Windows
+
+Run these commands in PowerShell from the repository root.
+
+```powershell
+$backup = powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\backup-data.ps1 -Backup
+$restore = powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\backup-data.ps1 -Restore -Path $backup
+```
+
+The backup pauses the default Compose API and stores a custom PostgreSQL dump, media archive, and checksum manifest together in Documents. Use `-Path` with `-Backup` to choose a new folder outside the source tree. The script restricts the folder to your Windows account and SYSTEM. Save local credentials and your browser profile separately.
+
+Restore uses a new Compose project with its own database and media volumes. It checks the archive hashes, database rows, media file hashes, and recording durations before opening the restored Library at `http://127.0.0.1:18081/library`. Use `-Port` to choose another free port. Use the checkout that produced the backup and a local `infra/.env` with the desired PostgreSQL password and runtime credentials. A failed restore prints the project name for inspection.
+
+Rehearse against disposable data with `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\test-backup.ps1` while ports 18445 and 18446 are free.
+
 ## Development checks
 
 Install Node 24.19.0 from `.nvmrc`, pnpm 11.25.0 from `frontend/package.json`, and Go 1.27.4 from `backend/go.mod`. Docker runs the pinned Gitleaks scanner and the local database stack.

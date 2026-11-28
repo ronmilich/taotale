@@ -59,3 +59,5 @@ docker compose start api
 ```
 
 The check reports missing files, size or checksum mismatches, MP3 decoding or duration errors, and orphan files. Each finding includes the asset ID or relative orphan key. A clean check exits zero. Findings or an incomplete check exit nonzero. New recordings and covers have SHA-256 digests. Files created before migration 10 report `CHECKSUM_UNRECORDED` because their original digest is unknown. Their size and applicable duration checks still run.
+
+Paired backup and restore use the same read-only scan. A missing file, wrong size, recorded checksum mismatch, or decoding or duration error blocks verification. Orphan files and pre-migration files without a recorded digest are reported. The paired media archive carries a SHA-256 checksum for every file, including those files. [Windows backup and restore](../README.md#back-up-and-restore-on-windows)
