@@ -3,6 +3,8 @@ name: taotale-backend
 services:
   db:
     image: postgres:17.11
+    # Failed constraints can include the entire private row in DETAIL and SQL in STATEMENT.
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
     environment:
       POSTGRES_DB: taotale
       POSTGRES_USER: taotale

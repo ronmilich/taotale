@@ -22,8 +22,12 @@ import (
 func Run(ctx context.Context, config Config, logger *slog.Logger) error {
 	var spa *httpapi.SPA
 	if config.FrontendDist != "" {
-		var err error
-		spa, err = httpapi.NewSPA(os.DirFS(config.FrontendDist))
+		dist, err := os.OpenRoot(config.FrontendDist)
+		if err != nil {
+			return errors.New("cannot open the built frontend")
+		}
+		defer dist.Close()
+		spa, err = httpapi.NewSPA(dist.FS())
 		if err != nil {
 			return errors.New("cannot load the built frontend")
 		}

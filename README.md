@@ -71,6 +71,8 @@ Install Node 24.19.0 from `.nvmrc`, pnpm 11.25.0 from `frontend/package.json`, a
 - From the repository root, run `sh scripts/sqlc.sh diff` to check generated database queries and `bash scripts/test-db.sh` to test migration, seed and restore against disposable PostgreSQL.
 - Run `python scripts/test-legacy-import.py PATH_TO_MANDARIN_READER` against the TAO-01 revision to exercise unsupported difficulties, vocabulary provenance and repeat imports with synthetic data.
 - After installing frontend dependencies and Playwright Chromium, run `python scripts/quality.py` from the root. The script generates the bilingual F7 dataset in a disposable Compose project and saves performance results and UI screenshots in `.work/quality`. [Reference results and CI budgets](docs/tao-47-48-quality-baseline.md)
+- Run `python scripts/test-faults.py` with the same prerequisites to verify database outage recovery, revision failures, Reader fallback and privacy on disposable volumes. [Fault and dependency scan results](docs/tao-49-fault-verification.md)
+- Run `node frontend/scripts/speech-smoke.mjs --mock` to rehearse the bilingual Reader release check. [Live Azure smoke and listening review](docs/tao-50-azure-smoke.md)
 - Update `backend/api/openapi.yaml` before implementing handlers. In `frontend/`, run `pnpm api:generate` to refresh the declarations and `pnpm api:check` to lint the contract and check freshness.
 - From the repository root, run `git config core.hooksPath .githooks` to enable the pre-commit hook. It checks staged whitespace and secrets, Go formatting and vet, and frontend formatting, lint and UI dependencies. Run `sh scripts/check-secrets.sh` in Git Bash or another POSIX shell to scan Git history.
 

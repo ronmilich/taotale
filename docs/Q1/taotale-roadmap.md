@@ -102,8 +102,8 @@ The diagram shows a recommended phase order, not extra blocking dependencies. Fo
 | TAO-46 | Legacy verification and rehearsal | 9 | TAO-26, TAO-45 | Done |
 | TAO-47 | Visual polish and supported-device QA | 10 | TAO-21 – TAO-42 | Done |
 | TAO-48 | Performance baselines and budgets | 10 | TAO-46, TAO-47 | Done |
-| TAO-49 | Fault-injection, security and privacy verification | 10 | TAO-44, TAO-46 | Planned |
-| TAO-50 | Real Azure bilingual release smoke | 10 | TAO-49 | Planned |
+| TAO-49 | Fault-injection, security and privacy verification | 10 | TAO-44, TAO-46 | Done |
+| TAO-50 | Real Azure bilingual release smoke | 10 | TAO-49 | Awaiting live run and listening review |
 | TAO-51 | MVP acceptance, release report and cutover | 10 | TAO-47 – TAO-50 | Planned |
 | TAO-52 | Post-MVP scope approval and ordering | 11 | TAO-51 | Planned |
 | TAO-53 | Dashboard | 11 | TAO-52 | Planned |
@@ -1103,7 +1103,7 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
   - dependency, licence and secret scans for application dependencies.
 
 **Exit criteria**
-- [ ] Evidence recorded for NFR-06, NFR-09 and NFR-13.
+- [x] Verified interrupted generation and replay, database and storage failures, published recording preservation, local request protections, log privacy and dependency scans. [NFR-06, NFR-09 and NFR-13 results](tao-49-fault-verification.md)
 
 **Depends on:** TAO-44, TAO-46
 
@@ -1114,6 +1114,7 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 **Scope**
 - An explicit, billable, owner-approved run on the target OS for both `zh-CN` and `ko-KR`: create → generate → READY → publish → synchronized Reader → vocabulary → restart and reopen.
 - A human listening check.
+- [Smoke command and evidence](tao-50-azure-smoke.md)
 
 **Exit criteria**
 - [ ] Evidence recorded.
