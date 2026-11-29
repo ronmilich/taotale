@@ -201,6 +201,8 @@ These examples show the intended **SQL-first** pattern. Real queries must match 
 6. Retain old covers above **1,000,000 bytes**; reject only new/replacement oversized uploads. Verify old file references and hash/byte integrity.
 7. Validate migration and seed **twice** on nonempty DB, compare entity counts, refs, active assets and Reader timing offsets. Tests use disposable Docker volumes/databases, never the user's only data.
 
+The TAO-45 importer restores the verified TAO-01 dump into an isolated PostgreSQL instance. It applies the normal migrations to an empty schema and imports the legacy owner and topic UUIDs before seeding missing defaults. It validates archived files against their database rows and stores their SHA-256 checksums. An approved run produces a TAO-44 paired backup. Repeating it checks the existing bundle against the approved conversion. Expired replay bodies and detached generations with retired targets remain available in the original TAO-01 backup. [Import and restore instructions](../README.md#import-a-mandarin-reader-backup)
+
 **Backup rule:** `pg_dump`/restore of the database is necessary but **not sufficient**: include the **consistent set of referenced local media files** and configuration required to decode/serve them. Avoid writes during a simple manual backup (stop the app/worker and quiesce file mutations), or implement a snapshot/manifest protocol. Restore the DB and asset tree together into a fresh volume/root, validate checksums/reference integrity and then start the app. Never treat `docker compose down -v` as normal shutdown.
 
 ## 8. Acceptance tests / unresolved schema choices

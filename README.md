@@ -37,6 +37,29 @@ Restore uses a new Compose project with its own database and media volumes. It c
 
 Rehearse against disposable data with `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\test-backup.ps1` while ports 18445 and 18446 are free.
 
+## Import a Mandarin Reader backup
+
+With Python 3.11 or later and Docker Desktop, point the importer at the verified TAO-01 folder containing `database.dump`, `media.tgz` and `verification.json`. Run it from the repository root with Linux containers enabled.
+
+```powershell
+$legacy = 'C:\backups\Mandarin Reader\verified'
+python scripts/import-legacy.py $legacy
+```
+
+The dry run verifies both archive checksums, restores a disposable database, and converts its rows in a fresh schema. The report lists source and destination counts, affected UUIDs, oversized cover sizes, per-file hashes, and a digest of the converted database. It validates each recording against the original Mandarin fingerprint, decoded duration, and stored segment offsets. All processing of backup contents takes place locally.
+
+Review the report. Both the cover bytes and the item links survive import. The normal 1,000,000-byte upload limit applies to future replacements. For an unsupported difficulty, supply a UTF-8 JSON object keyed by the reported item UUID, with an owner-selected value of `"beginner"`, `"intermediate"`, `"advanced"`, or `null`. Pass its path with `--difficulty-map` on both runs. The converted manifest records the original and selected values.
+
+Once approved, use the report's `approval` digest and a new sibling directory. Repeating the command verifies the existing bundle. An altered input, mapping, or converted database produces a different approval digest.
+
+```powershell
+$converted = 'C:\backups\Mandarin Reader\taotale-converted'
+$approved = Read-Host 'Paste the approved report digest'
+python scripts/import-legacy.py $legacy --approve $approved --output $converted
+```
+
+Restore the converted folder with the Windows restore command above. Keep the original TAO-01 bundle for rollback and historical inspection. It retains expired request/response records and released generations whose target has been retired. The importer rejects unfinished jobs and unexpired replay records.
+
 ## Development checks
 
 Install Node 24.19.0 from `.nvmrc`, pnpm 11.25.0 from `frontend/package.json`, and Go 1.27.4 from `backend/go.mod`. Docker runs the pinned Gitleaks scanner and the local database stack.
@@ -44,6 +67,7 @@ Install Node 24.19.0 from `.nvmrc`, pnpm 11.25.0 from `frontend/package.json`, a
 - In `frontend/`, run `pnpm install --frozen-lockfile`. Run `pnpm format` to format source. The CI checks are `pnpm check:ui`, `pnpm check:ui:test`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test --run`, and `pnpm build`.
 - In `backend/`, run `gofmt -w ./cmd ./db ./internal`, then `go mod verify`, `go vet ./...`, and `go test -race ./...`. CI also runs Staticcheck v0.8.2.
 - From the repository root, run `sh scripts/sqlc.sh diff` to check generated database queries and `bash scripts/test-db.sh` to test migration, seed and restore against disposable PostgreSQL.
+- Run `python scripts/test-legacy-import.py PATH_TO_MANDARIN_READER` against the TAO-01 revision to exercise unsupported difficulties, vocabulary provenance and repeat imports with synthetic data.
 - Update `backend/api/openapi.yaml` before implementing handlers. In `frontend/`, run `pnpm api:generate` to refresh the declarations and `pnpm api:check` to lint the contract and check freshness.
 - From the repository root, run `git config core.hooksPath .githooks` to enable the pre-commit hook. It checks staged whitespace and secrets, Go formatting and vet, and frontend formatting, lint and UI dependencies. Run `sh scripts/check-secrets.sh` in Git Bash or another POSIX shell to scan Git history.
 

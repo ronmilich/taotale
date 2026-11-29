@@ -51,4 +51,4 @@ Keep source text byte-for-byte, including CR/LF and whitespace. Keep original MP
 
 Before cutover, verify counts and UUIDs, file hashes, source and timing integrity, references, repeat import behavior and actual Reader playback. Retain the original database/media pair and the backup for rollback.
 
-OPEN-07 remains for TAO-45. Preserve both oversized covers and their item references. Decide how imported covers are represented while enforcing the 1,000,000-byte limit on new or replacement covers. The snapshot has no unexpected difficulty values. The importer still needs an explicit policy for future snapshots containing `native` or other unsupported values, with the affected UUIDs and original values reported for review.
+TAO-45 resolved OPEN-07. The approved conversion preserved both oversized covers and their item references. The snapshot had no unexpected difficulty values. Future exceptions require an explicit choice per affected UUID and approval of the dry run. [Import instructions](../README.md#import-a-mandarin-reader-backup)

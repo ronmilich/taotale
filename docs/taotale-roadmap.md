@@ -98,7 +98,7 @@ The diagram shows a recommended phase order, not extra blocking dependencies. Fo
 | TAO-42 | Settings and local data | 8 | TAO-10, TAO-14, TAO-26, TAO-40 | Done |
 | TAO-43 | Cleanup, recovery and integrity checks | 8 | TAO-19, TAO-20, TAO-30, TAO-32 | Done |
 | TAO-44 | Paired backup and restore | 8 | TAO-43 | Done |
-| TAO-45 | Legacy import tooling | 9 | TAO-01, TAO-11, TAO-12, TAO-34, TAO-36 | Planned |
+| TAO-45 | Legacy import tooling | 9 | TAO-01, TAO-11, TAO-12, TAO-34, TAO-36 | Done |
 | TAO-46 | Legacy verification and rehearsal | 9 | TAO-26, TAO-45 | Planned |
 | TAO-47 | Visual polish and supported-device QA | 10 | TAO-21 – TAO-42 | Planned |
 | TAO-48 | Performance baselines and budgets | 10 | TAO-46, TAO-47 | Planned |
@@ -1026,8 +1026,8 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 - Idempotent: running it twice gives the same result.
 
 **Exit criteria**
-- [ ] Dry-run report approved.
-- [ ] The import runs twice on disposable copies with the same result.
+- [x] The owner approved the November 25 snapshot dry run. Both oversized covers (3,388,832 and 2,319,675 bytes) retained their original bytes and item references. No difficulty mapping was needed.
+- [x] Independent disposable conversions produced the same database digest and all four media hashes. The converted paired backup restored through the Windows workflow with zero integrity findings. Both published items served their transcripts, ranged recordings and covers. The conversion retained 20 words, 21 references and 11 topics. Three released generations with retired targets and 17 expired replay records remain in the original backup. [Run the importer](../README.md#import-a-mandarin-reader-backup)
 
 **Depends on:** TAO-01, TAO-11, TAO-12, TAO-34, TAO-36
 

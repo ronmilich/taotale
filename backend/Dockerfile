@@ -15,8 +15,18 @@ COPY backend/ ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/taotale ./cmd/taotale
 RUN mkdir -m 0700 /out/media
 
-FROM debian:bookworm-slim AS standard
+FROM build AS import-build
+RUN CGO_ENABLED=0 go build -trimpath -o /out/taotale-import ./cmd/taotale-import
+
+FROM debian:bookworm-slim AS media-runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+
+FROM media-runtime AS legacy-import
+COPY --from=import-build /out/taotale-import /taotale-import
+USER 10001:10001
+ENTRYPOINT ["/taotale-import"]
+
+FROM media-runtime AS standard
 COPY --from=build /out/taotale /taotale
 COPY --from=build --chown=10001:10001 /out/media /var/lib/taotale/media/
 COPY --from=frontend /src/dist/client /opt/taotale/frontend/
