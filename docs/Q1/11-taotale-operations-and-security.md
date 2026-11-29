@@ -29,7 +29,7 @@ local-data/                     # example of gitignored persisted media root
 
 - Keep real database volume and media directory **outside version-controlled/source build paths**. Docker container replacement must not remove data; ordinary shutdown must **never** use `docker compose down -v`.
 - Store **opaque, generated relative storage keys** in PostgreSQL, not client-provided file paths or audio BLOBs. Set absolute `MEDIA_ROOT`, create it with restrictive permissions, reject traversal and symlink/junction escapes, and serve media through checked HTTP routes.
-- TT-036 selects Compose-run Go. The API reaches PostgreSQL via `db:5432` on the Compose network. Only the API publishes a host port, on loopback. The named PostgreSQL and media volumes live outside the source tree and container layers. See the [backend start and stop instructions](../backend/README.md).
+- TT-036 selects Compose-run Go. The API reaches PostgreSQL via `db:5432` on the Compose network. Only the API publishes a host port, on loopback. The named PostgreSQL and media volumes live outside the source tree and container layers. See the [backend start and stop instructions](../../backend/README.md).
 - App should remain usable for **previously saved reading/audio without internet** as long as local frontend/backend/PostgreSQL and media are available. Azure synthesis remains an external network service.
 
 ## 3. Configuration and secrets
@@ -91,7 +91,7 @@ TaoTale app-local CSS and native controls are presentation only, **never securit
 
 **Backup must represent one consistent point in time across database and filesystem.** Tested manual backup/restore is an MVP gate; an automated Settings button is optional/post-MVP.
 
-Settings provides copyable PowerShell commands for the default Compose installation. The script pauses the API, saves the PostgreSQL dump and complete media archive with SHA-256 checksums and a versioned manifest, and restores them into an independent Compose project. The manifest records schema, app and segmentation versions and allowlisted runtime settings. Restore compares the complete database row digest and media file checksums, then runs the read-only media integrity check before starting the API. Preserve the browser profile and local setup credentials separately. [Windows usage](../README.md#back-up-and-restore-on-windows)
+Settings provides copyable PowerShell commands for the default Compose installation. The script pauses the API, saves the PostgreSQL dump and complete media archive with SHA-256 checksums and a versioned manifest, and restores them into an independent Compose project. The manifest records schema, app and segmentation versions and allowlisted runtime settings. Restore compares the complete database row digest and media file checksums, then runs the read-only media integrity check before starting the API. Preserve the browser profile and local setup credentials separately. [Windows usage](../../README.md#back-up-and-restore-on-windows)
 
 **Backup procedure (conceptual):**
 

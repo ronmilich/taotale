@@ -83,7 +83,7 @@ Do not introduce a Japanese strategy package until `ja-JP` support is planned; k
 ## 3. PostgreSQL, sqlc and transactional data access
 
 - Start **PostgreSQL via Docker Compose** with a persistent volume, health check and an explicit non-default application credential. **No runtime Prisma schema or Prisma migration history as the source of truth.**
-- Versioned SQL runs before the HTTP listener opens. The pgx runner applies pending migrations and seeds the owner, languages and default Topics under one advisory lock and transaction. sqlc generates the typed query package at development time. [Schema workflow](../backend/README.md)
+- Versioned SQL runs before the HTTP listener opens. The pgx runner applies pending migrations and seeds the owner, languages and default Topics under one advisory lock and transaction. sqlc generates the typed query package at development time. [Schema workflow](../../backend/README.md)
 - Keep SQL in named query files (`-- name: ... :one/:many/:exec`) and generate Go methods/models with `sqlc` using `sql_package: "pgx/v5"`. Generated code is checked in or regenerated in a reproducible build; CI rejects drift from SQL/query inputs.
 - Use `pgxpool` (small, configurable pool for the single-user application). Use `pgx.Tx` plus `sqlc` queries bound to the transaction (`WithTx`/`New(tx)` depending on generated API) for item mutation, generation admission, publication, vocabulary linking and idempotency.
 - **Explicit SQL first:** add joins, indexes and batch/set-based queries for paginated Library and vocabulary views. Do not perform one query per Library card, topic chip or vocabulary reference. Add indexes based on measured `EXPLAIN (ANALYZE, BUFFERS)` results for realistic local data.
@@ -100,7 +100,7 @@ See `05-taotale-database.md` for the language, ownership and referential constra
 - IDs are UUIDs. The owner is always resolved server-side from the single local User; never accept an arbitrary `userId` in a request as access authority. If a record does not belong to that owner, return the same not-found behavior as an unknown ID.
 - Filter Library and Vocabulary by required learning language (`zh-CN` or `ko-KR`); reject unsupported locale or cross-language joins. For publication, enforce exact source, language, voice, rate and segmentation identity, not merely `status=READY`.
 - Generate the request ID on the server. The HTTP log contains the method, registered route template, status, duration and request ID. The panic handler and error envelope return sanitized messages. Request handlers receive a 10-second context deadline and readiness checks use a 2-second deadline.
-- Require a loopback Host for HTTP requests. Writes with an Origin header require the request origin or the explicitly configured local dev origin. The host publishes the Compose API on loopback and the API binds to its private Compose service address. [Local backend setup](../backend/README.md)
+- Require a loopback Host for HTTP requests. Writes with an Origin header require the request origin or the explicitly configured local dev origin. The host publishes the Compose API on loopback and the API binds to its private Compose service address. [Local backend setup](../../backend/README.md)
 - Return private/cache-conscious media responses, allow authorized/safe byte-range playback (`206` or `416`) and use **asset-pinned URLs**. Never let an outdated recording URL resolve to replacement bytes mid-seek.
 - Routes should match the client MVP (`/library`, `/create`, `/items/:id`, `/vocabulary`, `/settings`); the API path list is maintained in OpenAPI and should **not** expose AI/practice/island endpoints as shipped MVP functionality.
 
@@ -151,7 +151,7 @@ type Segment struct {
 
 `TTSProvider` must offer `ListVoices(ctx, languageCode)` and `Synthesize(ctx, immutableRequest)` returning MP3 output, provider timing/boundary events and typed errors. Voice catalog entries have stable provider/voice identity and language compatibility. Azure credential/region configuration lives only on the backend.
 
-- TAO-03 verified native Go SDK synthesis, concurrency and cancellation for the two candidate voices on Linux amd64. Package the native dependencies when integrating the adapter and verify the release image in TAO-50. [Spike results and runtime requirements](../spikes/azure-go/README.md)
+- TAO-03 verified native Go SDK synthesis, concurrency and cancellation for the two candidate voices on Linux amd64. Package the native dependencies when integrating the adapter and verify the release image in TAO-50. [Spike results and runtime requirements](../../spikes/azure-go/README.md)
 - The TTS REST API can synthesize speech, but **audio-only REST is not automatically an equivalent replacement** for SDK word-boundary/alignment events. Do not switch transport until the alignment requirement is proven. Use a mock/fake provider in tests; real Azure requests are explicit and are not part of ordinary CI.
 - Validate actual persisted MP3 content, decoded/measured playback duration and output boundaries; the Go standard library does **not** decode MP3. Choose and verify a decoder/probe implementation separately, and test provider-reported vs measured length before declaring READY.
 - Current initial bounds from Mandarin Reader: source `≤ 1,500 UTF-16 code units`, synthesis rates `0.75/1/1.25` if supported per voice, configurable concurrent jobs (initially 2), and no implicit chunking. Reassess on real Chinese/Korean samples before raising limits; never truncate source.
@@ -201,7 +201,7 @@ type Segment struct {
 
 ### Migration from Mandarin Reader
 
-1. Use the [verified disposable legacy restore](tao-01-legacy-inventory.md) as import input and create the fresh TaoTale schema with its own migrations (TT-033).
+1. Use the [verified disposable legacy restore](records/tao-01-legacy-inventory.md) as import input and create the fresh TaoTale schema with its own migrations (TT-033).
 2. Preserve the original user UUID, item/word/topic/asset IDs and timestamps. Add language scope (`zh-CN` on historical data), item `is_favorite=false` and optional generic reading fields. Preserve legacy audio fingerprint and segmentation identity.
 3. Review legacy difficulty values; **do not automatically map `native` → `advanced`**. Preserve legacy oversize covers and exact text. Backfill cross-language-safe constraints and join references only after validating data.
 4. Run checks comparing counts, checksums, published recordings, word links, metadata, previews and Reader offsets; test a nonempty backup/restore. Roll out Go backend against a **copy**, not the only original local database.

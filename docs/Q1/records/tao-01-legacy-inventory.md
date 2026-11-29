@@ -32,7 +32,7 @@ The rehearsal uses disposable PostgreSQL ownership and permissions. Set up runti
 
 ## Compatibility and performance baseline
 
-The [synthetic golden vectors](../testdata/legacy/mandarin-v1.json) were generated and checked against the pinned implementation. All eight segmentation cases reconstruct their source exactly from UTF-16 spans and gaps. All five fingerprint cases match SHA-256 over the exact UTF-8 JSON bytes. They cover punctuation, quotes, Han-hyphen rules, CR/LF, supplementary characters, JSON escaping and voice/rate changes.
+The [synthetic golden vectors](../../../testdata/legacy/mandarin-v1.json) were generated and checked against the pinned implementation. All eight segmentation cases reconstruct their source exactly from UTF-16 spans and gaps. All five fingerprint cases match SHA-256 over the exact UTF-8 JSON bytes. They cover punctuation, quotes, Han-hyphen rules, CR/LF, supplementary characters, JSON escaping and voice/rate changes.
 
 On this machine, Node 24.19.0 queried the legacy PostgreSQL 17.11 container over loopback. Queries selected up to 25 rows for the legacy owner, ordered by `updated_at DESC, id DESC`. Each query used 5 warmups and 40 measured calls. Times include client round trips and reflect the small restored workload.
 
@@ -51,4 +51,4 @@ Keep source text byte-for-byte, including CR/LF and whitespace. Keep original MP
 
 Before cutover, verify counts and UUIDs, file hashes, source and timing integrity, references, repeat import behavior and actual Reader playback. Retain the original database/media pair and the backup for rollback.
 
-TAO-45 resolved OPEN-07. The approved conversion preserved both oversized covers and their item references. The snapshot had no unexpected difficulty values. Future exceptions require an explicit choice per affected UUID and approval of the dry run. [Import instructions](../README.md#import-a-mandarin-reader-backup)
+TAO-45 resolved OPEN-07. The approved conversion preserved both oversized covers and their item references. The snapshot had no unexpected difficulty values. Future exceptions require an explicit choice per affected UUID and approval of the dry run. [Import instructions](../../../README.md#import-a-mandarin-reader-backup)

@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Restore')][switch]$Restore,
     [Parameter(Mandatory, ParameterSetName = 'Restore')]
     [Parameter(ParameterSetName = 'Backup')][string]$Path,
-    [Parameter(ParameterSetName = 'Backup')][ValidatePattern('^[a-z0-9][a-z0-9_-]*$')][string]$Project = 'taotale-backend',
+    [Parameter(ParameterSetName = 'Backup')][ValidatePattern('^[a-z0-9][a-z0-9_-]*$')][string]$Project,
     [Parameter(ParameterSetName = 'Restore')][ValidateRange(1, 65535)][int]$Port = 18081,
     [string]$EnvFile
 )
@@ -109,6 +109,12 @@ if ($Backup) {
         }
     }
 
+    if (!$Project) {
+        $db = Get-Container db
+        $labels = Invoke-Docker inspect --format '{{json .Config.Labels}}' $db | ConvertFrom-Json
+        $Project = $labels.'com.docker.compose.project'
+        if ($Project -cnotmatch '^[a-z0-9][a-z0-9_-]*$') { throw 'Could not identify the configured Compose project.' }
+    }
     $compose += @('--project-name', $Project)
     $lock = New-Object Threading.Mutex($false, "TaoTale-backup-$Project")
     if (!$lock.WaitOne(0)) { $lock.Dispose(); throw "A backup for $Project is running." }

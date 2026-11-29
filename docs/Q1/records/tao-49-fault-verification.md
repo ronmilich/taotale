@@ -18,7 +18,7 @@ PostgreSQL now uses terse error logs and suppresses the failing SQL statement fo
 
 The initial Go scan reported seven reachable advisories. Updating `golang.org/x/net` to v0.60.0, `golang.org/x/image` to v0.45.0 and `github.com/quic-go/quic-go` to v0.59.1 cleared all seven. The final govulncheck v1.10.0 runs covered the production server, importer and tagged Azure helper. They reported zero reachable advisories. The server/importer scan also reported three advisories in required modules whose affected packages the application does not import. The production pnpm audit reported zero known vulnerabilities.
 
-go-licenses v2.0.1 identified 26 Go dependencies across the application commands, with 18 MIT, seven BSD-3-Clause and one Apache-2.0. The Windows pnpm production inventory reported 48 package names across MIT, Apache-2.0, ISC, MPL-2.0 and BSD-3-Clause. The native Speech SDK 1.53.0 ships separate Microsoft terms, a redistribution list and third-party notices. These language-package scans cover the Go and pnpm dependency graphs. The Reader font has its own [bundled Open Font License](../frontend/public/assets/licenses/noto-serif-sc.txt).
+go-licenses v2.0.1 identified 26 Go dependencies across the application commands, with 18 MIT, seven BSD-3-Clause and one Apache-2.0. The Windows pnpm production inventory reported 48 package names across MIT, Apache-2.0, ISC, MPL-2.0 and BSD-3-Clause. The native Speech SDK 1.53.0 ships separate Microsoft terms, a redistribution list and third-party notices. These language-package scans cover the Go and pnpm dependency graphs. The Reader font has its own [bundled Open Font License](../../../frontend/public/assets/licenses/noto-serif-sc.txt).
 
 ## Repeat the checks
 

@@ -43,7 +43,7 @@ The chosen technologies are target decisions, **not evidence that the rebuild is
 - Back up the source data and rehearse recovery in isolation. TT-033 selects import from a disposable restore into a fresh TaoTale schema, preserving historical bytes, offsets and UUIDs.
 - Capture golden Chinese regression vectors and representative performance baseline. No historical test run counts as a new pass.
 
-**Exit:** a written migration inventory and recoverable baseline. See the [TAO-01 verification evidence](tao-01-legacy-inventory.md).
+**Exit:** a written migration inventory and recoverable baseline. See the [TAO-01 verification evidence](records/tao-01-legacy-inventory.md).
 
 ### Stage 1 — Runnable backend/client foundation + Iris UI
 

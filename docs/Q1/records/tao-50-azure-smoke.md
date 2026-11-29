@@ -28,4 +28,11 @@ On 29 November 2026, the mock rehearsal passed on Windows 10 build 19045 with Ch
 
 The Linux amd64 `speech-runtime` image built successfully with Speech SDK 1.53.0. The build passed the tagged worker tests, and the installed worker resolved its native libraries in a network-disabled container.
 
-Live Azure results and the human listening check are pending.
+The owner approved two live requests on 29 November 2026. The production run used one per language from 20:08:23 to 20:09:06 UTC at application commit `3114321`, schema revision 10. Both jobs reached READY, published, played to the end, highlighted all three phrases with 0 ms mismatch at sampled frames and reopened with the same transcript, recording bytes and vocabulary reference after restart.
+
+| Locale | Azure voice | MP3 duration | Bytes | Recording SHA-256 |
+| --- | --- | ---: | ---: | --- |
+| zh-CN | zh-CN-XiaoxiaoNeural | 6.096 s | 36,576 | `de4eb6758058e99056d4b015703c9461f67ec9928b0d7cac2bd4c4ce3eb7e8ee` |
+| ko-KR | ko-KR-SunHiNeural | 7.344 s | 44,064 | `39e540a4a80371257df9363c6111bacdc01da93090ccdf45f05b2cbf7b684b4f` |
+
+The owner listened to both saved recordings on 29 November and confirmed, “Both sounded clear and complete.” The machine report and MP3s are under `.work/tao50-azure-9Eu09G/` on the release machine.

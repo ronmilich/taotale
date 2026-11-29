@@ -103,8 +103,8 @@ The diagram shows a recommended phase order, not extra blocking dependencies. Fo
 | TAO-47 | Visual polish and supported-device QA | 10 | TAO-21 – TAO-42 | Done |
 | TAO-48 | Performance baselines and budgets | 10 | TAO-46, TAO-47 | Done |
 | TAO-49 | Fault-injection, security and privacy verification | 10 | TAO-44, TAO-46 | Done |
-| TAO-50 | Real Azure bilingual release smoke | 10 | TAO-49 | Awaiting live run and listening review |
-| TAO-51 | MVP acceptance, release report and cutover | 10 | TAO-47 – TAO-50 | Planned |
+| TAO-50 | Real Azure bilingual release smoke | 10 | TAO-49 | Done |
+| TAO-51 | MVP acceptance, release report and cutover | 10 | TAO-47 – TAO-50 | Done |
 | TAO-52 | Post-MVP scope approval and ordering | 11 | TAO-51 | Planned |
 | TAO-53 | Dashboard | 11 | TAO-52 | Planned |
 | TAO-54 | Vocabulary Practice | 11 | TAO-52 | Planned |
@@ -176,8 +176,8 @@ Use the app's common Iris palette, spacing, typography, radii and surface rules 
 
 **Exit criteria**
 - [x] Verified the paired backup on a disposable PostgreSQL 17.11 instance and fresh media directory. All 13 table digests and four media hashes matched.
-- [x] Recorded the [inventory, baseline and restore evidence](tao-01-legacy-inventory.md) and the fresh-schema decision TT-033. Listed remaining difficulty and cover choices under OPEN-07.
-- [x] Added [eight segmentation and five fingerprint golden vectors](../testdata/legacy/mandarin-v1.json) and checked them against the pinned legacy source.
+- [x] Recorded the [inventory, baseline and restore evidence](records/tao-01-legacy-inventory.md) and the fresh-schema decision TT-033. Listed remaining difficulty and cover choices under OPEN-07.
+- [x] Added [eight segmentation and five fingerprint golden vectors](../../testdata/legacy/mandarin-v1.json) and checked them against the pinned legacy source.
 
 **Depends on:** —
 
@@ -214,7 +214,7 @@ Use the app's common Iris palette, spacing, typography, radii and surface rules 
 - **Billable:** run only with explicit owner approval, with credentials from the local environment only. Record the number of requests and their cost.
 
 **Exit criteria**
-- [x] Private evidence includes six decoded MP3s, raw events, cancellation outcomes and the per-language report. All 126 boundaries passed offline verification. [Spike and results](../spikes/azure-go/README.md)
+- [x] Private evidence includes six decoded MP3s, raw events, cancellation outcomes and the per-language report. All 126 boundaries passed offline verification. [Spike and results](../../spikes/azure-go/README.md)
 - [x] TT-034 records a go decision for each tested voice on Linux amd64. The adapter requires CGO and native runtime libraries.
 
 **Depends on:** —
@@ -257,7 +257,7 @@ Use the app's common Iris palette, spacing, typography, radii and surface rules 
 **Exit criteria**
 - [x] A disposable Compose run preserved a PostgreSQL row and media bytes after `down` and `up` replaced both containers. The API reported ready before and after, and all media directories used mode `0700` and owner UID 10001.
 - [x] Docker reported no PostgreSQL host port bindings on either deployment. The API was published on `127.0.0.1` only.
-- [x] TT-036 records the Compose runtime, volume and network choices. The [backend setup](../backend/README.md) documents start and stop commands.
+- [x] TT-036 records the Compose runtime, volume and network choices. The [backend setup](../../backend/README.md) documents start and stop commands.
 
 **Depends on:** TAO-04
 
@@ -296,7 +296,7 @@ Use the app's common Iris palette, spacing, typography, radii and surface rules 
 
 **Exit criteria**
 - [x] Disposable PostgreSQL verified fresh and concurrent startup, rollback on a failed migration, one owner, two enabled languages, eight protected Topics and repeat seeding that preserves edits and IDs. Readiness checks the complete migration history.
-- [x] CI checks generated pgx/v5 code with `sqlc diff`. A custom-format `pg_dump` restored into fresh disposable PostgreSQL with matching catalog rows, edited Topic metadata and migration history. [Schema workflow](../backend/README.md)
+- [x] CI checks generated pgx/v5 code with `sqlc diff`. A custom-format `pg_dump` restored into fresh disposable PostgreSQL with matching catalog rows, edited Topic metadata and migration history. [Schema workflow](../../backend/README.md)
 
 **Depends on:** TAO-06
 
@@ -332,7 +332,7 @@ Use the app's common Iris palette, spacing, typography, radii and surface rules 
 **Exit criteria**
 - [x] The existing Vite scaffold builds into the Gin production image. Playwright verified the styled native Favorite button and JSON errors on unknown API routes.
 - [x] Desktop and tablet Playwright tests refreshed the Korean sample Reader deep link and preserved the active language.
-- [x] The UI dependency guard, frozen installation, TypeScript checks and component tests passed. [Client workflow](../frontend/README.md)
+- [x] The UI dependency guard, frozen installation, TypeScript checks and component tests passed. [Client workflow](../../frontend/README.md)
 
 **Depends on:** TAO-04, TAO-08
 
@@ -984,7 +984,7 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 
 **Exit criteria**
 - [x] The HTTP fixtures verify a missing cover and a full 1 MiB media volume. The integrity fixtures verify missing audio, changed bytes and incorrect decoded duration.
-- [x] PostgreSQL fixtures verify that cleanup retains active recordings, revision bases, latest candidates, unexpired media and open streams. They also exercise interrupted writes and bounded orphan scans. [Cleanup and integrity checks](../backend/README.md#media-cleanup-and-integrity)
+- [x] PostgreSQL fixtures verify that cleanup retains active recordings, revision bases, latest candidates, unexpired media and open streams. They also exercise interrupted writes and bounded orphan scans. [Cleanup and integrity checks](../../backend/README.md#media-cleanup-and-integrity)
 
 **Depends on:** TAO-19, TAO-20, TAO-30, TAO-32
 
@@ -1003,7 +1003,7 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 - Rehearse restore into a fresh volume and an empty media root, then compare integrity. Verify commands for the target OS (OPEN-06).
 
 **Exit criteria**
-- [x] NFR-08 verified on Windows PowerShell with Docker Desktop. Fresh PostgreSQL and media volumes matched the source database row digest and every file checksum. The integrity check reported zero findings. Mandarin and Korean Readers served the same notes, favorites, topics, vocabulary, timing and audio and resumed playback from browser-local positions. A modified checksum file was rejected before restore. [Rehearsal script](../scripts/test-backup.ps1)
+- [x] NFR-08 verified on Windows PowerShell with Docker Desktop. Fresh PostgreSQL and media volumes matched the source database row digest and every file checksum. The integrity check reported zero findings. Mandarin and Korean Readers served the same notes, favorites, topics, vocabulary, timing and audio and resumed playback from browser-local positions. A modified checksum file was rejected before restore. [Rehearsal script](../../scripts/test-backup.ps1)
 
 **Depends on:** TAO-43
 
@@ -1027,7 +1027,7 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 
 **Exit criteria**
 - [x] The owner approved the November 25 snapshot dry run. Both oversized covers (3,388,832 and 2,319,675 bytes) retained their original bytes and item references. No difficulty mapping was needed.
-- [x] Independent disposable conversions produced the same database digest and all four media hashes. The converted paired backup restored through the Windows workflow with zero integrity findings. Both published items served their transcripts, ranged recordings and covers. The conversion retained 20 words, 21 references and 11 topics. Three released generations with retired targets and 17 expired replay records remain in the original backup. [Run the importer](../README.md#import-a-mandarin-reader-backup)
+- [x] Independent disposable conversions produced the same database digest and all four media hashes. The converted paired backup restored through the Windows workflow with zero integrity findings. Both published items served their transcripts, ranged recordings and covers. The conversion retained 20 words, 21 references and 11 topics. Three released generations with retired targets and 17 expired replay records remain in the original backup. [Run the importer](../../README.md#import-a-mandarin-reader-backup)
 
 **Depends on:** TAO-01, TAO-11, TAO-12, TAO-34, TAO-36
 
@@ -1042,8 +1042,8 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
   - a redirect for legacy `/library?tab=vocabulary` URLs.
 
 **Exit criteria**
-- [x] The imported records and media matched the verified snapshot. Chromium checked 187 historical phrase seeks, native playback and both covers. [Rehearsal report](tao-46-legacy-rehearsal.md)
-- [x] The rollback procedure retains the original database and media pair. [Rollback](tao-46-legacy-rehearsal.md#rollback)
+- [x] The imported records and media matched the verified snapshot. Chromium checked 187 historical phrase seeks, native playback and both covers. [Rehearsal report](records/tao-46-legacy-rehearsal.md)
+- [x] The rollback procedure retains the original database and media pair. [Rollback](records/tao-46-legacy-rehearsal.md#rollback)
 
 **Depends on:** TAO-26, TAO-45
 
@@ -1062,7 +1062,7 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 
 **Exit criteria**
 - [x] NFR-11 and NFR-12 meet the Chromium desktop and emulated tablet baseline.
-- [x] Reviewed all five screens in both themes at all three sizes. Library state, Editor dirty navigation, native selection and persistent Reader playback checks passed. [UI review](tao-47-48-quality-baseline.md#supported-viewport-review)
+- [x] Reviewed all five screens in both themes at all three sizes. Library state, Editor dirty navigation, native selection and persistent Reader playback checks passed. [UI review](records/tao-47-48-quality-baseline.md#supported-viewport-review)
 
 **Depends on:** TAO-21 to TAO-42
 
@@ -1080,7 +1080,7 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 - Set numeric budgets and add CI regression checks.
 
 **Exit criteria**
-- [x] Recorded the bilingual F7 workload and measured NFR-01–04. [Baseline report](tao-47-48-quality-baseline.md#reference-results-and-enforced-budgets)
+- [x] Recorded the bilingual F7 workload and measured NFR-01–04. [Baseline report](records/tao-47-48-quality-baseline.md#reference-results-and-enforced-budgets)
 - [x] The CI browser job runs the same quality suite and fails when a measured budget or functional check fails.
 
 **Depends on:** TAO-46, TAO-47
@@ -1103,7 +1103,7 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
   - dependency, licence and secret scans for application dependencies.
 
 **Exit criteria**
-- [x] Verified interrupted generation and replay, database and storage failures, published recording preservation, local request protections, log privacy and dependency scans. [NFR-06, NFR-09 and NFR-13 results](tao-49-fault-verification.md)
+- [x] Verified interrupted generation and replay, database and storage failures, published recording preservation, local request protections, log privacy and dependency scans. [NFR-06, NFR-09 and NFR-13 results](records/tao-49-fault-verification.md)
 
 **Depends on:** TAO-44, TAO-46
 
@@ -1114,11 +1114,11 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 **Scope**
 - An explicit, billable, owner-approved run on the target OS for both `zh-CN` and `ko-KR`: create → generate → READY → publish → synchronized Reader → vocabulary → restart and reopen.
 - A human listening check.
-- [Smoke command and evidence](tao-50-azure-smoke.md)
+- [Smoke command and evidence](records/tao-50-azure-smoke.md)
 
 **Exit criteria**
-- [ ] Evidence recorded.
-- [ ] Any language that can't produce reliable timing blocks the release (12 §3).
+- [x] Both live Azure recordings passed publication, playback and restart checks. The owner confirmed both recordings sounded clear and complete.
+- [x] Both languages highlighted every timed phrase during playback. [Live results and recording checksums](records/tao-50-azure-smoke.md#results)
 
 **Depends on:** TAO-49
 
@@ -1132,7 +1132,7 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 - Cut over from the legacy app using the verified import, keeping backups for rollback.
 
 **Exit criteria**
-- [ ] Owner acceptance recorded in 02.
+- [x] Owner accepted the merged library and selected it as the default on 29 November 2026. [Decision](02-taotale-decision-register.md#tao-51-owner-acceptance) · [Release report](records/tao-51-mvp-acceptance.md)
 
 **Depends on:** TAO-47 to TAO-50
 

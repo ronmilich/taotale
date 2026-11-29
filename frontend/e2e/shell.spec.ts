@@ -42,7 +42,7 @@ test("persists appearance and initializes the theme before app scripts run", asy
   await expect(root).toHaveAttribute("data-theme", "dark");
 });
 
-test("navigates to route shells and shows a client not-found", async ({ page }) => {
+test("navigates between the Library, Editor and Vocabulary", async ({ page }) => {
   await page.goto("/library");
   await page.getByRole("link", { name: "New article" }).click();
   await expect(page.getByRole("heading", { name: "New article" })).toBeVisible();
@@ -51,6 +51,36 @@ test("navigates to route shells and shows a client not-found", async ({ page }) 
   await page.goto("/items/hangzhou-morning/edit");
   await expect(page.getByRole("heading", { name: "Edit article" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
-  await page.goto("/generate");
-  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
+
+test("exposes only MVP navigation and reading languages", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/library$/);
+  const links = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link");
+  await expect(links).toHaveText(["Library", "Vocabulary", "Settings"]);
+  const language = page.getByLabel("Reading language");
+  await expect(language).toBeEnabled();
+  expect(
+    await language
+      .locator("option")
+      .evaluateAll((options) => options.map((option) => option.getAttribute("value")).sort()),
+  ).toEqual(["ko-KR", "zh-CN"]);
+
+  for (const path of [
+    "/dashboard",
+    "/generate",
+    "/practice",
+    "/vocabulary/practice",
+    "/islands",
+    "/login",
+    "/billing",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  }
+  for (const path of ["dashboard", "generate", "islands", "auth/login", "billing"]) {
+    const response = await request.get(`/api/v1/${path}`);
+    expect(response.status()).toBe(404);
+    expect((await response.json()).error.code).toBe("NOT_FOUND");
+  }
 });

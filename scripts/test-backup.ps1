@@ -9,7 +9,7 @@ $envfile = Join-Path $destination 'rehearsal.env'
 $bundle = Join-Path $destination 'Verified backup'
 $composeFile = Join-Path $workspace 'infra/compose.yaml'
 $testPassword = [guid]::NewGuid().ToString('N')
-@("POSTGRES_PASSWORD=$testPassword", 'TAOTALE_BACKEND_TARGET=mock-runtime', 'PORT=18445') | Set-Content -LiteralPath $envfile
+@("POSTGRES_PASSWORD=$testPassword", "COMPOSE_PROJECT_NAME=$project", 'TAOTALE_BACKEND_TARGET=mock-runtime', 'PORT=18445') | Set-Content -LiteralPath $envfile
 $env:POSTGRES_PASSWORD = $testPassword
 $env:TAOTALE_BACKEND_TARGET = 'mock-runtime'
 $env:PORT = '18445'
@@ -73,7 +73,7 @@ try {
     }
     $coverHash = AssetHash "http://127.0.0.1:18445/api/v1/storage/images/$($cover.id)"
     $script = Join-Path $workspace 'scripts/backup-data.ps1'
-    $out = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $script -Backup -Path $bundle -Project $project -EnvFile $envfile
+    $out = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $script -Backup -Path $bundle -EnvFile $envfile
     if ($LASTEXITCODE -or $out -ne $bundle) { throw 'Unexpected backup output.' }
     if (!(Get-Acl -LiteralPath $bundle).AreAccessRulesProtected) { throw 'Backup ACL still inherits its parent permissions.' }
     Wait-Ready 18445

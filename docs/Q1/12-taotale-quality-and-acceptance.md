@@ -1,6 +1,6 @@
 # 12 — TaoTale quality, testing and MVP acceptance
 
-**Status:** Target release gates, revised **25 November 2026**. No new Go/Solid TaoTale tests or benchmarks are claimed to have run. Historic Mandarin Reader test counts are not TaoTale results. **Authority:** [01 — Product](01-taotale-overview-and-features.md), [03 — Client](03-taotale-client.md), [04 — Backend](04-taotale-backend.md), [05 — DB](05-taotale-database.md), [06 — Audio](06-taotale-segmentation-and-audio.md), [08 — Iris](08-taotale-design-system.md), [09 — UI states](09-taotale-ui-states.md).
+**Status:** Release gates defined 25 November 2026. The [TAO-51 acceptance report](records/tao-51-mvp-acceptance.md) records the 29 November results on the Go/Solid release candidate. **Authority:** [01 — Product](01-taotale-overview-and-features.md), [03 — Client](03-taotale-client.md), [04 — Backend](04-taotale-backend.md), [05 — DB](05-taotale-database.md), [06 — Audio](06-taotale-segmentation-and-audio.md), [08 — Iris](08-taotale-design-system.md), [09 — UI states](09-taotale-ui-states.md).
 
 ## 1. Release scope
 
@@ -10,7 +10,7 @@ Not required: Dashboard, Vocabulary Practice, AI workspace, Islands, Japanese, p
 
 ## 2. Release gates
 
-The [TAO-47/48 quality baseline](tao-47-48-quality-baseline.md) records the reference machine, Chromium viewport matrix, measured NFR-01–04 results and enforced CI budgets.
+The [TAO-47/48 quality baseline](records/tao-47-48-quality-baseline.md) records the reference machine, Chromium viewport matrix, measured NFR-01–04 results and enforced CI budgets.
 
 | ID | Requirement / starting target |
 |---|---|

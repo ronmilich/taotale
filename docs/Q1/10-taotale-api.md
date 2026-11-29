@@ -1,6 +1,6 @@
 # 10 — TaoTale API contract and compatibility
 
-The canonical OpenAPI 3.1 contract defines the shipped API. The inventory below describes the MVP operations. [Canonical OpenAPI](../backend/api/openapi.yaml)
+The canonical OpenAPI 3.1 contract defines the shipped API. The inventory below describes the MVP operations. [Canonical OpenAPI](../../backend/api/openapi.yaml)
 
 **Authority:** [01 — Overview](01-taotale-overview-and-features.md), [04 — Go backend](04-taotale-backend.md), [05 — PostgreSQL/sqlc schema](05-taotale-database.md), [06 — Alignment](06-taotale-segmentation-and-audio.md) and [09 — UI states](09-taotale-ui-states.md).
 
