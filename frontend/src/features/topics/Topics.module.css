@@ -49,6 +49,11 @@
   gap: var(--space-4);
 }
 
+.picker .choices {
+  max-block-size: 14rem;
+  overflow-y: auto;
+}
+
 .editor > label {
   display: block;
 }

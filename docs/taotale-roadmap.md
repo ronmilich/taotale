@@ -99,9 +99,9 @@ The diagram shows a recommended phase order, not extra blocking dependencies. Fo
 | TAO-43 | Cleanup, recovery and integrity checks | 8 | TAO-19, TAO-20, TAO-30, TAO-32 | Done |
 | TAO-44 | Paired backup and restore | 8 | TAO-43 | Done |
 | TAO-45 | Legacy import tooling | 9 | TAO-01, TAO-11, TAO-12, TAO-34, TAO-36 | Done |
-| TAO-46 | Legacy verification and rehearsal | 9 | TAO-26, TAO-45 | Planned |
-| TAO-47 | Visual polish and supported-device QA | 10 | TAO-21 – TAO-42 | Planned |
-| TAO-48 | Performance baselines and budgets | 10 | TAO-46, TAO-47 | Planned |
+| TAO-46 | Legacy verification and rehearsal | 9 | TAO-26, TAO-45 | Done |
+| TAO-47 | Visual polish and supported-device QA | 10 | TAO-21 – TAO-42 | Done |
+| TAO-48 | Performance baselines and budgets | 10 | TAO-46, TAO-47 | Done |
 | TAO-49 | Fault-injection, security and privacy verification | 10 | TAO-44, TAO-46 | Planned |
 | TAO-50 | Real Azure bilingual release smoke | 10 | TAO-49 | Planned |
 | TAO-51 | MVP acceptance, release report and cutover | 10 | TAO-47 – TAO-50 | Planned |
@@ -1042,8 +1042,8 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
   - a redirect for legacy `/library?tab=vocabulary` URLs.
 
 **Exit criteria**
-- [ ] Rehearsal report shows zero loss.
-- [ ] Rollback path documented.
+- [x] The imported records and media matched the verified snapshot. Chromium checked 187 historical phrase seeks, native playback and both covers. [Rehearsal report](tao-46-legacy-rehearsal.md)
+- [x] The rollback procedure retains the original database and media pair. [Rollback](tao-46-legacy-rehearsal.md#rollback)
 
 **Depends on:** TAO-26, TAO-45
 
@@ -1061,8 +1061,8 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 - Check ordinary native interactions, text selection and stable playback during theme and panel changes. No formal accessibility certification or component behavior audit.
 
 **Exit criteria**
-- [ ] NFR-11 and NFR-12 met.
-- [ ] Screenshot review and functional checks pass; no blocking visual or interaction defects.
+- [x] NFR-11 and NFR-12 meet the Chromium desktop and emulated tablet baseline.
+- [x] Reviewed all five screens in both themes at all three sizes. Library state, Editor dirty navigation, native selection and persistent Reader playback checks passed. [UI review](tao-47-48-quality-baseline.md#supported-viewport-review)
 
 **Depends on:** TAO-21 to TAO-42
 
@@ -1080,8 +1080,8 @@ The "Edit Text & Voice" entry opens or resumes the working revision.
 - Set numeric budgets and add CI regression checks.
 
 **Exit criteria**
-- [ ] Baseline report published.
-- [ ] Budgets recorded, and regressions fail CI.
+- [x] Recorded the bilingual F7 workload and measured NFR-01–04. [Baseline report](tao-47-48-quality-baseline.md#reference-results-and-enforced-budgets)
+- [x] The CI browser job runs the same quality suite and fails when a measured budget or functional check fails.
 
 **Depends on:** TAO-46, TAO-47
 

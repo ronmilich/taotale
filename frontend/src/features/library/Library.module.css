@@ -74,6 +74,20 @@
   flex: 1 1 220px;
   min-width: 0;
 }
+.filterRow input[type="search"] {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 6px var(--space-12);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.filterRow input[type="search"]:focus-visible {
+  outline: 2px solid var(--color-periwinkle);
+  outline-offset: 2px;
+}
 .filterRow .favoriteFilter {
   display: flex;
   align-items: center;

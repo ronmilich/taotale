@@ -10,7 +10,7 @@ Not required: Dashboard, Vocabulary Practice, AI workspace, Islands, Japanese, p
 
 ## 2. Release gates
 
-Numeric values below are provisional inherited starting budgets, not measurements. Confirm reference machine and browsers before calling a release pass.
+The [TAO-47/48 quality baseline](tao-47-48-quality-baseline.md) records the reference machine, Chromium viewport matrix, measured NFR-01–04 results and enforced CI budgets.
 
 | ID | Requirement / starting target |
 |---|---|

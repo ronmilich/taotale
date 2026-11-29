@@ -60,6 +60,8 @@ python scripts/import-legacy.py $legacy --approve $approved --output $converted
 
 Restore the converted folder with the Windows restore command above. Keep the original TAO-01 bundle for rollback and historical inspection. It retains expired request/response records and released generations whose target has been retired. The importer rejects unfinished jobs and unexpired replay records.
 
+The [legacy rehearsal](docs/tao-46-legacy-rehearsal.md) covers source-to-restore verification, Reader playback, and rollback.
+
 ## Development checks
 
 Install Node 24.19.0 from `.nvmrc`, pnpm 11.25.0 from `frontend/package.json`, and Go 1.27.4 from `backend/go.mod`. Docker runs the pinned Gitleaks scanner and the local database stack.
@@ -68,6 +70,7 @@ Install Node 24.19.0 from `.nvmrc`, pnpm 11.25.0 from `frontend/package.json`, a
 - In `backend/`, run `gofmt -w ./cmd ./db ./internal`, then `go mod verify`, `go vet ./...`, and `go test -race ./...`. CI also runs Staticcheck v0.8.2.
 - From the repository root, run `sh scripts/sqlc.sh diff` to check generated database queries and `bash scripts/test-db.sh` to test migration, seed and restore against disposable PostgreSQL.
 - Run `python scripts/test-legacy-import.py PATH_TO_MANDARIN_READER` against the TAO-01 revision to exercise unsupported difficulties, vocabulary provenance and repeat imports with synthetic data.
+- After installing frontend dependencies and Playwright Chromium, run `python scripts/quality.py` from the root. The script generates the bilingual F7 dataset in a disposable Compose project and saves performance results and UI screenshots in `.work/quality`. [Reference results and CI budgets](docs/tao-47-48-quality-baseline.md)
 - Update `backend/api/openapi.yaml` before implementing handlers. In `frontend/`, run `pnpm api:generate` to refresh the declarations and `pnpm api:check` to lint the contract and check freshness.
 - From the repository root, run `git config core.hooksPath .githooks` to enable the pre-commit hook. It checks staged whitespace and secrets, Go formatting and vet, and frontend formatting, lint and UI dependencies. Run `sh scripts/check-secrets.sh` in Git Bash or another POSIX shell to scan Git history.
 

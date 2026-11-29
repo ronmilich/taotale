@@ -90,6 +90,11 @@ it("samples only during playback, writes resume periodically, and releases all l
   fire("pause");
   expect(frames.size).toBe(0);
   expect(readResume(key, 15000)).toBe(7200);
+  binding.seek(7000);
+  audio.currentTime = 6.999999;
+  fire("seeked");
+  expect(view.position).toHaveBeenLastCalledWith(7000);
+  expect(view.segment).toHaveBeenLastCalledWith(1);
   binding.seek(12000);
   expect(audio.currentTime).toBe(12);
   state.paused = false;

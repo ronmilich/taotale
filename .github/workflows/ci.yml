@@ -95,6 +95,13 @@ jobs:
           curl --fail --silent --retry 15 --retry-delay 1 --retry-all-errors --max-time 5 http://127.0.0.1:18080/health/ready
       - working-directory: frontend
         run: pnpm test:e2e
+      - name: Check F7 performance budgets and supported layouts
+        run: python3 scripts/quality.py --output quality-artifacts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tao-quality
+          path: quality-artifacts/
       - if: always()
         working-directory: infra
         run: |

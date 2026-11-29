@@ -78,8 +78,16 @@ export function bindPlayback(
   let initialized = false;
   let started = false;
   let lastSave = performance.now();
+  let seekTarget: number | undefined;
 
-  const currentMs = () => Math.min(durationMs, audio.currentTime * 1000);
+  function currentMs() {
+    const ms = Math.min(durationMs, audio.currentTime * 1000);
+    // Chromium quantizes MP3 seeks. Keep the requested boundary within half a
+    // millisecond, below the resolution of stored timings, until playback moves.
+    if (seekTarget !== undefined && Math.abs(ms - seekTarget) < 0.5) return seekTarget;
+    seekTarget = undefined;
+    return ms;
+  }
   function sample() {
     const ms = currentMs();
     view.position(audio.ended ? durationMs : ms);
@@ -114,7 +122,8 @@ export function bindPlayback(
   function seek(ms: number) {
     if (!initialized || !Number.isFinite(ms)) return;
     started = true;
-    audio.currentTime = Math.max(0, Math.min(ms / 1000, durationMs / 1000, audio.duration));
+    seekTarget = Math.max(0, Math.min(ms, durationMs, audio.duration * 1000));
+    audio.currentTime = seekTarget / 1000;
     sample();
   }
   function load() {

@@ -224,7 +224,7 @@ The old code may already implement many `D-` behaviors. This table is an **imple
 | OPEN-12 | **Resolved 25 Nov, TT-034.** Go for both tested voices on Linux amd64 with SDK 1.53.0. | Preserve the observed offset convention and verify each recording before publication. |
 | OPEN-13 | TAO-15 uses MPEG Layer III frame validation and FFmpeg decoding to 24 kHz mono PCM. | The six TAO-03 replays match their previously measured duration. [Timing policy](06-taotale-segmentation-and-audio.md#6-validation-gate-before-ready-and-publication-aln) |
 | OPEN-14 | `/topics` is the TaoTale API. The future importer maps legacy tag data to Topics while preserving IDs. | The route and schema are pinned in OpenAPI. |
-| OPEN-15 | Supported desktop/tablet browser, viewport and zoom matrix, screenshot references and performance thresholds. | Measure comparable workloads and review app-owned Iris screens on the supported matrix. |
+| OPEN-15 | Resolved in TAO-47/48. Chromium at 100% browser zoom is the MVP reference. Review 1280×800 and 1440×960 desktop and 768×1024 tablet with touch emulation in both Iris themes. | [Screenshot review and enforced F7 budgets](tao-47-48-quality-baseline.md) |
 | OPEN-16 | **Resolved.** TT-038 selects Redocly, openapi-typescript and kin-openapi. | OpenAPI changes precede handler changes. CI checks generated declarations and Go conformance. |
 
 ## 7. Document change protocol
