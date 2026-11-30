@@ -92,7 +92,9 @@
 }
 
 .readerMain {
+  --reader-gutter: clamp(16px, 3vw, 24px);
   max-width: none;
+  padding-inline: var(--reader-gutter);
 }
 
 .skip {

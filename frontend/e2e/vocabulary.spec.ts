@@ -184,10 +184,16 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
     await expect(panel).toBeHidden();
     const readingWidth = (await transcript.boundingBox())!.width;
     await vocabularyToggle.click();
-    await expect(panel).toHaveCSS("position", "static");
-    const textBounds = (await transcript.boundingBox())!;
-    expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(textBounds.y + textBounds.height);
-    expect((await transcript.boundingBox())!.width).toBe(readingWidth);
+    if (page.viewportSize()!.width < 1200) {
+      await expect(panel).toHaveCSS("position", "static");
+      const textBounds = (await transcript.boundingBox())!;
+      expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(
+        textBounds.y + textBounds.height,
+      );
+      expect(textBounds.width).toBe(readingWidth);
+    } else {
+      await expect(panel).toHaveCSS("position", "sticky");
+    }
     const search = panel.getByRole("searchbox", { name: "Search article vocabulary" });
     await search.fill("no-such-word");
     await expect(panel.getByText("No linked words match your search.")).toBeVisible();
@@ -207,19 +213,20 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
     }
     const linkedWord = panel.getByRole("listitem");
     const characters = linkedWord.getByText(word, { exact: true });
-    const heading = linkedWord.getByText("Manual reading", { exact: false });
+    const reading = linkedWord.getByText("Manual reading", { exact: true });
     const meaning = linkedWord.getByText(`Meaning ${token}`, { exact: true });
-    const transcriptSize = await transcript.evaluate(
-      (element) => getComputedStyle(element).fontSize,
-    );
-    await expect(characters).toHaveCSS("font-size", transcriptSize);
-    await expect(heading).toHaveCSS("font-size", transcriptSize);
-    await expect(meaning).toHaveCSS("font-size", transcriptSize);
+    await expect(characters).toHaveCSS("font-size", "20px");
+    await expect(reading).toHaveCSS("font-size", "14px");
+    await expect(meaning).toHaveCSS("font-size", "15px");
     const acquire = linkedWord.getByRole("button", { name: /as Acquired$/ });
     await expect(acquire).toHaveText("Learning");
-    const readingBounds = (await heading.boundingBox())!;
+    const wordBounds = (await characters.boundingBox())!;
+    const readingBounds = (await reading.boundingBox())!;
+    const statusBounds = (await acquire.boundingBox())!;
+    expect(readingBounds.y).toBeGreaterThan(wordBounds.y);
     expect((await meaning.boundingBox())!.y).toBeGreaterThan(readingBounds.y);
-    expect((await acquire.boundingBox())!.x).toBeGreaterThan(readingBounds.x);
+    expect((await meaning.boundingBox())!.width).toBeCloseTo(readingBounds.width, 0);
+    expect((await meaning.boundingBox())!.x + readingBounds.width).toBeGreaterThan(statusBounds.x);
     let release!: () => void;
     const pendingWrite = new Promise<void>((resolve) => {
       release = resolve;
@@ -274,13 +281,16 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
   });
 }
 
-test("fills the right column and scrolls the vocabulary sidebar only when needed", async ({
+test("centers the Reader workspace and keeps vocabulary controls visible while scrolling", async ({
   page,
   request,
 }) => {
-  await page.setViewportSize({ width: 1820, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   const token = crypto.randomUUID().slice(0, 8);
-  const id = await publish(request, "ko-KR", "차 한 잔을 마셔요. ".repeat(70), `Panel ${token}`);
+  const source = Array.from({ length: 14 }, () => "차 한 잔을 마셔요. ".repeat(5).trim()).join(
+    "\n\n",
+  );
+  const id = await publish(request, "ko-KR", source, `Panel ${token}`);
   async function linkWord(n: number) {
     const response = await request.post(vocabulary, {
       data: {
@@ -300,25 +310,25 @@ test("fills the right column and scrolls the vocabulary sidebar only when needed
   expect(original.x + original.width / 2).toBeCloseTo(viewportCenter, 0);
   const toggle = page.getByRole("button", { name: "Article vocabulary", exact: true });
   const panel = page.getByRole("complementary", { name: "Article vocabulary" });
+  const list = panel.getByRole("list", { name: "Linked words" });
+  const listViewport = list.locator("..");
   await toggle.click();
   await expect(panel.getByRole("listitem")).toHaveCount(1);
   await expect(panel).toHaveCSS("position", "sticky");
-  const opened = (await transcript.boundingBox())!;
-  expect(opened.x).toBe(original.x);
-  expect(opened.width).toBe(original.width);
+  const paper = transcript.locator("..");
+  const opened = (await paper.boundingBox())!;
   const short = (await panel.boundingBox())!;
-  const rightEdge = await page
-    .getByRole("main")
-    .evaluate(
-      (main) =>
-        main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight),
-    );
-  expect(short.x).toBeGreaterThan(original.x + original.width);
-  expect(short.x + short.width).toBeCloseTo(rightEdge, 0);
+  expect(short.width).toBe(400);
+  expect(short.x - (opened.x + opened.width)).toBeCloseTo(24, 0);
+  expect((opened.x + short.x + short.width) / 2).toBeCloseTo(viewportCenter, 0);
+  const player = page.getByRole("region", { name: "Article audio" }).locator(":scope > div");
+  const dock = (await player.boundingBox())!;
+  expect(dock.x).toBeCloseTo(opened.x, 0);
+  expect(dock.width).toBeCloseTo(opened.width, 0);
   const heightLimit = await panel.evaluate((el) => parseFloat(getComputedStyle(el).maxHeight));
   expect(short.height).toBeLessThan(heightLimit);
-  expect(await panel.evaluate((el) => el.scrollHeight)).toBe(
-    await panel.evaluate((el) => el.clientHeight),
+  expect(await listViewport.evaluate((el) => el.scrollHeight)).toBe(
+    await listViewport.evaluate((el) => el.clientHeight),
   );
   expect(await panel.evaluate((el) => el.scrollWidth)).toBe(
     await panel.evaluate((el) => el.clientWidth),
@@ -328,18 +338,28 @@ test("fills the right column and scrolls the vocabulary sidebar only when needed
   await toggle.click();
   await expect(panel.getByRole("listitem")).toHaveCount(24);
   const long = (await panel.boundingBox())!;
-  const audioDock = (await page.getByRole("region", { name: "Article audio" }).boundingBox())!;
   expect(long.height).toBeGreaterThan(short.height);
-  expect(long.y + long.height).toBeLessThanOrEqual(audioDock.y);
-  await panel.evaluate((el) => {
+  expect(long.y + long.height).toBeLessThanOrEqual(900);
+  const search = panel.getByRole("searchbox");
+  const searchY = (await search.boundingBox())!.y;
+  await listViewport.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
-  expect(await panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-  for (const width of [1600, 950]) {
+  expect(await listViewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect((await search.boundingBox())!.y).toBe(searchY);
+  await panel.getByRole("listitem").last().scrollIntoViewIfNeeded();
+  await expect(panel.getByRole("listitem").last()).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(async () => (await panel.boundingBox())!.y).toBe(24);
+  await expect(search).toBeInViewport();
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(panel).toHaveCSS("position", "sticky");
+  await expect(panel).toHaveCSS("width", "400px");
+  for (const width of [1199, 950]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(panel).toHaveCSS("position", "static");
     const stacked = (await panel.boundingBox())!;
-    const text = (await transcript.boundingBox())!;
+    const text = (await paper.boundingBox())!;
     expect(Math.abs(stacked.width - text.width)).toBeLessThanOrEqual(2);
     expect(stacked.y).toBeGreaterThanOrEqual(text.y + text.height);
   }

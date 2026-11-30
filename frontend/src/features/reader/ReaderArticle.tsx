@@ -181,7 +181,6 @@ export default function ReaderArticle(props: {
     queueMicrotask(() => {
       const panel = document.getElementById(panelId);
       if (!panel || panel.hidden) return;
-      panel.scrollTop = 0;
       panel.focus({ preventScroll: true });
       if (getComputedStyle(panel).position === "static") {
         panel.scrollIntoView({ block: "nearest" });
@@ -262,7 +261,10 @@ export default function ReaderArticle(props: {
   }
 
   return (
-    <article class={[styles.shell, { [styles.withPlayer]: Boolean(props.item) }]}>
+    <article
+      class={[styles.shell, { [styles.withPlayer]: Boolean(props.item) }]}
+      data-vocabulary-open={vocabularyOpen() ? "true" : undefined}
+    >
       <Title>{props.title} · TaoTale</Title>
       <a class={styles.back} href={`/library?languageCode=${props.language}`}>
         <ArrowLeft size={16} aria-hidden="true" /> Back to Library

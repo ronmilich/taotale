@@ -199,63 +199,63 @@ export default function ReaderVocabulary(props: {
               )}
             </For>
           </div>
-          <Show when={loading() && !rows()}>
-            <p role="status">Loading linked words…</p>
-          </Show>
-          <Show when={failed()}>
-            <div class={styles.entryActions}>
-              <p role="alert" class={styles.error}>
-                Could not load linked words.
+          <div class={readerStyles.vocabularyContent}>
+            <Show when={loading() && !rows()}>
+              <p role="status">Loading linked words…</p>
+            </Show>
+            <Show when={failed()}>
+              <div class={styles.entryActions}>
+                <p role="alert" class={styles.error}>
+                  Could not load linked words.
+                </p>
+                <button
+                  type="button"
+                  class={controls.secondary}
+                  onClick={() => setRefresh((number) => number + 1)}
+                >
+                  Retry words
+                </button>
+              </div>
+            </Show>
+            <Show when={!visible()?.length && rows() && !loading()}>
+              <p class={styles.muted}>
+                {rows()?.length
+                  ? search().trim()
+                    ? "No linked words match your search."
+                    : "No linked words match this display."
+                  : "No words linked to this article yet."}
               </p>
-              <button
-                type="button"
-                class={controls.secondary}
-                onClick={() => setRefresh((number) => number + 1)}
-              >
-                Retry words
-              </button>
-            </div>
-          </Show>
-          <Show when={!visible()?.length && rows() && !loading()}>
-            <p class={styles.muted}>
-              {rows()?.length
-                ? search().trim()
-                  ? "No linked words match your search."
-                  : "No linked words match this display."
-                : "No words linked to this article yet."}
-            </p>
-          </Show>
-          <ul class={readerStyles.vocabularyRows} aria-label="Linked words">
-            <For each={visible()} keyed={(entry) => entry.id}>
-              {(entry) => (
-                <li>
-                  <div>
-                    <div class={readerStyles.wordHeading}>
-                      <span lang={props.item.languageCode}>{entry().word}</span>
-                      <Show when={entry().reading}>
-                        <span class={readerStyles.wordReading}> · {entry().reading}</span>
-                      </Show>
-                    </div>
+            </Show>
+            <ul class={readerStyles.vocabularyRows} aria-label="Linked words">
+              <For each={visible()} keyed={(entry) => entry.id}>
+                {(entry) => (
+                  <li>
+                    <span class={readerStyles.wordHeading} lang={props.item.languageCode}>
+                      {entry().word}
+                    </span>
+                    <button
+                      type="button"
+                      class={readerStyles.wordStatus}
+                      data-status={entry().status}
+                      disabled={syncing() || Boolean(pending())}
+                      aria-busy={pending() === entry().id ? "true" : undefined}
+                      aria-label={`${statusLabel[entry().status]}: Mark ${entry().word} as ${statusLabel[otherStatus(entry().status)]}`}
+                      title={`Mark as ${statusLabel[otherStatus(entry().status)]}`}
+                      onClick={() => void toggleStatus(entry())}
+                    >
+                      {statusLabel[entry().status]}
+                    </button>
+                    <Show when={entry().reading}>
+                      <p class={readerStyles.wordReading}>{entry().reading}</p>
+                    </Show>
                     <Show when={entry().meaning}>
                       <p class={readerStyles.wordMeaning}>{entry().meaning}</p>
                     </Show>
-                  </div>
-                  <button
-                    type="button"
-                    class={readerStyles.wordStatus}
-                    data-status={entry().status}
-                    disabled={syncing() || Boolean(pending())}
-                    aria-busy={pending() === entry().id ? "true" : undefined}
-                    aria-label={`${statusLabel[entry().status]}: Mark ${entry().word} as ${statusLabel[otherStatus(entry().status)]}`}
-                    title={`Mark as ${statusLabel[otherStatus(entry().status)]}`}
-                    onClick={() => void toggleStatus(entry())}
-                  >
-                    {statusLabel[entry().status]}
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </div>
         </Show>
       </aside>
       <Show when={props.collection} keyed>
