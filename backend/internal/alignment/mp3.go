@@ -44,3 +44,9 @@ func measureMP3(ctx context.Context, data []byte) (uint64, error) {
 	}
 	return uint64(count/2) * 10_000_000 / decodeRate, nil
 }
+
+// MeasureDurationMS uses the same decoder and rounding as generation validation.
+func MeasureDurationMS(ctx context.Context, data []byte) (int64, error) {
+	ticks, err := measureMP3(ctx, data)
+	return int64(ticks / ticksPerMS), err
+}

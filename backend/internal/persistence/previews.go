@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"os"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -76,7 +75,7 @@ func (s Library) GetPreview(ctx context.Context, id pgtype.UUID) (Candidate, pgt
 	return candidate, row.ExpiresAt, nil
 }
 
-func (s Library) OpenPreviewAudio(ctx context.Context, id pgtype.UUID) (*os.File, int64, error) {
+func (s Library) OpenPreviewAudio(ctx context.Context, id pgtype.UUID) (*media.File, int64, error) {
 	row, err := queries.New(s.Pool).FindPreview(ctx, id)
 	if err != nil {
 		return nil, 0, missing(err, ErrPreviewNotFound)

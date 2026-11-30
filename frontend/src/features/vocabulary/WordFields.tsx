@@ -1,7 +1,7 @@
 import { For, Show, createUniqueId } from "solid-js";
 import TopicChoices from "../topics/TopicChoices";
 import type { useTopics } from "../topics/topics";
-import { metadata, topicLimit, type WordValues } from "./words";
+import { metadata, readingLabel, topicLimit, type WordValues } from "./words";
 import styles from "./Vocabulary.module.css";
 
 export default function WordFields(props: {
@@ -32,7 +32,9 @@ export default function WordFields(props: {
         <For each={metadata}>
           {({ name, label }) => (
             <div class={styles.field}>
-              <label for={`${id}-${name}`}>{label}</label>
+              <label for={`${id}-${name}`}>
+                {name === "reading" ? readingLabel(props.language) : label}
+              </label>
               <Show
                 when={name === "note" || name === "meaning"}
                 fallback={

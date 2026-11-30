@@ -27,12 +27,14 @@ test("persists settings, applies article defaults, and copies local data command
   await page.getByText("Back up the local installation", { exact: true }).click();
   await page.getByRole("button", { name: "Copy backup commands" }).click();
   await expect(page.getByText("Commands copied.")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("pg_dump");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "backup-data.ps1 -Backup",
+  );
   await page.getByText("Restore a backup into a fresh installation", { exact: true }).click();
   await page.getByRole("button", { name: "Copy restore commands" }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toContain("pg_restore");
+    .toContain("backup-data.ps1 -Restore -Path $backup");
 
   await page.goto("/create");
   await expect(page.getByLabel("Item language")).toHaveValue("ko-KR");

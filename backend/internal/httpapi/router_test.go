@@ -74,6 +74,20 @@ func TestLocalWritePolicy(t *testing.T) {
 	}
 }
 
+func TestLocalHostRequiredForReads(t *testing.T) {
+	router := Router(HealthChecks{}, slog.New(slog.DiscardHandler), "", nil, nil, tts.Mock{}, nil)
+	for _, method := range []string{"GET", "HEAD", "OPTIONS"} {
+		t.Run(method, func(t *testing.T) {
+			req := httptest.NewRequest(method, "http://outside.invalid/health/live", nil)
+			res := httptest.NewRecorder()
+			router.ServeHTTP(res, req)
+			if res.Code != 403 || res.Header().Get("Access-Control-Allow-Origin") != "" {
+				t.Fatal("expected a forbidden response without a CORS grant")
+			}
+		})
+	}
+}
+
 func TestRequestLogsExcludePrivateData(t *testing.T) {
 	var logs bytes.Buffer
 	router := Router(HealthChecks{}, slog.New(slog.NewJSONHandler(&logs, nil)), "", nil, nil, tts.Mock{}, nil)

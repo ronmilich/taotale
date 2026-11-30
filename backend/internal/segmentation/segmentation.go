@@ -12,7 +12,9 @@ import (
 const Version1 = "1.0.0"
 
 type Key struct {
-	LanguageCode, StrategyID, Version string
+	LanguageCode string `json:"languageCode"`
+	StrategyID   string `json:"strategyId"`
+	Version      string `json:"version"`
 }
 
 var (

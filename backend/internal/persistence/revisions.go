@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"os"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -142,7 +141,7 @@ func (s Library) PatchRevision(ctx context.Context, itemID, revisionID pgtype.UU
 	return view, err
 }
 
-func (s Library) OpenRevisionAudio(ctx context.Context, itemID, revisionID, pin pgtype.UUID) (*os.File, int64, error) {
+func (s Library) OpenRevisionAudio(ctx context.Context, itemID, revisionID, pin pgtype.UUID) (*media.File, int64, error) {
 	var row queries.LatestRevisionCandidateRow
 	err := pgx.BeginTxFunc(ctx, s.Pool, snapshot, func(tx pgx.Tx) error {
 		q := queries.New(tx)
@@ -214,7 +213,7 @@ func (s Library) finishRevision(ctx context.Context, itemID, revisionID pgtype.U
 	if err != nil {
 		return err
 	}
-	if err := s.releaseItemMedia(keys, ""); err != nil {
+	if err := s.releaseItemMedia(ctx, keys, ""); err != nil {
 		slog.WarnContext(ctx, "Could not release revision media", "revision_id", revisionID.String())
 	}
 	return nil

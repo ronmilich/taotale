@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"taotale/backend/internal/httpapi"
@@ -25,6 +26,7 @@ type Config struct {
 	SpeechRegion     string
 	MockSpeech       bool
 	GenerationLimits persistence.GenerationLimits
+	CleanupInterval  time.Duration
 }
 
 func LoadConfig(ctx context.Context, listen string, getenv func(string) string) (Config, error) {
@@ -59,6 +61,13 @@ func LoadConfig(ctx context.Context, listen string, getenv func(string) string) 
 	if err != nil {
 		return Config{}, err
 	}
+	interval := time.Hour
+	if raw := getenv("CLEANUP_INTERVAL"); raw != "" {
+		interval, err = time.ParseDuration(raw)
+		if err != nil || interval <= 0 {
+			return Config{}, errors.New("CLEANUP_INTERVAL must be a positive duration")
+		}
+	}
 	provider := getenv("TAOTALE_TTS_PROVIDER")
 	if provider != "" && provider != "azure" && provider != "mock" {
 		return Config{}, errors.New("TAOTALE_TTS_PROVIDER must be azure or mock")
@@ -66,7 +75,7 @@ func LoadConfig(ctx context.Context, listen string, getenv func(string) string) 
 	return Config{
 		Listen: address, MediaRoot: filepath.Clean(mediaRoot), DevOrigin: devOrigin, FrontendDist: frontendDist, Database: db,
 		SpeechKey: getenv("AZURE_SPEECH_KEY"), SpeechRegion: getenv("AZURE_SPEECH_REGION"),
-		MockSpeech:       provider == "mock",
+		CleanupInterval: interval, MockSpeech: provider == "mock",
 		GenerationLimits: persistence.GenerationLimits{Active: active, Hourly: hourly},
 	}, nil
 }

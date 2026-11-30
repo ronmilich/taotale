@@ -11,10 +11,10 @@ export const statusLabel: Record<VocabularyStatus, string> = {
 };
 export const otherStatus = (status: VocabularyStatus): VocabularyStatus =>
   status === "LEARNING" ? "ACQUIRED" : "LEARNING";
+export const readingLabel = (language: string) => (language === "zh-CN" ? "Pinyin" : "Reading");
 
 export const metadata = [
   { name: "reading", label: "Reading", limit: 160 },
-  { name: "readingSystem", label: "Reading system", limit: 40 },
   { name: "meaning", label: "Meaning", limit: 300 },
   { name: "note", label: "Note", limit: 5000 },
 ] as const;
@@ -26,21 +26,19 @@ export function wordValues(entry?: VocabularyEntry): WordValues {
   return {
     word: entry?.word ?? "",
     reading: entry?.reading ?? "",
-    readingSystem: entry?.readingSystem ?? "",
     meaning: entry?.meaning ?? "",
     note: entry?.note ?? "",
     topicIds: entry?.topicIds ?? [],
   };
 }
 
-export function wordError(values: WordValues) {
+export function wordError(values: WordValues, language: string) {
   const word = values.word.trim();
   if (!word || [...word].length > wordLimit)
     return "Enter a word or phrase of up to 120 characters.";
-  for (const { name, label, limit } of [
-    { name: "word", label: "Word", limit: wordLimit },
-    ...metadata,
-  ] as const) {
+  for (const field of [{ name: "word", label: "Word", limit: wordLimit }, ...metadata] as const) {
+    const { name, limit } = field;
+    const label = name === "reading" ? readingLabel(language) : field.label;
     const value = name === "word" ? word : values[name];
     if (!value.isWellFormed() || value.includes("\0"))
       return `${label} contains unsupported characters.`;

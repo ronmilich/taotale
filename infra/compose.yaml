@@ -3,6 +3,8 @@ name: taotale-backend
 services:
   db:
     image: postgres:17.11
+    # Failed constraints can include the entire private row in DETAIL and SQL in STATEMENT.
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
     environment:
       POSTGRES_DB: taotale
       POSTGRES_USER: taotale
@@ -31,6 +33,7 @@ services:
       PGUSER: taotale
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before starting Compose}
       PGSSLMODE: disable
+      CLEANUP_INTERVAL: ${CLEANUP_INTERVAL:-1h}
       MEDIA_ROOT: /var/lib/taotale/media
       TAOTALE_DEV_ORIGIN: ${TAOTALE_DEV_ORIGIN:-}
       AZURE_SPEECH_KEY: ${AZURE_SPEECH_KEY:-}

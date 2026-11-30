@@ -1,6 +1,6 @@
 # TaoTale
 
-The SolidJS app lives in [frontend](frontend/README.md), the Go service in [backend](backend/README.md), and the Compose stack in [infra](infra). The [roadmap](docs/taotale-roadmap.md) tracks milestone status.
+The SolidJS app lives in [frontend](frontend/README.md), the Go service in [backend](backend/README.md), and the Compose stack in [infra](infra). The [roadmap](docs/Q1/taotale-roadmap.md) tracks milestone status.
 
 ## Run locally on Windows
 
@@ -22,6 +22,46 @@ To stop the stack and keep your database and recordings, run this from the root.
 .\taotale.cmd stop
 ```
 
+## Back up and restore on Windows
+
+Run these commands in PowerShell from the repository root.
+
+```powershell
+$backup = powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\backup-data.ps1 -Backup
+$restore = powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\backup-data.ps1 -Restore -Path $backup
+```
+
+The backup pauses the API for the same Compose project as the launcher and stores a PostgreSQL dump, media archive and checksum manifest together in Documents. To back up another installation, pass its name with `-Project`. Use `-Path` with `-Backup` to choose a new folder outside the source tree. The script restricts the folder to your Windows account and SYSTEM. Save local credentials and your browser profile separately.
+
+Restore uses a new Compose project with its own database and media volumes. It checks the archive hashes, database rows, media file hashes, and recording durations before opening the restored Library at `http://127.0.0.1:18081/library`. Use `-Port` to choose another free port. Use the checkout that produced the backup and a local `infra/.env` with the desired PostgreSQL password and runtime credentials. A failed restore prints the project name for inspection.
+
+Rehearse against disposable data with `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\test-backup.ps1` while ports 18445 and 18446 are free.
+
+## Import a Mandarin Reader backup
+
+With Python 3.11 or later and Docker Desktop, point the importer at the verified TAO-01 folder containing `database.dump`, `media.tgz` and `verification.json`. Run it from the repository root with Linux containers enabled.
+
+```powershell
+$legacy = 'C:\backups\Mandarin Reader\verified'
+python scripts/import-legacy.py $legacy
+```
+
+The dry run verifies both archive checksums, restores a disposable database, and converts its rows in a fresh schema. The report lists source and destination counts, affected UUIDs, oversized cover sizes, per-file hashes, and a digest of the converted database. It validates each recording against the original Mandarin fingerprint, decoded duration, and stored segment offsets. All processing of backup contents takes place locally.
+
+Review the report. Both the cover bytes and the item links survive import. The 5 MiB (5,242,880 bytes) upload limit applies to future replacements. For an unsupported difficulty, supply a UTF-8 JSON object keyed by the reported item UUID, with an owner-selected value of `"beginner"`, `"intermediate"`, `"advanced"`, or `null`. Pass its path with `--difficulty-map` on both runs. The converted manifest records the original and selected values.
+
+Once approved, use the report's `approval` digest and a new sibling directory. Repeating the command verifies the existing bundle. An altered input, mapping, or converted database produces a different approval digest.
+
+```powershell
+$converted = 'C:\backups\Mandarin Reader\taotale-converted'
+$approved = Read-Host 'Paste the approved report digest'
+python scripts/import-legacy.py $legacy --approve $approved --output $converted
+```
+
+Restore the converted folder with the Windows restore command above. Keep the original TAO-01 bundle for rollback and historical inspection. It retains expired request/response records and released generations whose target has been retired. The importer rejects unfinished jobs and unexpired replay records.
+
+The [legacy rehearsal](docs/Q1/records/tao-46-legacy-rehearsal.md) covers source-to-restore verification and Reader playback. The [MVP acceptance report](docs/Q1/records/tao-51-mvp-acceptance.md) records the merged library, its backup checksums and the cutover and rollback procedure.
+
 ## Development checks
 
 Install Node 24.19.0 from `.nvmrc`, pnpm 11.25.0 from `frontend/package.json`, and Go 1.27.4 from `backend/go.mod`. Docker runs the pinned Gitleaks scanner and the local database stack.
@@ -29,6 +69,10 @@ Install Node 24.19.0 from `.nvmrc`, pnpm 11.25.0 from `frontend/package.json`, a
 - In `frontend/`, run `pnpm install --frozen-lockfile`. Run `pnpm format` to format source. The CI checks are `pnpm check:ui`, `pnpm check:ui:test`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test --run`, and `pnpm build`.
 - In `backend/`, run `gofmt -w ./cmd ./db ./internal`, then `go mod verify`, `go vet ./...`, and `go test -race ./...`. CI also runs Staticcheck v0.8.2.
 - From the repository root, run `sh scripts/sqlc.sh diff` to check generated database queries and `bash scripts/test-db.sh` to test migration, seed and restore against disposable PostgreSQL.
+- Run `python scripts/test-legacy-import.py PATH_TO_MANDARIN_READER` against the TAO-01 revision to exercise unsupported difficulties, vocabulary provenance and repeat imports with synthetic data.
+- After installing frontend dependencies and Playwright Chromium, run `python scripts/quality.py` from the root. The script generates the bilingual F7 dataset in a disposable Compose project and saves performance results and UI screenshots in `.work/quality`. [Reference results and CI budgets](docs/Q1/records/tao-47-48-quality-baseline.md)
+- Run `python scripts/test-faults.py` with the same prerequisites to verify database outage recovery, revision failures, Reader fallback and privacy on disposable volumes. [Fault and dependency scan results](docs/Q1/records/tao-49-fault-verification.md)
+- Run `node frontend/scripts/speech-smoke.mjs --mock` to rehearse the bilingual Reader release check. [Live Azure smoke and listening review](docs/Q1/records/tao-50-azure-smoke.md)
 - Update `backend/api/openapi.yaml` before implementing handlers. In `frontend/`, run `pnpm api:generate` to refresh the declarations and `pnpm api:check` to lint the contract and check freshness.
 - From the repository root, run `git config core.hooksPath .githooks` to enable the pre-commit hook. It checks staged whitespace and secrets, Go formatting and vet, and frontend formatting, lint and UI dependencies. Run `sh scripts/check-secrets.sh` in Git Bash or another POSIX shell to scan Git history.
 

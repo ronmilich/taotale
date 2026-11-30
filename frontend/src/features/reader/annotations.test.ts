@@ -15,7 +15,6 @@ test("preserves exact UTF-16 matches across timed runs, gaps, and the text-only 
         languageCode: "zh-CN",
         status: "LEARNING",
         reading: null,
-        readingSystem: null,
         meaning: null,
         note: null,
         topicIds: [],

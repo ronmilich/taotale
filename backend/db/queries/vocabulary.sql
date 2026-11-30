@@ -1,8 +1,8 @@
 -- name: InsertVocabulary :one
 INSERT INTO public.vocabulary_entries (user_id, language_code, word, normalized_word_key,
-    reading, reading_system, meaning, note, status)
+    reading, meaning, note, status)
 SELECT u.id, l.code, sqlc.arg(word), sqlc.arg(normalized_word_key),
-    sqlc.narg(reading), sqlc.narg(reading_system), sqlc.narg(meaning), sqlc.narg(note), sqlc.arg(status)
+    sqlc.narg(reading), sqlc.narg(meaning), sqlc.narg(note), sqlc.arg(status)
 FROM public.users u CROSS JOIN public.learning_languages l
 WHERE u.singleton AND l.code = sqlc.arg(language_code) AND l.enabled
 RETURNING *;
@@ -25,7 +25,6 @@ FOR KEY SHARE;
 UPDATE public.vocabulary_entries
 SET word = coalesce(sqlc.narg(word), word), normalized_word_key = coalesce(sqlc.narg(normalized_word_key), normalized_word_key),
     reading = CASE WHEN sqlc.arg(set_reading)::boolean THEN sqlc.narg(reading) ELSE reading END,
-    reading_system = CASE WHEN sqlc.arg(set_reading_system)::boolean THEN sqlc.narg(reading_system) ELSE reading_system END,
     meaning = CASE WHEN sqlc.arg(set_meaning)::boolean THEN sqlc.narg(meaning) ELSE meaning END,
     note = CASE WHEN sqlc.arg(set_note)::boolean THEN sqlc.narg(note) ELSE note END,
     status = coalesce(sqlc.narg(status), status),

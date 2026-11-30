@@ -30,7 +30,7 @@ test("checks cover limits, preserves a failed replacement, and displays the save
   const fileInput = page.getByLabel("Cover image", { exact: true });
   const preview = page.getByRole("img", { name: "Cover preview" });
   const save = page.getByRole("button", { name: "Save Draft", exact: true });
-  await selectCover(fileInput, { size: 1_000_000 });
+  await selectCover(fileInput, { size: 5_242_880 });
   await expect(preview).toBeVisible();
   const original = (await preview.getAttribute("src"))!;
   await save.click();
@@ -46,9 +46,9 @@ test("checks cover limits, preserves a failed replacement, and displays the save
     if (request.method() === "POST" && request.url().endsWith("/api/v1/storage/images"))
       uploadAttempts++;
   });
-  await selectCover(fileInput, { size: 1_000_001 });
+  await selectCover(fileInput, { size: 5_242_881 });
   await expect(page.getByRole("alert")).toHaveText(
-    "Cover images must be 1,000,000 bytes or smaller.",
+    "Cover images must be 5 MiB (5,242,880 bytes) or smaller.",
   );
   await selectCover(fileInput, { invalid: true });
   await expect(page.getByRole("alert")).toHaveText("Choose a JPEG, PNG or WebP image.");

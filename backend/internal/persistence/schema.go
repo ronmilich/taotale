@@ -66,6 +66,14 @@ func LoadSchema() (Schema, error) {
 // Prepare applies pending forward migrations and seeds in one transaction.
 // A failing migration or seed leaves the database at its previous version.
 func (s Schema) Prepare(ctx context.Context, pool *pgxpool.Pool) error {
+	return s.PrepareWithCatalog(ctx, pool, func(tx pgx.Tx) error {
+		return seedCatalog(ctx, queries.New(tx))
+	})
+}
+
+// PrepareWithCatalog installs migrations and populates the catalog in the same
+// transaction. The offline importer supplies the original owner and topic IDs.
+func (s Schema) PrepareWithCatalog(ctx context.Context, pool *pgxpool.Pool, populate func(pgx.Tx) error) error {
 	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", schemaLock); err != nil {
 			return err
@@ -90,7 +98,7 @@ func (s Schema) Prepare(ctx context.Context, pool *pgxpool.Pool) error {
 				return err
 			}
 		}
-		return seedCatalog(ctx, queries.New(tx))
+		return populate(tx)
 	})
 }
 

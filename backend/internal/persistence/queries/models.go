@@ -25,6 +25,7 @@ type AudioAsset struct {
 	DurationMs               int64
 	Segments                 []byte
 	CreatedAt                pgtype.Timestamptz
+	Sha256                   []byte
 }
 
 type AudioGeneration struct {
@@ -108,6 +109,7 @@ type MediaImage struct {
 	Height      int32
 	ExpiresAt   pgtype.Timestamptz
 	CreatedAt   pgtype.Timestamptz
+	Sha256      []byte
 }
 
 type Topic struct {
@@ -139,7 +141,6 @@ type VocabularyEntry struct {
 	Word              string
 	NormalizedWordKey string
 	Reading           pgtype.Text
-	ReadingSystem     pgtype.Text
 	Meaning           pgtype.Text
 	Note              pgtype.Text
 	Status            string

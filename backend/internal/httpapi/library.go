@@ -392,6 +392,10 @@ func failLibrary(c *gin.Context, err error) {
 		fail(c, 409, "INVALID_ITEM_STATE", "Publish the item before opening a working revision.")
 	case errors.Is(err, persistence.ErrRevisionBase):
 		fail(c, 409, "REVISION_BASE_CHANGED", "The published recording has changed since this revision was opened.")
+	case errors.Is(err, media.Full):
+		fail(c, 507, string(media.Full), "The media volume is full.")
+	case errors.Is(err, media.Permission):
+		fail(c, 503, string(media.Permission), "The backend cannot access its media storage.")
 	case errors.Is(err, persistence.ErrCoverNotFound):
 		fail(c, 404, "IMAGE_NOT_FOUND", "The cover image is unavailable.")
 	case errors.Is(err, persistence.ErrPreviewNotFound):
@@ -404,6 +408,10 @@ func failLibrary(c *gin.Context, err error) {
 		fail(c, 404, "AUDIO_NOT_FOUND", "The requested recording is not current or does not exist.")
 	case errors.Is(err, media.ErrAudioUnavailable):
 		fail(c, 503, "AUDIO_UNAVAILABLE", "The verified recording is unavailable.")
+	case errors.Is(err, media.Missing):
+		fail(c, 503, string(media.Missing), "The stored media file is missing.")
+	case errors.Is(err, media.Invalid), errors.Is(err, media.SizeMismatch):
+		fail(c, 503, string(media.Invalid), "The stored media file does not match its record.")
 	case errors.Is(err, persistence.ErrInvalidDraft):
 		fail(c, 409, "INVALID_ITEM_STATE", "This action requires an unpublished draft.")
 	case errors.Is(err, persistence.ErrPublicationIncomplete):

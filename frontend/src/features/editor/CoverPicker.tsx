@@ -3,7 +3,7 @@ import { ApiError, coverURL, uploadCover } from "../../api/client";
 import controls from "../../components/Controls.module.css";
 import styles from "./DraftEditor.module.css";
 
-const maxCoverBytes = 1_000_000;
+const maxCoverBytes = 5 * 1024 * 1024;
 const maxCoverDimension = 4096;
 const formats = "Choose a JPEG, PNG or WebP image.";
 
@@ -45,7 +45,7 @@ export default function CoverPicker(props: {
     setError("");
     setRetryFile(undefined);
     if (file.size > maxCoverBytes) {
-      setError("Cover images must be 1,000,000 bytes or smaller.");
+      setError("Cover images must be 5 MiB (5,242,880 bytes) or smaller.");
       return;
     }
 
@@ -111,7 +111,7 @@ export default function CoverPicker(props: {
         }}
       />
       <p id="cover-limits" class={styles.hint}>
-        JPEG, PNG or WebP. Up to 1,000,000 bytes and 4096 × 4096 pixels.
+        JPEG, PNG or WebP. Up to 5 MiB and 4096 × 4096 pixels.
       </p>
       <Show when={props.uploading}>
         <p role="status">Checking and uploading cover…</p>

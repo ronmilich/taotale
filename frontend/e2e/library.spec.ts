@@ -146,17 +146,15 @@ test("creates, assigns, renames, recolors and deletes a topic shared across lang
   expect(korean.topicIds).toEqual(chinese.topicIds);
 
   await page.goto(`/library?languageCode=ko-KR&q=${encodeURIComponent(name)}`);
-  await page.getByText("Manage topics", { exact: true }).click();
-  await expect(page.getByRole("button", { name: "Delete topic History" })).toHaveCount(0);
-  await page.getByRole("button", { name: `Edit topic ${name}`, exact: true }).click();
-  await page.getByLabel("Topic name").fill("History");
-  await page.getByRole("button", { name: "Save topic" }).click();
-  await expect(page.getByRole("alert")).toHaveText("A topic already has that name.");
-  await expect(page.getByLabel("Topic name")).toHaveValue("History");
+  await expect(page.getByText("Manage topics", { exact: true })).toHaveCount(0);
+  const endpoint = `/api/v1/topics/${chinese.topicIds[0]}`;
+  const duplicate = await request.patch(endpoint, { data: { name: "History" } });
+  expect(duplicate.status()).toBe(409);
+  expect((await duplicate.json()).error.code).toBe("DUPLICATE_TOPIC");
   const renamed = `${name} renamed`;
-  await page.getByLabel("Topic name").fill(renamed);
-  await page.getByRole("radio", { name: "Amber" }).check();
-  await page.getByRole("button", { name: "Save topic" }).click();
+  const updated = await request.patch(endpoint, { data: { name: renamed, colorPreset: "amber" } });
+  expect(updated.ok()).toBe(true);
+  await page.reload();
   const card = page
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { name: `${name} Korean` }) });
@@ -164,11 +162,9 @@ test("creates, assigns, renames, recolors and deletes a topic shared across lang
     "background-color",
     test.info().project.name === "tablet" ? "rgb(84, 66, 43)" : "rgb(255, 240, 218)",
   );
-  page.once("dialog", async (dialog) => {
-    expect(dialog.message()).toContain("2 items and 0 words");
-    await dialog.accept();
-  });
-  await page.getByRole("button", { name: `Delete topic ${renamed}` }).click();
+  expect((await request.delete(endpoint)).status()).toBe(204);
+  await page.reload();
+  await expect(card).toBeVisible();
   await expect(card.getByText(renamed, { exact: true })).toHaveCount(0);
   for (const id of [chineseID, koreanID]) {
     const item = (await (await request.get(`/api/v1/items/${id}`)).json()) as Item;
@@ -220,9 +216,13 @@ test("combines Library filters and preserves favorite state, ordering and pagina
 
   await page.getByLabel("Difficulty", { exact: true }).selectOption("unspecified");
   await page.getByLabel("Status", { exact: true }).selectOption("draft");
-  await page.getByText("Topics", { exact: true }).click();
+  const topics = page.getByRole("button", { name: /^Topics(?: \(\d+\))?$/ });
+  await topics.click();
   await page.getByRole("checkbox", { name: "History", exact: true }).check();
   await page.getByRole("checkbox", { name: "Science", exact: true }).check();
+  await expect(topics).toHaveText("Topics (2)");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "Topics", exact: true })).toBeHidden();
   await page.getByRole("checkbox", { name: "Favorites only" }).check();
   const sort = page.getByLabel("Sort", { exact: true });
   await sort.selectOption("title_asc");

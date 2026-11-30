@@ -331,6 +331,7 @@ export default function Vocabulary() {
         {(code) => (
           <section class={styles.list} aria-label="Browse vocabulary">
             <VocabularyFilters
+              language={code()}
               filters={filters()}
               search={search()}
               topics={topics}
@@ -401,6 +402,7 @@ export default function Vocabulary() {
                     }
                   >
                     <VocabularyTable
+                      language={code()}
                       words={result().items}
                       topics={topics.items()}
                       selected={selected()}

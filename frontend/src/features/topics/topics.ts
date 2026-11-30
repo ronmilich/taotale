@@ -51,8 +51,5 @@ export function useTopics() {
       ),
     );
   }
-  function remove(id: string) {
-    setItems((current) => current?.filter((topic) => topic.id !== id));
-  }
-  return { items, failed, reload, save, remove };
+  return { items, failed, reload, save };
 }

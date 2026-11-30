@@ -5,3 +5,5 @@
 /frontend/src/** text eol=lf
 /frontend/src/**/*.woff2 binary -eol
 /frontend/scripts/** text eol=lf
+/frontend/e2e/** text eol=lf
+/frontend/playwright.config.mjs text eol=lf

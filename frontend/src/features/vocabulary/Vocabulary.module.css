@@ -143,12 +143,10 @@
   border-radius: var(--radius-control);
 }
 
-.topicsFilter summary,
 .panel summary {
   cursor: pointer;
 }
 
-.topicsFilter[open] summary,
 .panel[open] summary {
   margin-bottom: var(--space-8);
 }

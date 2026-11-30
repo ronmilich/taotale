@@ -2,8 +2,10 @@ import { For, Show, createEffect } from "solid-js";
 import type { Topic, VocabularyEntry } from "../../api/client";
 import styles from "./Vocabulary.module.css";
 import { WordStatus, WordTopics } from "./WordBadges";
+import { readingLabel } from "./words";
 
 export default function VocabularyTable(props: {
+  language: string;
   words: VocabularyEntry[];
   topics?: Topic[];
   selected: string[];
@@ -38,7 +40,7 @@ export default function VocabularyTable(props: {
             />
           </th>
           <th scope="col">Word</th>
-          <th scope="col">Reading</th>
+          <th scope="col">{readingLabel(props.language)}</th>
           <th scope="col">Meaning</th>
           <th scope="col">Status</th>
           <th scope="col">Topics</th>

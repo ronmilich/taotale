@@ -60,16 +60,29 @@
 .language {
   margin-inline-start: auto;
   display: grid;
-  grid-template-columns: auto minmax(155px, auto);
+  grid-template-columns: auto auto;
   align-items: center;
-  gap: var(--space-4) var(--space-12);
+  gap: var(--space-4) var(--space-8);
   font-size: 0.82rem;
   font-weight: 600;
 }
 
 .language small {
-  grid-column: 2;
+  grid-column: 1 / -1;
   color: var(--color-danger);
+}
+
+.flag {
+  display: block;
+  width: 24px;
+  height: 16px;
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+}
+
+.newArticle {
+  white-space: nowrap;
 }
 
 .main {
@@ -93,14 +106,6 @@
 @media (max-width: 870px) {
   .bar {
     gap: var(--space-20);
-  }
-  .language {
-    grid-template-columns: minmax(145px, auto);
-    gap: 2px;
-    padding-block: 7px;
-  }
-  .language small {
-    grid-column: 1;
   }
 }
 

@@ -85,7 +85,7 @@ func TestVocabularyPostgres(t *testing.T) {
 	original := "Cafe\u0301\u00a0\t" + suffix
 	word := "Café " + suffix
 	first := create(map[string]any{"languageCode": "zh-CN", "word": "\u3000" + original + " ",
-		"reading": "33%_literal", "readingSystem": "pinyin", "meaning": "Example", "topicIds": []string{topic}, "itemId": chinese})
+		"reading": "33%_literal", "meaning": "Example", "topicIds": []string{topic}, "itemId": chinese})
 	zhID := first["id"].(string)
 	koID := create(map[string]any{"languageCode": "ko-KR", "word": word, "itemId": korean})["id"].(string)
 	other := create(map[string]any{"languageCode": "zh-CN", "word": strings.ToLower(word), "itemId": chinese})["id"].(string)
@@ -122,7 +122,7 @@ func TestVocabularyPostgres(t *testing.T) {
 	for _, payload := range []map[string]any{
 		{"languageCode": "ko-KR", "word": strings.Repeat("한", 121)},
 		{"languageCode": "ko-KR", "word": word, "reading": strings.Repeat("가", 161)},
-		{"languageCode": "ko-KR", "word": word, "readingSystem": strings.Repeat("가", 41)},
+		{"languageCode": "ko-KR", "word": word, "reading": strings.Repeat("가", 161)},
 		{"languageCode": "ko-KR", "word": word, "meaning": strings.Repeat("가", 301)},
 		{"languageCode": "ko-KR", "word": word, "note": strings.Repeat("가", 5001)},
 	} {

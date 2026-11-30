@@ -23,6 +23,7 @@
 }
 
 .paper {
+  position: relative;
   padding: clamp(24px, 5vw, 64px);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-paper);
@@ -62,6 +63,33 @@
     "Noto Serif KR", Batang, "AppleMyungjo", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR",
     serif;
   word-break: keep-all;
+}
+
+.wordTooltip {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--tooltip-y) + 6px);
+  left: var(--tooltip-x);
+  display: grid;
+  gap: var(--space-4);
+  width: max-content;
+  max-width: min(calc(80vw - 12px), 17rem);
+  max-height: 8rem;
+  overflow: hidden;
+  padding: var(--space-8) var(--space-12);
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: pre-wrap;
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+}
+
+.wordTooltip[data-above="true"] {
+  top: calc(var(--tooltip-y) - 6px);
+  transform: translate(-50%, -100%);
 }
 
 .dock {

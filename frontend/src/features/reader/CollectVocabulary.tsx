@@ -60,7 +60,7 @@ export default function CollectVocabulary(props: {
     const existing = entry();
     if (busy() || existing === undefined) return;
     const input = values();
-    const invalid = existing ? "" : wordError(input);
+    const invalid = existing ? "" : wordError(input, props.item.languageCode);
     setError(invalid);
     if (invalid) return;
     setBusy(true);
@@ -74,7 +74,6 @@ export default function CollectVocabulary(props: {
           itemId: props.item.id,
           languageCode: props.item.languageCode,
           reading: input.reading || null,
-          readingSystem: input.readingSystem || null,
           meaning: input.meaning || null,
           note: input.note || null,
         });

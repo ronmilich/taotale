@@ -4,6 +4,7 @@ package generation
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"sync"
 	"time"
@@ -11,12 +12,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"taotale/backend/internal/fingerprint"
+	"taotale/backend/internal/maintenance"
+	"taotale/backend/internal/media"
 	"taotale/backend/internal/persistence/queries"
 	"taotale/backend/internal/tts"
 )
 
 const interrupted = "GENERATION_INTERRUPTED"
-const storageError = "STORAGE_ERROR"
 
 type Worker struct {
 	pool      *pgxpool.Pool
@@ -24,6 +26,7 @@ type Worker struct {
 	root      *os.Root
 	provider  tts.TTSProvider
 	heartbeat time.Duration
+	cleaner   maintenance.Cleaner
 }
 
 // Open holds a dedicated session lock until Close. Only that session may
@@ -44,23 +47,40 @@ func Open(ctx context.Context, pool *pgxpool.Pool, mediaRoot string, provider tt
 		_ = conn.Close(ctx)
 		return nil, errors.New("cannot open audio storage")
 	}
-	w := &Worker{pool: pool, leader: conn, root: root, provider: provider, heartbeat: 5 * time.Second}
+	w := &Worker{pool: pool, leader: conn, root: root, provider: provider, heartbeat: 5 * time.Second, cleaner: maintenance.Cleaner{Pool: pool, Root: root}}
 	if err := q.InterruptUnfinishedJobs(ctx); err != nil {
 		w.Close()
 		return nil, errors.New("cannot reconcile interrupted generations")
 	}
-	if err := w.cleanOrphans(ctx); err != nil {
+	if err := w.cleaner.Pass(ctx); err != nil {
 		w.Close()
-		return nil, errors.New("cannot reconcile generation files")
+		return nil, errors.Join(errors.New("cannot reconcile media storage"), media.StorageFault(err))
 	}
 	return w, nil
 }
 
 func (w *Worker) Close() {
+	w.cleaner.Close()
 	_ = w.root.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	_ = w.leader.Close(ctx)
+}
+
+// Cleanup runs under the same process leadership as generation and recovery.
+func (w *Worker) Cleanup(ctx context.Context, interval time.Duration, logger *slog.Logger) error {
+	tick := time.NewTicker(interval)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-tick.C:
+			if err := w.cleaner.Pass(ctx); err != nil && ctx.Err() == nil {
+				logger.WarnContext(ctx, "Media cleanup could not finish", "code", media.StorageFault(err))
+			}
+		}
+	}
 }
 
 func (w *Worker) Run(ctx context.Context, limit int64) error {
