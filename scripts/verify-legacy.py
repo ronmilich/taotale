@@ -36,7 +36,7 @@ CHECKS = {
     "vocabulary": (
         """id,user_id,'zh-CN'::text,word,normalized_word,pinyin,CASE WHEN nullif(trim(pinyin),'') IS NOT NULL THEN 'pinyin' END,
         meaning,note,is_acquired,source_item_id,created_at,updated_at FROM legacy.vocabulary_items""",
-        """id,user_id,language_code,word,normalized_word_key,reading,reading_system,meaning,note,status='ACQUIRED',
+        """id,user_id,language_code,word,normalized_word_key,reading,meaning,note,status='ACQUIRED',
         source_item_id,created_at,updated_at FROM vocabulary_entries"""),
     "vocabulary provenance": (
         """v.id,r.library_item_id,r.added_at,r.manual_linked OR v.source_item_id IS NOT DISTINCT FROM r.library_item_id,r.auto_linked

@@ -47,7 +47,7 @@ The [specification index](14-taotale-sources-and-coverage.md) identifies the Man
 | Treatment | Scope |
 |---|---|
 | **Retain in MVP** | Drafts, immutable audio assets, Azure TTS generation jobs, publication and working revisions, Reader, Library, manual vocabulary, shared Topics and Favorites. |
-| **Change** | Project name → **TaoTale**; public multi-user SaaS → **single local user**; local **PostgreSQL via Docker** + filesystem assets; language-specific vocabulary and segmentation; generalized pronunciation field; difficulty → three manual levels; covers ≤1 MB. |
+| **Change** | Project name → **TaoTale**; public multi-user SaaS → **single local user**; local **PostgreSQL via Docker** + filesystem assets; language-specific vocabulary and segmentation; generalized pronunciation field; difficulty → three manual levels; covers ≤5 MiB. |
 | **Add in MVP** | **Library Favorites**, per-language segmentation strategies, Docker/PostgreSQL persistence, local Settings and backup/restore controls. |
 | **Remove from current scope** | Sign-up/sign-in/sign-out, onboarding/account recovery, subscriptions, billing/entitlements, public hosting, cloud media storage, multi-user authorization tests, public Terms/Privacy onboarding flows. |
 | **Post-MVP / Later** | **Dashboard, Vocabulary Practice, AI Text / Audio Generation Workspace, Language Islands Builder**, **phone/small-screen support**, scoring, streaks, SRS, learning roadmaps, dictionary/word-level speech, sophisticated AI tutoring, cross-device sync and full offline inference. |
@@ -71,7 +71,7 @@ The [specification index](14-taotale-sources-and-coverage.md) identifies the Man
 
 **Data-model recommendation:** retain a `User` table/entity even with only one owner. All new records use the stable local `userId`; however, **do not take an arbitrary client-supplied `userId` as authority**. The backend resolves the default owner internally. No complex authentication abstraction is needed until the deployment model actually changes.
 
-**Linguistic constraints:** Chinese does not normally separate words with spaces; Korean particles, inflections and spacing complicate string matching. Keep original display spelling, use documented Unicode normalization for lookup keys, and do not promise morphology-aware word recognition. Pinyin is a Mandarin-specific *reading system*, not a universal field name; use an optional generic reading/pronunciation field with an optional system label.
+**Linguistic constraints:** Chinese does not normally separate words with spaces; Korean particles, inflections and spacing complicate string matching. Keep original display spelling, use documented Unicode normalization for lookup keys, and do not promise morphology-aware word recognition. Pinyin is a Mandarin-specific *reading system*, not a universal field name; use an optional generic reading/pronunciation field labeled Pinyin for Mandarin and Reading for other languages.
 
 ### 2.2 Manual difficulty levels — approved for MVP
 
@@ -144,7 +144,7 @@ Use this **ordered, language-independent, user-assigned three-level set** on Lib
 - **MVP:** segment text using the **registered strategy for the item language** (`zh-CN` rules for Chinese, `ko-KR` rules for Korean); record the algorithm/version and original text spans. Verify nonempty audio, measured duration and valid segment timing/alignment before marking `READY`; highlight **timed segments**, not falsely precise individual phonemes. Japanese will have its own strategy when supported.
 - **MVP:** publish only nonblank titled text with a verified, matching `READY` asset. Source/language/voice/synthesis rate/segmentation strategy **or version** changes invalidate candidate audio; difficulty, favorite, title, description, topics, cover and notes do **not**.
 - **MVP:** one independent **working revision** for published content. Publishing replaces active source + audio + timings atomically; failed regeneration never breaks the previous published recording. Reject stale writes with explicit conflict feedback.
-- **MVP:** accept new or replacement covers only if the encoded file size is **≤1 MB (1,000,000 bytes)**; validate actual file type, dimensions and size on both client and server, without silent truncation. Store covers, MP3s and timing files locally; recover gracefully from missing files, upload/copy failures, invalid metadata and disk-full errors. Avoid overwriting immutable assets in place.
+- **MVP:** accept new or replacement covers only if the encoded file size is **≤5 MiB (5,242,880 bytes)**; validate actual file type, dimensions and size on both client and server, without silent truncation. Store covers, MP3s and timing files locally; recover gracefully from missing files, upload/copy failures, invalid metadata and disk-full errors. Avoid overwriting immutable assets in place.
 - **Later:** automatic autosave/recovery, rich text, multiple revisions, version history UI, user-uploaded recording alignment, voice cloning.
 
 ### 4.3 Reader
@@ -253,10 +253,10 @@ Keep known Mandarin Reader input limits as an **initial implementation baseline*
 | Title | 1–120 Unicode code points to publish; optional in draft | Retain. |
 | Article source | Legacy ≤1,500 UTF-16 units | Re-evaluate for Korean; define Unicode-aware display and TTS-provider constraints before expanding. |
 | Description / notes | ≤1,000 / ≤5,000 code points | Retain initially. |
-| Cover | **JPEG/PNG/WebP ≤1 MB (1,000,000 bytes)**, max 4096×4096 | Reject oversized **new/replacement** uploads; validate actual bytes, extension-independent type and dimensions on client and backend. Do not silently compress/truncate. Existing larger images require a documented migration policy and must not silently disappear. |
+| Cover | **JPEG/PNG/WebP ≤5 MiB (5,242,880 bytes)**, max 4096×4096 | Reject oversized **new/replacement** uploads; validate actual bytes, extension-independent type and dimensions on client and backend. Do not silently compress/truncate. Existing larger images require a documented migration policy and must not silently disappear. |
 | Topic count / name | ≤10 per item or entry; name 1–40 code points | Retain initially. |
 | Vocabulary spelling | 1–120 code points after outer trim | Supports multi-word Korean phrases. |
-| Reading / reading system / meaning / word note | ≤160 / ≤40 / ≤300 / ≤5,000 code points | Reading fields are optional and language-aware. |
+| Reading / meaning / word note | ≤160 / ≤300 / ≤5,000 code points | Reading fields are optional and language-aware. |
 | Difficulty | `beginner`, `intermediate`, `advanced`, or `null` | Three fixed, ordered manual levels; no HSK/TOPIK mixing. Migrate legacy `native` values deliberately, never silently. |
 | Favorite | Boolean | Defaults to `false`; toggle without audio invalidation. |
 | Synthesis rate | 0.75 / 1 / 1.25 (legacy) | Validate per voice/provider. |
@@ -310,15 +310,15 @@ Validate on both UI and backend, without invisible truncation. Persist theme, la
 
 | Stage | Deliverable | Exit condition |
 |---|---|---|
-| **0. Reconcile requirements** | Rename product; update decision register; fix MVP/post-MVP boundary, three-level difficulty, 1 MB cover rule, PostgreSQL/Docker, Azure/AI adapter choices and per-language segmentation. | No Dashboard, Practice, AI workspace, Islands, phone or SaaS requirements leak into MVP backlog. |
+| **0. Reconcile requirements** | Rename product; update decision register; fix MVP/post-MVP boundary, three-level difficulty, 5 MiB cover rule, PostgreSQL/Docker, Azure/AI adapter choices and per-language segmentation. | No Dashboard, Practice, AI workspace, Islands, phone or SaaS requirements leak into MVP backlog. |
 | **1. Local PostgreSQL and assets** | Docker Compose PostgreSQL with persistent volume, migrations/seeding, single User, local asset root, restore procedure and data migration from existing storage. | Data and verified media survive restarts/redeployment; a `pg_dump` plus asset restore works from a clean environment. |
 | **2. Multilingual Reader + TTS parity** | `zh-CN`/`ko-KR` language metadata, separate versioned segmentation strategies, Azure TTS adapter, compatible voices, synchronized Reader and vocabulary scoping. | Both languages can Add → Generate Audio → Publish → Read → Save Vocabulary with validated highlighting. |
-| **3. Core library polish** | Favorite toggle/filter, manual Beginner/Intermediate/Advanced difficulty, 1 MB cover validation, robust Library/Create/Vocabulary/Reader/Settings behavior. | Favorites and filters persist, only allowed difficulty values save, oversized covers reject without damaging existing content. |
+| **3. Core library polish** | Favorite toggle/filter, manual Beginner/Intermediate/Advanced difficulty, 5 MiB cover validation, robust Library/Create/Vocabulary/Reader/Settings behavior. | Favorites and filters persist, only allowed difficulty values save, oversized covers reject without damaging existing content. |
 | **4. Local hardening** | Disk and interrupted-job recovery, PostgreSQL+asset backups, provider credential handling, accessibility, desktop/tablet QA and regression tests. | Local failures cannot silently destroy verified published content; supported devices and restore path are tested. |
 
 **Post-MVP boundary:** Dashboard, Vocabulary Practice, AI Text/Audio Generation Workspace, Language Islands Builder and phone/small-device support are separately scheduled features **after** the MVP; they are **not** completion conditions for any stage above.
 
-**Migration safeguards:** preserve article/vocabulary IDs, audio fingerprints, working revisions, references and manual `Acquired` statuses. Backfill the user and language (`zh-CN`) and set `isFavorite = false` by default. Existing audio is pinned to its **original segmentation version**, not silently resegmented on upgrade. For legacy difficulty values, especially `native`, require explicit review/mapping or leave difficulty Unspecified; do **not** automatically map `native` to `advanced`. Existing covers over 1 MB must be retained until deliberately replaced or migrated, rather than deleted automatically.
+**Migration safeguards:** preserve article/vocabulary IDs, audio fingerprints, working revisions, references and manual `Acquired` statuses. Backfill the user and language (`zh-CN`) and set `isFavorite = false` by default. Existing audio is pinned to its **original segmentation version**, not silently resegmented on upgrade. For legacy difficulty values, especially `native`, require explicit review/mapping or leave difficulty Unspecified; do **not** automatically map `native` to `advanced`. Existing covers over 5 MiB must be retained until deliberately replaced or migrated, rather than deleted automatically.
 
 ## 10. Core MVP acceptance journeys
 
@@ -328,7 +328,7 @@ Validate on both UI and backend, without invisible truncation. Persist theme, la
 4. **Revisions:** metadata-only changes preserve audio; text/voice/segmentation changes require a saved candidate and matching recording; a failed attempt leaves the previous published Reader intact.
 5. **Favorites:** star a draft or published item → reopen Library/restart → state persists → Favorites-only filter shows it → unstar removes it from results without deleting the item.
 6. **Difficulty:** assign Beginner, Intermediate, Advanced or Unspecified → save/filter → change without regenerating audio; `native` is not accepted as a new value.
-7. **Cover images:** accept correctly typed images ≤1,000,000 bytes and within dimension bounds; reject 1,000,001-byte uploads or invalid files without silently overwriting existing media.
+7. **Cover images:** accept correctly typed images ≤5,242,880 bytes and within dimension bounds; reject 5,242,881-byte uploads or invalid files without silently overwriting existing media.
 8. **Vocabulary:** collect a selected phrase in Mandarin or Korean → save/link → see it in language-specific Vocabulary → manually change status → deleting article leaves the entry.
 9. **Provider failure:** disconnect internet or fail Azure request → existing local Reader/audio still works → generation shows recoverable error without automatic duplicate billing.
 10. **Persistence and restore:** restart during job, simulate missing media and disk-full, then restore a consistent PostgreSQL backup + referenced asset set; corrupted states are detected with actionable recovery.
@@ -347,7 +347,7 @@ Validate on both UI and backend, without invisible truncation. Persist theme, la
 | **Strategy upgrades silently invalidate published audio** | Existing playable articles become broken when segmentation code changes. | Pin published audio to original algorithm/version; regenerate only through explicit revision. |
 | **Mandarin vocabulary substring assumptions reused for Korean** | False highlights and invalid word references. | Keep segmentation and vocabulary matching separate; manual linking remains correctness baseline. |
 | **Azure implementation leaks into application domain** | Future provider changes require rewriting Editor/Reader. | Adapter for voices, synthesis, timing and errors; AI provider similarly isolated for later use. |
-| **Oversized/invalid cover uploads** | Excess disk usage or inconsistent UI and stored files. | Enforce ≤1,000,000 bytes and file signatures/dimensions server-side; preserve legacy oversized covers until deliberate migration. |
+| **Oversized/invalid cover uploads** | Excess disk usage or inconsistent UI and stored files. | Enforce ≤5,242,880 bytes and file signatures/dimensions server-side; preserve legacy oversized covers until deliberate migration. |
 | **Single-user shortcuts damage future data model** | Future data migrations become costly. | Keep stable internal User, `userId`, language and IDs without implementing SaaS infrastructure. |
 | **Favorites coupled to revisions** | Star click invalidates audio or reshuffles the newest list. | Independent metadata flag with stable publication and sort semantics. |
 | **Audio diverges from source** | Reader highlighting claims false timing. | Immutable source fingerprints, verified timed spans and atomic publish. |
@@ -364,7 +364,7 @@ The following are **implementation details to resolve**, not reversals of approv
 4. **Exact article length and TTS chunking:** legacy 1,500 UTF-16 units vs longer texts; verify Azure voice/timing behavior and cost/latency before changing the limit.
 5. **Vocabulary highlighting strategy:** manual-linked-only vs separately verified per-language matching; begin with reliable manual selection.
 6. **Backup UX:** tested manual `pg_dump`/restore + asset procedure first; one-click backup/import UI later if it adds value.
-7. **Legacy difficulty/cover migration:** decide what happens to old `native` or other non-enum difficulty values and pre-existing >1 MB covers without implicit data loss.
+7. **Legacy difficulty/cover migration:** decide what happens to old `native` or other non-enum difficulty values and pre-existing >5 MiB covers without implicit data loss.
 8. **Future difficulty refinements:** consider `elementary` and `upper_intermediate` only if the three-level system proves too coarse.
 9. **Later product modules:** schedule Dashboard, Vocabulary Practice, AI workspace, Language Islands, and phone support independently rather than prebuilding routes or schema for them.
 

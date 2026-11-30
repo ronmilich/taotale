@@ -43,7 +43,7 @@ Files 04/05 have been standardized here to `04-taotale-backend.md` and `05-taota
 | Azure + source alignment + immutable audio | 01, 04–06, 09–11 | 12/F2–F5, TAO-03, TAO-11–15, TAO-18–20, TAO-24–26, TAO-50 |
 | Draft/revision integrity + idempotency | 01, 04–06, 09–11 | 12/NFR-05/13, TAO-16, TAO-18–19, TAO-21–24, TAO-33–35 |
 | Favorites independent of content/audio | 01, 05, 09, 10 | 12, TAO-27, TAO-29 |
-| Difficulty + 1 MB cover | 01, 05, 09–12 | 12/F6, TAO-16, TAO-21, TAO-30–31, TAO-45 |
+| Difficulty + 5 MiB cover | 01, 05, 09–12 | 12/F6, TAO-16, TAO-21, TAO-30–31, TAO-45 |
 | Vocabulary and global Topics | 01, 04, 05, 09, 10 | 12/F8, TAO-17, TAO-28, TAO-36–41 |
 | Local protection and paired backup | 01, 04, 10, 11 | 12/NFR-08/09, TAO-01, TAO-43–44, TAO-49 |
 | MVP vs post-MVP | 01, 02, 07, 13 | 12, TAO-51–52 |

@@ -48,7 +48,7 @@ python scripts/import-legacy.py $legacy
 
 The dry run verifies both archive checksums, restores a disposable database, and converts its rows in a fresh schema. The report lists source and destination counts, affected UUIDs, oversized cover sizes, per-file hashes, and a digest of the converted database. It validates each recording against the original Mandarin fingerprint, decoded duration, and stored segment offsets. All processing of backup contents takes place locally.
 
-Review the report. Both the cover bytes and the item links survive import. The normal 1,000,000-byte upload limit applies to future replacements. For an unsupported difficulty, supply a UTF-8 JSON object keyed by the reported item UUID, with an owner-selected value of `"beginner"`, `"intermediate"`, `"advanced"`, or `null`. Pass its path with `--difficulty-map` on both runs. The converted manifest records the original and selected values.
+Review the report. Both the cover bytes and the item links survive import. The 5 MiB (5,242,880 bytes) upload limit applies to future replacements. For an unsupported difficulty, supply a UTF-8 JSON object keyed by the reported item UUID, with an owner-selected value of `"beginner"`, `"intermediate"`, `"advanced"`, or `null`. Pass its path with `--difficulty-map` on both runs. The converted manifest records the original and selected values.
 
 Once approved, use the report's `approval` digest and a new sibling directory. Repeating the command verifies the existing bundle. An altered input, mapping, or converted database produces a different approval digest.
 

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"taotale/backend/internal/fingerprint"
 	"taotale/backend/internal/httpapi"
+	"taotale/backend/internal/media"
 	"taotale/backend/internal/persistence"
 	"taotale/backend/internal/persistence/queries"
 	"taotale/backend/internal/segmentation"
@@ -106,7 +107,7 @@ func convert(ctx context.Context, verified time.Time) error {
 		if err != nil {
 			return err
 		}
-		rows, err = tx.Query(ctx, "SELECT id::text, size_bytes FROM legacy.media_images WHERE size_bytes > 1000000 ORDER BY id")
+		rows, err = tx.Query(ctx, "SELECT id::text, size_bytes FROM legacy.media_images WHERE size_bytes > $1 ORDER BY id", media.MaxCoverBytes)
 		if err != nil {
 			return err
 		}

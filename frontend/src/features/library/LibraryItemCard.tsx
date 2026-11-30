@@ -1,3 +1,4 @@
+import { BookOpen, Download, Pencil, Star, Trash2 } from "@lucide/solid";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import {
   ApiError,
@@ -133,13 +134,14 @@ export default function LibraryItemCard(props: {
           <span>{difficulty()}</span>
           <button
             type="button"
-            class={[controls.secondary, styles.star]}
+            class={[controls.secondary, styles.iconAction, styles.star]}
             aria-label={favorite() ? "Remove from Favorites" : "Favorite"}
+            title={favorite() ? "Remove from Favorites" : "Favorite"}
             aria-pressed={favorite() ? "true" : "false"}
             disabled={pending() || deleting()}
             onClick={() => void toggleFavorite()}
           >
-            <span aria-hidden="true">{favorite() ? "★" : "☆"}</span>
+            <Star size={18} fill={favorite() ? "currentColor" : "none"} aria-hidden="true" />
           </button>
         </div>
         <h2 class={styles.cardTitle}>{title()}</h2>
@@ -167,36 +169,53 @@ export default function LibraryItemCard(props: {
             {draft() ? "Updated" : "Published"}{" "}
             <time datetime={date()}>{dateFormat.format(new Date(date()))}</time>
           </p>
-          <a class={controls.secondary} href={href()}>
-            {draft() ? "Continue Editing" : "Open in Reader"} <span aria-hidden="true">→</span>
-          </a>
           <Show when={!draft() && !recording()}>
             <p>Audio unavailable</p>
           </Show>
           <div class={styles.cardActions}>
+            <a
+              class={[controls.secondary, styles.iconAction]}
+              href={href()}
+              aria-label={draft() ? "Continue Editing" : "Open in Reader"}
+              title={draft() ? "Continue Editing" : "Open in Reader"}
+            >
+              <Show when={draft()} fallback={<BookOpen size={18} aria-hidden="true" />}>
+                <Pencil size={18} aria-hidden="true" />
+              </Show>
+            </a>
             <Show when={!draft()}>
-              <a class={controls.secondary} href={`${href()}/edit`}>
-                Edit article
+              <a
+                class={[controls.secondary, styles.iconAction]}
+                href={`${href()}/edit`}
+                aria-label="Edit article"
+                title="Edit article"
+              >
+                <Pencil size={18} aria-hidden="true" />
               </a>
             </Show>
             <Show when={recording()}>
               <button
                 type="button"
-                class={controls.secondary}
+                class={[controls.secondary, styles.iconAction]}
+                aria-label={downloading() ? "Downloading audio" : "Download Audio"}
+                title="Download Audio"
+                aria-busy={downloading() ? "true" : undefined}
                 disabled={downloading() || deleting()}
                 onClick={() => void download()}
               >
-                {downloading() ? "Downloading…" : "Download Audio"}
+                <Download size={18} aria-hidden="true" />
               </button>
             </Show>
             <button
               type="button"
-              class={[controls.secondary, styles.delete]}
+              class={[controls.secondary, styles.iconAction, styles.delete]}
               aria-label={`Delete ${title()}`}
+              title="Delete"
+              aria-busy={deleting() ? "true" : undefined}
               disabled={deleting()}
               onClick={() => void remove()}
             >
-              {deleting() ? "Deleting…" : "Delete"}
+              <Trash2 size={18} aria-hidden="true" />
             </button>
           </div>
           <Show when={downloadError()}>

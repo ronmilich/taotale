@@ -126,7 +126,7 @@ export default function VocabularyWordEditor(props: {
 
   async function save() {
     const input = values();
-    const invalid = wordError(input);
+    const invalid = wordError(input, props.language);
     if (invalid) {
       setError(invalid);
       return;

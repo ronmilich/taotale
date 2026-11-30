@@ -37,6 +37,7 @@
     "vitest": "5.1.0"
   },
   "dependencies": {
+    "@lucide/solid": "1.83.0",
     "@solidjs/meta": "2.0.0",
     "@solidjs/router": "2.0.1",
     "@solidjs/web": "2.0.4",

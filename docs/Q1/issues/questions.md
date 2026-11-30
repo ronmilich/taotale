@@ -1,1 +1,0 @@
-1. When adding a new word to vocabulary, what is Reading and Reading System fields mean?

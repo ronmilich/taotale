@@ -23,7 +23,7 @@ The [TAO-47/48 quality baseline](records/tao-47-48-quality-baseline.md) records 
 | NFR-07 | Explicit save/discard/stay behavior, native tab-close warning, no autosave or false Saved notice |
 | NFR-08 | Fresh-volume paired PostgreSQL/media restore recovers every active asset, notes, Favorites, topics, language-specific words and timing |
 | NFR-09 | No secrets/private text in logs, frontend bundle or errors; local HTTP/DB bind to loopback; block cross-origin/Host/path abuse |
-| NFR-10 | Cover **≤1,000,000 bytes** and valid signature/dimensions, Unicode/source and voice/locale limits validated; no silent truncation |
+| NFR-10 | Cover **≤5,242,880 bytes** and valid signature/dimensions, Unicode/source and voice/locale limits validated; no silent truncation |
 | NFR-11 | **Basic usability and visual quality:** regular labeled native controls, visible selection/pressed/error states, readable contrast, no clipped text or hidden actions. **No formal WCAG/ARIA audit, focus-trap/roving-tabindex suite or complex component keyboard mechanics** |
 | NFR-12 | Iris light/dark layouts checked at **1280/1440px desktop** and a representative **tablet (~768–1024px)**; no layout-blocking overflow, transcript/player collision or lost edits. Phone QA deferred |
 | NFR-13 | Same paid generation key/intent never knowingly calls Azure twice; failed transaction/revision keeps prior asset |
@@ -41,7 +41,7 @@ The [TAO-47/48 quality baseline](records/tao-47-48-quality-baseline.md) records 
 | F3 | Go UTF-8 ↔ JS UTF-16 index map, supplementary characters, combining marks and fingerprints |
 | F4 | Azure event invalid order/overlap/gaps, invalid timestamps and mismatch with measured duration |
 | F5 | Valid MP3, missing/truncated audio, stale fingerprint, invalid/missing released asset |
-| F6 | Exact encoded cover threshold **1,000,000 accepted by size / 1,000,001 rejected**, actual MIME/dimensions, old oversize cover |
+| F6 | Exact encoded cover threshold **5,242,880 accepted by size / 5,242,881 rejected**, actual MIME/dimensions, old oversize cover |
 | F7 | Representative **1,000 published + 100 drafts, 10,000 words, 100 Topics** split between languages |
 | F8 | Same spelling in two languages, invalid cross-language links, correct voice options, legacy backfill and `native` difficulty review |
 | F9 | **App-local Iris UI:** light/dark CSS tokens, basic Button/Field/Card styles, visually consistent pages, desktop/tablet screenshots, native controls, theme switch with audio preserved; **no UI-package integration** |
@@ -74,7 +74,7 @@ Use disposable Docker PostgreSQL with actual migrations and generated sqlc queri
 4. Draft/source edit, published metadata edit and working revision; failed/discarded candidate keeps original Reader safe.
 5. Favorite draft/published, filter, restart and remove from Favorites without modifying content version, newest order or audio.
 6. Difficulty only Beginner/Intermediate/Advanced/Unspecified, independent of audio; legacy `native` is reviewed.
-7. Cover validation at 1MB and 1MB+1, preserving existing/legacy cover on invalid replacement.
+7. Cover validation at 5,242,880 and 5,242,881 bytes, preserving existing/legacy cover on invalid replacement.
 8. Reader selection creates/links same-language vocabulary; reversible Learning/Acquired; correct Topic and references; deletion preserves words.
 9. Bad audio/timing leaves original text readable; vocabulary still possible, no misleading timed seeking.
 10. Dirty navigation and failures preserve input; no false confirmation; destructive actions require confirmation.

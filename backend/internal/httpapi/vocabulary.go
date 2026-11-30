@@ -22,13 +22,12 @@ const (
 )
 
 type vocabularyFields struct {
-	Word          field[string]   `json:"word"`
-	Reading       field[string]   `json:"reading"`
-	ReadingSystem field[string]   `json:"readingSystem"`
-	Meaning       field[string]   `json:"meaning"`
-	Note          field[string]   `json:"note"`
-	Status        field[string]   `json:"status"`
-	TopicIDs      field[[]string] `json:"topicIds"`
+	Word     field[string]   `json:"word"`
+	Reading  field[string]   `json:"reading"`
+	Meaning  field[string]   `json:"meaning"`
+	Note     field[string]   `json:"note"`
+	Status   field[string]   `json:"status"`
+	TopicIDs field[[]string] `json:"topicIds"`
 }
 
 func (input vocabularyFields) patch() (queries.UpdateVocabularyParams, *[]pgtype.UUID, string) {
@@ -46,7 +45,7 @@ func (input vocabularyFields) patch() (queries.UpdateVocabularyParams, *[]pgtype
 		input field[string]
 		limit int
 	}{
-		{"reading", input.Reading, 160}, {"reading system", input.ReadingSystem, 40},
+		{"reading", input.Reading, 160},
 		{"meaning", input.Meaning, 300}, {"note", input.Note, 5000},
 	} {
 		if f.input.Value != nil && !validVocabularyText(*f.input.Value, f.limit) {
@@ -61,7 +60,6 @@ func (input vocabularyFields) patch() (queries.UpdateVocabularyParams, *[]pgtype
 		result.Status = pgtype.Text{String: status, Valid: true}
 	}
 	result.SetReading, result.Reading = input.Reading.Set, defaultValue(textField(input.Reading))
-	result.SetReadingSystem, result.ReadingSystem = input.ReadingSystem.Set, defaultValue(textField(input.ReadingSystem))
 	result.SetMeaning, result.Meaning = input.Meaning.Set, defaultValue(textField(input.Meaning))
 	result.SetNote, result.Note = input.Note.Set, defaultValue(textField(input.Note))
 	var topics *[]pgtype.UUID
@@ -107,17 +105,16 @@ func vocabularyIDs(values []string, minimum, limit int) ([]pgtype.UUID, bool) {
 }
 
 type vocabularyResponse struct {
-	ID            pgtype.UUID   `json:"id"`
-	LanguageCode  string        `json:"languageCode"`
-	Word          string        `json:"word"`
-	Reading       pgtype.Text   `json:"reading"`
-	ReadingSystem pgtype.Text   `json:"readingSystem"`
-	Meaning       pgtype.Text   `json:"meaning"`
-	Note          pgtype.Text   `json:"note"`
-	Status        string        `json:"status"`
-	TopicIDs      []pgtype.UUID `json:"topicIds"`
-	CreatedAt     time.Time     `json:"createdAt"`
-	UpdatedAt     time.Time     `json:"updatedAt"`
+	ID           pgtype.UUID   `json:"id"`
+	LanguageCode string        `json:"languageCode"`
+	Word         string        `json:"word"`
+	Reading      pgtype.Text   `json:"reading"`
+	Meaning      pgtype.Text   `json:"meaning"`
+	Note         pgtype.Text   `json:"note"`
+	Status       string        `json:"status"`
+	TopicIDs     []pgtype.UUID `json:"topicIds"`
+	CreatedAt    time.Time     `json:"createdAt"`
+	UpdatedAt    time.Time     `json:"updatedAt"`
 }
 
 type vocabularyReference struct {
@@ -135,7 +132,7 @@ type vocabularyReferenceDetail struct {
 func vocabularyDTO(row persistence.Vocabulary) vocabularyResponse {
 	return vocabularyResponse{
 		ID: row.ID, LanguageCode: row.LanguageCode, Word: row.Word, Reading: row.Reading,
-		ReadingSystem: row.ReadingSystem, Meaning: row.Meaning, Note: row.Note, Status: row.Status,
+		Meaning: row.Meaning, Note: row.Note, Status: row.Status,
 		TopicIDs: row.TopicIDs, CreatedAt: row.CreatedAt.Time.UTC(), UpdatedAt: row.UpdatedAt.Time.UTC(),
 	}
 }
@@ -246,7 +243,7 @@ func createVocabulary(c *gin.Context, store *persistence.Library) {
 	}
 	result, err := store.CreateVocabulary(c.Request.Context(), queries.InsertVocabularyParams{
 		LanguageCode: input.LanguageCode, Word: patch.Word.String, NormalizedWordKey: patch.NormalizedWordKey.String,
-		Reading: patch.Reading, ReadingSystem: patch.ReadingSystem, Meaning: patch.Meaning, Note: patch.Note, Status: status,
+		Reading: patch.Reading, Meaning: patch.Meaning, Note: patch.Note, Status: status,
 	}, defaultValue(topics), item)
 	writeVocabulary(c, result, err, 201)
 }

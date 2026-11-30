@@ -26,10 +26,10 @@ The first physical migration creates the owner, learning language catalog and To
 | **AudioAsset** (`audio_assets`) | `id`, `owner_id`, `language_code`, `provider_key`, `storage_key UNIQUE`, MP3 MIME/size, measured `duration_ms`, exact voice/rate/fingerprint/strategy ID+version, **`fingerprint_format_version`**, **`segments JSONB`**, `created_at` | **Update.** Immutable bytes and timing pair. Metadata must identify the exact source/segmentation; keep legacy fingerprint reader. |
 | **Topic** (`topics`) | `id`, `user_id`, `name`, normalized `name_key`, system/default indicators, validated light/dark text/background color values, timestamps | **Rename/retain `TopicTag`.** **No language column.** Global catalog reusable across Chinese/Korean. |
 | **ItemTopic** (`item_topics`) | `(item_id, topic_id)` PK | Renamed `ItemTag`; join only, delete cascade. Max 10 per item at service/transaction boundary. |
-| **VocabularyEntry** (`vocabulary_entries`) | `id`, `user_id`, **`language_code`**, display `word`, **`normalized_word_key`**, optional **`reading`**, **`reading_system`** (e.g. pinyin/romanization), meaning/note, `status` `LEARNING`/`ACQUIRED`, nullable **legacy** `source_item_id`, timestamps | **Update `VocabularyItem`.** Uniqueness **`(user_id, language_code, normalized_word_key)`**. No universal `pinyin`; do not auto-convert scripts/lemmas. |
+| **VocabularyEntry** (`vocabulary_entries`) | `id`, `user_id`, **`language_code`**, display `word`, **`normalized_word_key`**, optional **`reading`**, meaning/note, `status` `LEARNING`/`ACQUIRED`, nullable **legacy** `source_item_id`, timestamps | **Update `VocabularyItem`.** Uniqueness **`(user_id, language_code, normalized_word_key)`**. No universal `pinyin`; do not auto-convert scripts/lemmas. |
 | **VocabularyReference** (`vocabulary_references`) | `(vocabulary_entry_id, library_item_id)` PK, `added_at`, `manual_linked`, `auto_linked` | **Retain/adapt.** Manual association works for both languages; matching owner + language must be checked/enforced. Auto provenance only from verified per-language matcher. |
 | **VocabularyTopic** (`vocabulary_topics`) | `(vocabulary_entry_id, topic_id)` PK | Renamed `VocabularyTag`; reusable global Topics. |
-| **MediaImage** (`media_images`) | `id`, `owner_id`, generated `storage_key UNIQUE`, `content_type`, `size_bytes`, `width`, `height`, nullable `expires_at`, `created_at` | **Retain with revised upload gate.** New/replacement encoded cover **≤1,000,000 bytes**; preserve legacy oversized images. |
+| **MediaImage** (`media_images`) | `id`, `owner_id`, generated `storage_key UNIQUE`, `content_type`, `size_bytes`, `width`, `height`, nullable `expires_at`, `created_at` | **Retain with revised upload gate.** New/replacement encoded cover **≤5,242,880 bytes**; preserve legacy oversized images. |
 | **IdempotencyRecord** (`idempotency_records`) | `id`, `owner_id`, `key`, `operation`, `request_hash`, nullable response status/body, `created_at`, `expires_at`, unique `(owner_id,key)` | **Retain.** Prevent duplicate billable TTS calls when request outcome is unknown. |
 
 **Not new SQL tables in MVP:** `Favorite` (item flag), `TimedSegment` (JSONB inside immutable asset is adequate now), `SegmentationStrategyVersion` (immutable code registry + persisted ID/version is adequate now), `Voice` (provider/config catalog), `LibraryItemKind`, `LanguageIsland`, `PracticeSession`, `AIConnection`, `AIArticleHistory`, account tokens, billing/entitlement records, and per-occurrence vocabulary matches. Add tables only when a measured requirement justifies them.
@@ -45,11 +45,11 @@ The first physical migration creates the owner, learning language catalog and To
 | Library item without favorite | Add `is_favorite BOOLEAN NOT NULL DEFAULT FALSE`, no favorite row or audio fingerprint change. |
 | Old difficulty including `native` | Allow **only** `beginner`, `intermediate`, `advanced` or `NULL`; report and explicitly resolve unsupported legacy values. Never silently map `native`. |
 | `TopicTag`, `ItemTag`, `VocabularyTag` | Keep semantics; may rename to `Topic`, `ItemTopic`, `VocabularyTopic`. **Do not add `language_code` to Topics.** |
-| `VocabularyItem.pinyin` | Migrate to `reading`; assign `reading_system='pinyin'` for known Mandarin pinyin values; allow null for both languages. |
+| `VocabularyItem.pinyin` | Copy the pinyin text to nullable `reading`. |
 | `isAcquired BOOLEAN` | Preserve exact Learning/Acquired state; a two-value `status` enum/text check is preferred for a clearer API, but preserve old storage until a tested migration. |
 | Unique `(user_id, normalized_word)` | Change to `(user_id, language_code, normalized_word_key)`; spelling collisions across languages are permitted. |
 | `AudioGeneration` / `AudioAsset` without language/strategy ID | Add both; legacy Mandarin assets use an explicit legacy fingerprint/segmentation identity, **without regenerating or rewriting their timings**. |
-| Cover max 5 MiB | New or replacement image must be ≤1,000,000 encoded bytes. Existing oversized files stay referenced/readable. |
+| Cover max 5 MiB | New or replacement image must be ≤5,242,880 encoded bytes. Existing oversized files stay referenced/readable. |
 | Existing `sourceItemId` legacy pointer | Preserve and backfill a manual reference if present; optionally retire in a later validated migration. |
 
 ## 3. Detailed entity invariants
@@ -81,7 +81,7 @@ The first physical migration creates the owner, learning language catalog and To
 ### Vocabulary and references
 
 - The uniqueness key is **per user and per language**. Form `normalized_word_key` with a documented Go normalization procedure (trim, NFC, collapse internal whitespace); preserve original display word unchanged except the established outer-trim behavior. Keys remain case-sensitive unless a language-specific normalization change is explicitly approved. Never assume Korean inflection removal, Chinese script conversion or word-boundary inference.
-- `reading`/`reading_system` are **optional** (Mandarin pinyin, Korean Revised Romanization if manually entered, future Japanese furigana/romaji metadata as separately designed). `meaning` and notes are user-entered, not inferred.
+- `reading` is optional. The UI labels it Pinyin for Mandarin and Reading for other languages. Migration 0011 removes the separate `reading_system` column and keeps the existing `reading` values. Meaning and notes are user-entered.
 - `status` is manual Learning (default) or Acquired; toggling in either direction must not modify library source or audio. Bulk operations check IDs/owner/language.
 - A vocabulary reference may point only to a Library item with the **same owner and `language_code`**. Preserve `manual_linked` and `auto_linked` independently with **at least one true**; legacy original-source relationships are manual.
 - **Manual collection/linking is the MVP correctness baseline.** Any automatic publication reconciliation or Reader matching uses a separately verified per-language strategy; do not apply Mandarin substring matching to Korean. If disabled for a language, keep manual references intact and do not treat missing matching as a publish failure.
@@ -91,7 +91,7 @@ The first physical migration creates the owner, learning language catalog and To
 
 - Topic name uniqueness is **`(user_id, name_key)`**, case-insensitive after trim/casefold by a documented canonicalization. Do not scope Topics by language. System default keys are stable and protected from deletion, while approved renames/recolors remain supported.
 - Four saved light/dark colors (light background/text, dark background/text) retain their validated contrast. Topic association limit defaults to ten per item/word; enforce in transactional services if SQL alone cannot safely express it.
-- Image file metadata is immutable after upload; item associations can change. New/replacement upload rejects **`size_bytes > 1,000,000`**, invalid signature/MIME, unsafe dimensions or paths. A DB `CHECK (size_bytes <= 1000000)` would **incorrectly reject historical oversized covers** and should not be added without a separate migration policy. Enforce new-upload limits in the Go service; existing metadata may exceed the threshold.
+- Image file metadata is immutable after upload; item associations can change. New/replacement upload rejects **`size_bytes > 5,242,880`**, invalid signature/MIME, unsafe dimensions or paths. A DB `CHECK (size_bytes <= 5242880)` would **incorrectly reject historical oversized covers** and should not be added without a separate migration policy. Enforce new-upload limits in the Go service; existing metadata may exceed the threshold.
 
 ## 4. Keys, constraints and indexes
 
@@ -179,7 +179,7 @@ WHERE id = sqlc.arg(item_id) AND user_id = sqlc.arg(user_id)
 RETURNING id, is_favorite;
 
 -- name: GetVocabularyByKey :one
-SELECT id, word, reading, reading_system, status
+SELECT id, word, reading, status
 FROM vocabulary_entries
 WHERE user_id = sqlc.arg(user_id)
   AND language_code = sqlc.arg(language_code)
@@ -196,9 +196,9 @@ These examples show the intended **SQL-first** pattern. Real queries must match 
 1. Make a complete copy/backup of its PostgreSQL DB and local media; inventory actual tables, Prisma migration SQL, rows, foreign keys, generated audio alignments and on-disk files. Design physical SQL migration against the real schema, not solely this overview.
 2. Preserve UUIDs, created/updated timestamps, exact source bytes, topic identities/colors, vocabulary statuses and manual/provenance refs. Keep the existing User ID or deterministically select the one original owner.
 3. Seed/reference `zh-CN` and `ko-KR`; backfill **all legacy Mandarin items, vocabulary and assets to `zh-CN`**, and introduce the language-safe composite vocabulary uniqueness and reference constraints **after validating historic joins**.
-4. Backfill `is_favorite=false`, nullable three-level difficulty, generic reading metadata (`pinyin` → `reading`, `reading_system='pinyin'` where data exists) and language-scoped synthesis settings. **Explicitly report `native` and other unexpected difficulty values**, do not silently reinterpret them.
+4. Backfill `is_favorite=false`, nullable three-level difficulty, generic reading metadata (`pinyin` → `reading`) and language-scoped synthesis settings. **Explicitly report `native` and other unexpected difficulty values**, do not silently reinterpret them.
 5. Preserve and mark existing audio/timing fingerprint and segmentation format as **legacy**; keep a compatibility validator and historical timing bytes. Never regenerate paid Azure assets merely because the application has new code.
-6. Retain old covers above **1,000,000 bytes**; reject only new/replacement oversized uploads. Verify old file references and hash/byte integrity.
+6. Retain old covers above **5,242,880 bytes**; reject only new/replacement oversized uploads. Verify old file references and hash/byte integrity.
 7. Validate migration and seed **twice** on nonempty DB, compare entity counts, refs, active assets and Reader timing offsets. Tests use disposable Docker volumes/databases, never the user's only data.
 
 The TAO-45 importer restores the verified TAO-01 dump into an isolated PostgreSQL instance. It applies the normal migrations to an empty schema and imports the legacy owner and topic UUIDs before seeding missing defaults. It validates archived files against their database rows and stores their SHA-256 checksums. An approved run produces a TAO-44 paired backup. Repeating it checks the existing bundle against the approved conversion. Expired replay bodies and detached generations with retired targets remain available in the original TAO-01 backup. [Import and restore instructions](../../README.md#import-a-mandarin-reader-backup)
@@ -213,7 +213,7 @@ The TAO-45 importer restores the verified TAO-01 dump into an isolated PostgreSQ
 - Chinese and Korean item/vocabulary records are separately filtered and uniqueness permits identical-looking spelling across languages, but **rejects cross-language references**.
 - Favorites on draft/published items persist through restart and revisions, never alter active audio, `updated_at` or normal newest ordering; concurrent metadata edits do not reset favorites.
 - `difficulty` accepts only `NULL`, `beginner`, `intermediate`, `advanced`; historical `native` is explicitly surfaced for migration decision.
-- Cover 1,000,000-byte boundary test; preserve existing larger files without error when merely reading.
+- Cover 5,242,880-byte boundary test; preserve existing larger files without error when merely reading.
 - Publish requires matching verified MP3, duration and segment timings; stale revision fails without breaking active Reader; restart does not double-bill Azure.
 - Legacy Mandarin segment offsets/fingerprints remain readable; new Mandarin/Korean strategies store independent IDs/versions and correct UTF-16 offsets.
 - SQL transactions roll back partial publication/vocabulary links; file-orphan cleanup does not erase live media; a real DB + media restore succeeds.

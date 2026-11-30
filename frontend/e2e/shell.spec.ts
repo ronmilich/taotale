@@ -9,11 +9,16 @@ test("serves the Library, native controls and refreshed Reader from Gin", async 
   expect((await unknownApi.json()).error.code).toBe("NOT_FOUND");
   await page.goto("/");
   await expect(page).toHaveURL(/\/library$/);
-  await expect(page.getByRole("heading", { name: "Your reading library" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "New article" })).toHaveCSS("border-radius", "11px");
+  await expect(page.getByRole("banner").getByRole("link", { name: "New article" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your reading library" })).toHaveCount(0);
   const language = page.getByLabel("Reading language");
   await expect(language).toBeEnabled();
+  await expect(language.locator("option")).toHaveText(["ko-KR", "zh-CN"]);
   await language.selectOption("ko-KR");
+  await expect(page.getByRole("banner").locator("img")).toHaveAttribute(
+    "src",
+    "/assets/flags/kr.png",
+  );
   await page.goto("/items/hangzhou-morning-ko");
   await expect(page).toHaveURL(/\/items\/hangzhou-morning-ko$/);
   await page.reload();
@@ -35,7 +40,7 @@ test("persists appearance and initializes the theme before app scripts run", asy
   await theme.selectOption("dark");
   await expect(root).toHaveAttribute("data-theme", "dark");
   await page.getByRole("link", { name: "Library" }).click();
-  await expect(page.getByRole("heading", { name: "Your reading library" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Library filters" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
   await page.reload({ waitUntil: "domcontentloaded" });

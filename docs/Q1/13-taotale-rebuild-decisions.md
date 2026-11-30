@@ -30,7 +30,7 @@ The chosen technologies are target decisions, **not evidence that the rebuild is
 4. Drafts may be incomplete; temporary previews are not drafts; failed revisions cannot replace published audio.
 5. Metadata changes do not invalidate audio; Favorite is a focused set-value write and does not advance content version/newest timestamp.
 6. Vocabulary uniqueness is per owner/language/normalized word key; same-language source links only. Manual collection works regardless of automatic match support.
-7. Global Topics and max 10 associations; new cover maximum exactly **1,000,000 bytes**; preserve legacy oversized assets.
+7. Global Topics and max 10 associations; new cover maximum exactly **5,242,880 bytes**; preserve legacy oversized assets.
 8. **UI is app-owned and simple.** CSS variables/modules and native browser elements are the default. Do not build an independently published library or custom interactive widget infrastructure.
 9. Azure jobs are explicit, durable/idempotent; never automatically repeat an uncertain paid call.
 10. Database and local media are a **single backup/restore unit**.

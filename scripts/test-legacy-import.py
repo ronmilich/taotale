@@ -68,7 +68,7 @@ def check(legacy, root):
                             "--single-transaction", "--no-owner", "--no-acl", stdin=dump)
         restored = tools["psql"](db, b"""SELECT i.source_text = E'  a\\r\\nb  ' AND i.difficulty IS NULL
             AND NOT i.is_favorite AND i.language_code = 'zh-CN' AND v.reading = 'reading'
-            AND v.reading_system = 'pinyin' AND v.status = 'ACQUIRED' AND r.manual_linked AND r.auto_linked
+            AND v.status = 'ACQUIRED' AND r.manual_linked AND r.auto_linked
             FROM library_items i JOIN vocabulary_entries v ON v.source_item_id = i.id
             JOIN vocabulary_references r ON r.vocabulary_entry_id=v.id AND r.library_item_id=i.id;""")
         assert restored.strip() == b"t"

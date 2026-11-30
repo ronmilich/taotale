@@ -141,7 +141,6 @@ type VocabularyEntry struct {
 	Word              string
 	NormalizedWordKey string
 	Reading           pgtype.Text
-	ReadingSystem     pgtype.Text
 	Meaning           pgtype.Text
 	Note              pgtype.Text
 	Status            string

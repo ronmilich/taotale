@@ -45,7 +45,7 @@ Use **plain CSS + CSS Modules + CSS custom properties**. JavaScript is for actua
 
 ### 2.2 Brand flourishes
 
-- One gentle **iris gradient** may appear on the Library hero panel or a cover placeholder: `linear-gradient(125deg, #6C4BCB 0%, #8D83DC 60%, #C69BCF 100%)`. Keep text clearly readable on any gradient.
+- One gentle **iris gradient** may appear on a cover placeholder. Keep text clearly readable on any gradient.
 - Favor illustration by **abstract petal geometry**: overlapping translucent oval shapes, small halo rings and very subtle paper texture. CSS pseudo-elements or one static SVG are sufficient. Do not ship a canvas engine, animation library or complex SVG JS.
 - Reading material should feel like paper. Use quiet borders, generous breathing room, subtle tint, rounded corners and beautiful type hierarchy rather than extensive glassmorphism.
 - Cover placeholders can use one of four muted preselected variants (violet, periwinkle, orchid, neutral) selected deterministically. Uploaded images retain their original color.
@@ -234,7 +234,7 @@ A slim top navigation bar with TaoTale wordmark or simple iris icon, **Library**
 
 - **Light and dark** both feel intentional; theme switching does not remount audio or clear forms.
 - At desktop (~1280/1440px) and tablet (~768–1024px), there is no disruptive horizontal scrolling, clipped labels or hidden primary action. Phone-specific design and testing remain post-MVP.
-- Search/filters, cards, buttons, forms, status and pagination are consistent across pages. Use icons sparingly and clearly; a labeled action is better than an ambiguous icon-only menu.
+- Search, filters, cards, forms and pagination use the same controls across pages. Library card actions use Lucide icons with accessible names. The Library header contains New article, and the Topics dropdown sits next to search.
 - Include loading, empty, filtered-empty, pending, success and error states in the same design language. Explain errors near affected actions, not as transient colored decorations alone.
 - Use readable contrast and normal native focus states as **basic usability**, without formal WCAG certification, special ARIA framework or custom keyboard event choreography.
 - Microinteractions stay in CSS (150–200ms hover/background changes), and must never be required for functionality.

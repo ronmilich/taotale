@@ -79,7 +79,7 @@ On upgrade, stop or quiesce writes and generation, take paired backup, apply for
 | Network or DNS-rebinding access to unauthenticated app | Loopback-only listener and Docker port, explicit host/origin validation on browser mutations; no permissive CORS. Reassess immediately before LAN access. |
 | Cross-site browser requests from another tab/site | Same-origin checks for state-changing requests, safe content types, CSRF-conscious API design; do not infer that localhost is immune. |
 | Traversal, symlink escape or arbitrary file read | Generate server-side keys; secure root-relative path resolution/open; never accept caller-controlled path segments for filesystem access. |
-| Malicious cover uploads | Streaming size cap **≤1,000,000 encoded bytes**, actual JPEG/PNG/WebP signature + dimensions ≤4096×4096; avoid decompression bombs and keep previous cover if replacement fails. |
+| Malicious cover uploads | Streaming size cap **≤5,242,880 encoded bytes**, actual JPEG/PNG/WebP signature + dimensions ≤4096×4096; avoid decompression bombs and keep previous cover if replacement fails. |
 | Private text/credentials in logs | Log only route/status/requestId/job ID/typed code and timing; redact source, title, notes, words, prompts, provider responses, secrets and absolute paths. |
 | Accidentally billable retry | Idempotency and bounded worker admissions; only explicit Generate triggers paid synthesis, no hidden retries/fallback. |
 | Frontend dependencies and style assets | Keep a small pinned SolidJS dependency set; review runtime packages, bundled local CSS/JS and SVGs; no external UI-component package/CDN is needed. |

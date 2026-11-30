@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@lucide/solid':
+        specifier: 1.83.0
+        version: 1.83.0(solid-js@2.0.4)
       '@solidjs/meta':
         specifier: 2.0.0
         version: 2.0.0(@solidjs/web@2.0.4(solid-js@2.0.4))(solid-js@2.0.4)
@@ -142,6 +145,11 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@lucide/solid@1.83.0':
+    resolution: {integrity: sha512-HimPdfV6yxo1bbkxsqWwajTfIKVbfMTcLAYsLanRoAU0I+2GpTevmMZvz3KEE4mlQR9yyoxS5OT2UeImoUp0Zg==}
+    peerDependencies:
+      solid-js: ^2.0.0-rc.0
 
   '@napi-rs/wasm-runtime@1.2.4':
     resolution: {integrity: sha512-AJxoUD2/15ESHbvpcyjU274nsAPLuOtPHCk0vKJM5pj//Fg/B1FXNWjPnXTT9PymCYYiHo4zPj0ZomXBKhoy7g==}
@@ -1747,6 +1755,10 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@lucide/solid@1.83.0(solid-js@2.0.4)':
+    dependencies:
+      solid-js: 2.0.4
 
   '@napi-rs/wasm-runtime@1.2.4(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)':
     dependencies:

@@ -87,13 +87,13 @@ Both sources' API payloads and media bytes compared equal to the merged result. 
 
 The previous default stopped accepting writes at 20:26:34 UTC. Its final paired backup, `Documents/TaoTale-20261129-222635-be3d26a4`, matched the database row digest and per-file media checksum list used for the merge. At 20:26:54 UTC the normal launcher served the accepted library on port 8080, both services were healthy, and the production Azure runtime reported ready. The original volumes and source backups are retained.
 
-The accepted installation uses the verified merged volumes in Compose project `taotale-restore-83980b56a019411595ba8a4890ff3742`. The local `infra/.env` selects that project through `COMPOSE_PROJECT_NAME`. From the repository root, `.\taotale.cmd` opens the service on port 8080 and `.\taotale.cmd stop` stops it. The Settings backup command resolves the same project as the launcher. [Windows backup instructions](../../../README.md#back-up-and-restore-on-windows)
+The accepted installation now uses Compose project `taotale` with volumes `taotale_postgres` and `taotale_media`. The rename copied and checksum-verified both volumes from the original cutover project before testing playback on port 8080. The original cutover volumes are retained. The local `infra/.env` selects `taotale` through `COMPOSE_PROJECT_NAME`. From the repository root, `.\taotale.cmd` opens the service on port 8080 and `.\taotale.cmd stop` stops it. The Settings backup command resolves the same project as the launcher. [Windows backup instructions](../../../README.md#back-up-and-restore-on-windows)
 
 To return to the one-article TaoTale library:
 
 1. Stop editing and run `.\taotale.cmd stop`. Keep the merged volumes. Start its database and wait for readiness with `docker compose --env-file infra/.env -f infra/compose.yaml up -d --wait db`.
 2. Save a paired backup of the merged state with `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/backup-data.ps1 -Backup`. Retain its printed folder to recover any edits made since cutover.
-3. Set `COMPOSE_PROJECT_NAME=taotale-backend` in `infra/.env`. Run `.\taotale.cmd` and verify the previous library and its recording at `http://127.0.0.1:8080/library`. To select the merged volumes again, stop the previous project and restore the merged project name before running the launcher.
+3. Set `COMPOSE_PROJECT_NAME=taotale-backend` in `infra/.env`. Run `.\taotale.cmd` and verify the previous library and its recording at `http://127.0.0.1:8080/library`. To select the merged volumes again, stop the previous project and set `COMPOSE_PROJECT_NAME=taotale` before running the launcher.
 
 To resume the original Mandarin Reader application, use its original configuration and the paired November 25 legacy backup. [Mandarin Reader rollback procedure](tao-46-legacy-rehearsal.md#rollback)
 

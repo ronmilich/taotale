@@ -175,7 +175,7 @@ type Segment struct {
 | `images/{random}.{ext}` | Immutable verified cover. It expires after 24 hours unless attached in PostgreSQL. |
 
 - `MEDIA_ROOT` is absolute and stable. Generate path keys server-side, reject `..`, traversal and symlinks/junction escape; safely open/stream only known asset IDs. Do not trust user filenames or expose absolute paths in API responses.
-- **New/replacement cover size must be ≤ 1,000,000 bytes**, measured from encoded bytes. Verify actual JPEG/PNG/WebP signature and decoded dimensions (inherited upper bound 4096×4096 unless 01 changes it). At exactly 1,000,000 bytes size alone is valid; 1,000,001 is rejected. Existing larger legacy covers remain readable until reviewed.
+- **New/replacement cover size must be ≤ 5,242,880 bytes**, measured from encoded bytes. Verify actual JPEG/PNG/WebP signature and decoded dimensions (inherited upper bound 4096×4096 unless 01 changes it). At exactly 5,242,880 bytes size alone is valid; 5,242,881 is rejected. Existing larger legacy covers remain readable until reviewed.
 - Bound upload bodies/streaming, validate before promotion, and never replace an old cover until save succeeds. Use atomic rename on same filesystem, explicit copy/lease when needed, and after-commit cleanup; recover from disk-full/corrupt files.
 - Uploads promote the verified file once. Attaching an image clears its expiry in the same transaction as the item save. The immutable file keeps the same storage key through attachment and replacement.
 - Audio endpoints support byte-range responses, safe download filenames and asset-pinned URLs. No cloud storage, public object URLs or image proxy service in MVP.
@@ -183,7 +183,7 @@ type Segment struct {
 
 ## 9. Language-scoped vocabulary and topic behavior
 
-- Vocabulary identity: **`(user_id, language_code, normalized_word_key)`**. A Mandarin word and a Korean word with identical display spelling are separate. Preserve spelling, optional **`reading` + `reading_system`** (rather than requiring pinyin), meaning/note, manual Learning/Acquired status and source references.
+- Vocabulary identity: **`(user_id, language_code, normalized_word_key)`**. A Mandarin word and a Korean word with identical display spelling are separate. Preserve spelling, optional **`reading`**, meaning/note, manual Learning/Acquired status and source references.
 - Reader collection explicitly links a selected phrase to an existing word without overwriting its status/metadata or creates word + reference atomically. Enforce owner/language equality between a word and a referenced item. Manual links are the correctness baseline.
 - Historical Chinese exact-match annotation and automatic reconciliation may be retained **only after explicit language-specific tests**; do not run the Chinese substring matcher on Korean (particles and inflections can create false associations). No automatic morphology or acquired-status inference. Publication must not fail merely because an **unsupported optional auto-matcher** is absent.
 - Topics remain **user-global**, with no `language_code`; reused by items and words in both languages. Topic deletion affects joins only; default protection and palette contrast remain as defined in 01.

@@ -1,12 +1,13 @@
 import { For, Show, createUniqueId } from "solid-js";
 import controls from "../../components/Controls.module.css";
-import TopicChoices from "../topics/TopicChoices";
+import TopicDropdown from "../topics/TopicDropdown";
 import type { useTopics } from "../topics/topics";
 import { sorts } from "./query";
 import styles from "./Vocabulary.module.css";
-import { statusLabel, statuses, topicLimit } from "./words";
+import { readingLabel, statusLabel, statuses, topicLimit } from "./words";
 
 export default function VocabularyFilters(props: {
+  language: string;
   filters: URLSearchParams;
   search: string;
   searchInput: (value: string) => string;
@@ -25,7 +26,7 @@ export default function VocabularyFilters(props: {
             id={`${id}-search`}
             type="search"
             value={props.search}
-            placeholder="Word, reading, or meaning"
+            placeholder={`Word, ${readingLabel(props.language).toLowerCase()}, or meaning`}
             onInput={(event) => {
               event.currentTarget.value = props.searchInput(event.currentTarget.value);
             }}
@@ -71,29 +72,13 @@ export default function VocabularyFilters(props: {
         </div>
       </div>
       <div class={styles.controls}>
-        <details class={styles.topicsFilter}>
-          <summary>
-            Filter by Topics{selectedTopics().length ? ` (${selectedTopics().length})` : ""}
-          </summary>
-          <Show when={props.topics.failed()}>
-            <p role="alert" class={styles.error}>
-              Could not load Topics.
-            </p>
-            <button
-              type="button"
-              class={controls.secondary}
-              onClick={() => void props.topics.reload()}
-            >
-              Retry topics
-            </button>
-          </Show>
-          <TopicChoices
-            topics={props.topics.items()}
-            selected={selectedTopics()}
-            limit={topicLimit}
-            change={(ids) => props.change("topics", ids.join(","))}
-          />
-        </details>
+        <TopicDropdown
+          label="Filter by Topics"
+          topics={props.topics}
+          selected={selectedTopics()}
+          limit={topicLimit}
+          change={(ids) => props.change("topics", ids.join(","))}
+        />
         <Show when={props.filters.size || props.search}>
           <button type="button" class={controls.secondary} onClick={() => props.clear()}>
             Clear filters

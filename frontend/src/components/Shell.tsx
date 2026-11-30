@@ -1,7 +1,9 @@
+import { Plus } from "@lucide/solid";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { For, Show, type ParentProps } from "solid-js";
 import { usePreferences } from "../preferences/Preferences";
 import { validatePreference } from "../preferences/storage";
+import controls from "./Controls.module.css";
 import styles from "./Shell.module.css";
 
 const navigation = [
@@ -9,6 +11,7 @@ const navigation = [
   { label: "Vocabulary", href: "/vocabulary" },
   { label: "Settings", href: "/settings" },
 ];
+const flags = { "zh-CN": "/assets/flags/cn.png", "ko-KR": "/assets/flags/kr.png" };
 
 export default function Shell(props: ParentProps) {
   const location = useLocation();
@@ -43,9 +46,9 @@ export default function Shell(props: ParentProps) {
               </For>
             </nav>
             <div class={styles.language}>
-              <label for="active-language">Reading language</label>
+              <img class={styles.flag} src={flags[preferences.language()]} alt="" />
               <select
-                id="active-language"
+                aria-label="Reading language"
                 disabled={!preferences.languages()?.length}
                 value={preferences.language()}
                 onChange={(event) => {
@@ -58,9 +61,7 @@ export default function Shell(props: ParentProps) {
                 <Show
                   when={preferences.languages()?.length}
                   fallback={
-                    <option value={preferences.language()}>
-                      {preferences.language() === "ko-KR" ? "Korean" : "Mandarin Chinese"}
-                    </option>
+                    <option value={preferences.language()}>{preferences.language()}</option>
                   }
                 >
                   <For each={preferences.languages()}>
@@ -69,7 +70,7 @@ export default function Shell(props: ParentProps) {
                         value={language.code}
                         selected={language.code === preferences.language()}
                       >
-                        {language.displayName}
+                        {language.code}
                       </option>
                     )}
                   </For>
@@ -81,6 +82,11 @@ export default function Shell(props: ParentProps) {
                 </small>
               </Show>
             </div>
+            <Show when={location.pathname === "/library"}>
+              <a class={[controls.primary, styles.newArticle]} href="/create">
+                <Plus size={18} aria-hidden="true" /> New article
+              </a>
+            </Show>
           </div>
         </header>
       </Show>

@@ -2,6 +2,8 @@
 
 The milestone table records progress. Each completed milestone links to or describes its verification evidence.
 
+The [Q1 issue record](issues/issues-records.md) documents changes after MVP acceptance, including the current cover limit and vocabulary schema. Completed milestone evidence reflects the original runs.
+
 The [product overview](01-taotale-overview-and-features.md) defines MVP scope. The [decision register](02-taotale-decision-register.md) owns decision IDs. The [specification index](14-taotale-sources-and-coverage.md) identifies the technical authorities, and the [rebuild plan](13-taotale-rebuild-decisions.md) describes the stages.
 
 **Execution authority:** This is the canonical detailed TaoTale roadmap. All UI work is implemented in the TaoTale client. No external project, component package release or public component API is a prerequisite. The latest owner decision and documents 02, 03 and 08 supersede the former library-first plan.

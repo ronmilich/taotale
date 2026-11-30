@@ -120,8 +120,7 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
 
     await selectText(transcript, word);
     await choose.click();
-    await add.getByLabel("Reading", { exact: true }).fill("Manual reading");
-    await add.getByLabel("Reading system").fill(isMandarin ? "pinyin" : "romanization");
+    await add.getByLabel(isMandarin ? "Pinyin" : "Reading", { exact: true }).fill("Manual reading");
     await add.getByLabel("Meaning").fill(`Meaning ${token}`);
     await add.getByRole("checkbox", { name: "Culture" }).check();
     await add.getByRole("button", { name: "Save Word" }).click();
@@ -130,6 +129,7 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
     expect(entry).toMatchObject({
       word,
       languageCode,
+      reading: "Manual reading",
       meaning: `Meaning ${token}`,
       status: "LEARNING",
     });
@@ -277,6 +277,7 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
     `/vocabulary?${new URLSearchParams({ languageCode: "zh-CN", q: key, page: "2" })}`,
   );
   const table = page.getByRole("table", { name: "Vocabulary entries" });
+  await expect(table.getByRole("columnheader", { name: "Pinyin" })).toBeVisible();
   await expect(table.getByRole("row")).toHaveCount(3);
   await expect(page.getByText("Page 2 of 2", { exact: true })).toBeVisible();
   await expect(page.getByText("Total words")).toBeVisible();
@@ -291,8 +292,8 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
   const editor = page.getByRole("region", { name: "Word details" });
   await expect(editor.getByLabel("Word or phrase")).toHaveValue(`${key} 01`);
   await editor.getByLabel("Word or phrase").fill(`${key} 01 revised`);
-  await editor.getByLabel("Reading", { exact: true }).fill("Reading revised");
-  await editor.getByLabel("Reading system").fill("pinyin");
+  await editor.getByLabel("Pinyin", { exact: true }).fill("Reading revised");
+  await expect(editor.getByLabel("Reading system")).toHaveCount(0);
   await editor.getByLabel("Meaning").fill("Meaning revised");
   await editor.getByLabel("Note").fill("Saved note");
   await editor.getByRole("checkbox", { name: "Science" }).check();
@@ -321,6 +322,8 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
   await page.getByText("Filter by Topics", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Science" }).check();
   await expect(page).toHaveURL(new RegExp(`topics=${science.id}&page=1$`));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "Filter by Topics" })).toBeHidden();
   await expect(table.getByRole("row")).toHaveCount(8);
   await page.getByRole("checkbox", { name: "Select all words on this page" }).check();
   await expect(page.getByText("7 selected")).toBeVisible();
@@ -349,6 +352,7 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
   await page.getByLabel("Search vocabulary").fill(key);
   await expect(page).toHaveURL((url) => url.searchParams.get("q") === key);
   await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(table.getByRole("columnheader", { name: "Reading" })).toBeVisible();
   await expect(table.getByText(`${key} Korean`, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add word", exact: true }).click();
   const add = page.getByRole("region", { name: "Add word" });
@@ -374,7 +378,7 @@ test("highlights and syncs exact Mandarin matches while keeping native selection
   const source = `${compound}。 ${later}。`;
   const add = async (word: string, status: "LEARNING" | "ACQUIRED") => {
     const result = await request.post(vocabulary, {
-      data: { languageCode: "zh-CN", word, status },
+      data: { languageCode: "zh-CN", word, status, reading: "cè shì", meaning: "Practice" },
     });
     expect(result.status()).toBe(201);
     return ((await result.json()) as VocabularyDetail).id;
@@ -391,6 +395,12 @@ test("highlights and syncs exact Mandarin matches while keeping native selection
   expect(await transcript.textContent()).toBe(source);
   await expect(annotation(compoundID).first()).toHaveCSS("text-decoration-style", "solid");
   await expect(page.getByLabel("Vocabulary highlight legend")).toBeVisible();
+  await annotation(compoundID).first().hover();
+  await expect(page.getByRole("tooltip")).toContainText("cè shì");
+  await expect(page.getByRole("tooltip")).toContainText("Practice");
+  expect(await transcript.textContent()).toBe(source);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
 
   const player = page.getByRole("region", { name: "Article audio" });
   await expect(player.getByRole("button", { name: "Play", exact: true })).toBeEnabled();

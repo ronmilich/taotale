@@ -3,7 +3,13 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const paths = process.argv[2] ?? fileURLToPath(new URL("../", import.meta.url));
-const runtimePackages = new Set(["solid-js", "@solidjs/meta", "@solidjs/router", "@solidjs/web"]);
+const runtimePackages = new Set([
+  "solid-js",
+  "@solidjs/meta",
+  "@solidjs/router",
+  "@solidjs/web",
+  "@lucide/solid",
+]);
 const toolingPackages = new Set([
   "@playwright/test",
   "@redocly/cli",

@@ -32,11 +32,18 @@ export default function ReaderArticle(props: {
   const [selection, setSelection] = createSignal<TranscriptSelection>();
   const [hasSelection, setHasSelection] = createSignal(false);
   const [selecting, setSelecting] = createSignal(false);
+  const [hoveredWord, setHoveredWord] = createSignal<{
+    id: string;
+    left: number;
+    top: number;
+    above: boolean;
+  }>();
   const [vocabulary, setVocabulary] = createSignal<{
     view?: ItemVocabulary;
     display: VocabularyDisplay;
   }>();
   let transcript!: HTMLDivElement;
+  let paper!: HTMLDivElement;
   const runs = createMemo(() => transcriptRuns(props.source, props.item?.transcript));
   const textRuns = createMemo(() => runs() ?? [{ text: props.source }]);
   const view = createMemo(() => vocabulary()?.view);
@@ -47,16 +54,18 @@ export default function ReaderArticle(props: {
   const parts = createMemo(() => annotateRuns(textRuns(), annotations()));
   const decorated = createMemo(() => {
     const current = vocabulary();
-    const statuses = new Map<string, "LEARNING" | "ACQUIRED">();
+    const words = new Map<string, ItemVocabulary["items"][number]>();
     if (current?.view?.sourceText === props.source) {
-      for (const { id, status } of current.view.items) {
-        if (current.display === "both" || status.toLowerCase() === current.display) {
-          statuses.set(id, status);
+      for (const word of current.view.items) {
+        if (current.display === "both" || word.status.toLowerCase() === current.display) {
+          words.set(word.id, word);
         }
       }
     }
-    return statuses;
+    return words;
   });
+  const tooltipWord = createMemo(() => decorated().get(hoveredWord()?.id ?? ""));
+  const clearTooltip = () => setHoveredWord(undefined);
 
   function transcriptSelection(selection: Selection | null) {
     return Boolean(
@@ -107,6 +116,15 @@ export default function ReaderArticle(props: {
     window.addEventListener("pointerup", releasePointer, options);
     window.addEventListener("pointercancel", cancel, options);
     window.addEventListener("blur", cancel, options);
+    window.addEventListener("resize", clearTooltip, options);
+    transcript.addEventListener("pointerover", showWordTooltip, options);
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape") clearTooltip();
+      },
+      options,
+    );
     if (props.item) {
       document.addEventListener(
         "selectionchange",
@@ -123,6 +141,34 @@ export default function ReaderArticle(props: {
       listeners.abort();
     };
   });
+  function showWordTooltip(event: PointerEvent) {
+    const word = (event.target as Element).closest<HTMLElement>("[data-vocabulary-status]");
+    const id = word?.dataset.vocabularyId;
+    if (
+      !word ||
+      !id ||
+      event.pointerType === "touch" ||
+      event.buttons ||
+      transcriptSelection(window.getSelection())
+    ) {
+      clearTooltip();
+      return;
+    }
+    const line =
+      Array.from(word.getClientRects()).find(
+        (rect) => event.clientY >= rect.top && event.clientY <= rect.bottom,
+      ) ?? word.getBoundingClientRect();
+    const above = line.top >= 144;
+    const bounds = paper.getBoundingClientRect();
+    const halfWidth = Math.min(window.innerWidth * 0.4, 144);
+    const center = Math.max(halfWidth, Math.min(event.clientX, window.innerWidth - halfWidth));
+    setHoveredWord({
+      id,
+      left: center - bounds.left - paper.clientLeft,
+      top: (above ? line.top : line.bottom) - bounds.top - paper.clientTop,
+      above,
+    });
+  }
   function seekSegment(index: number) {
     const segment = recording()?.transcript.segments[index];
     if (segment && !mediaFailed() && !window.getSelection()?.toString()) seek()?.(segment.startMs);
@@ -134,7 +180,7 @@ export default function ReaderArticle(props: {
       <a class={styles.back} href={`/library?languageCode=${props.language}`}>
         Back to Library
       </a>
-      <div class={styles.paper}>
+      <div class={styles.paper} ref={paper}>
         <header class={styles.intro}>
           <h1>{props.title}</h1>
           <Show when={props.description}>
@@ -160,6 +206,7 @@ export default function ReaderArticle(props: {
           role="region"
           aria-label="Transcript"
           onPointerDown={(event) => {
+            clearTooltip();
             cancelClick();
             releasePointer();
             setSelecting(true);
@@ -180,6 +227,7 @@ export default function ReaderArticle(props: {
               dragged = true;
           }}
           onPointerLeave={() => {
+            clearTooltip();
             if (origin) dragged = true;
           }}
         >
@@ -191,7 +239,7 @@ export default function ReaderArticle(props: {
                     part.vocabularyId ? (
                       <span
                         data-vocabulary-id={part.vocabularyId}
-                        data-vocabulary-status={decorated().get(part.vocabularyId)}
+                        data-vocabulary-status={decorated().get(part.vocabularyId)?.status}
                       >
                         {part.text}
                       </span>
@@ -230,6 +278,27 @@ export default function ReaderArticle(props: {
             }}
           </For>
         </div>
+        <Show when={tooltipWord()}>
+          {(word) => (
+            <div
+              role="tooltip"
+              class={styles.wordTooltip}
+              data-above={hoveredWord()?.above ? "true" : undefined}
+              style={{
+                "--tooltip-x": `${hoveredWord()?.left}px`,
+                "--tooltip-y": `${hoveredWord()?.top}px`,
+              }}
+            >
+              <strong lang={props.language}>{word().word}</strong>
+              <Show when={word().reading}>
+                <span>{word().reading}</span>
+              </Show>
+              <Show when={word().meaning}>
+                <span>{word().meaning}</span>
+              </Show>
+            </div>
+          )}
+        </Show>
       </div>
       <Show when={props.item}>
         <section class={styles.dock} aria-label="Article audio">

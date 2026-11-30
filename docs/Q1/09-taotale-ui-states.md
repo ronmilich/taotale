@@ -58,7 +58,7 @@ Modes: **new unsaved**, **saved draft**, **published metadata**, **working revis
 | State | Behavior |
 |---|---|
 | New, incomplete | Explicit Save Draft accepts incomplete title/text; choose enabled item language |
-| Invalid cover | Reject new/replacement image above **1,000,000 bytes**, wrong format or unsafe dimensions; retain previous cover and form |
+| Invalid cover | Reject new/replacement image above **5,242,880 bytes**, wrong format or unsafe dimensions; retain previous cover and form |
 | Temporary preview | Unsaved temporary generation is not a draft; Ready/Failed/Expired/Claimed clearly indicated |
 | Draft | Restore saved fields and generation status; source/voice/rate changes must be saved before saved-target generation |
 | Generation | `NOT_GENERATED`, persisted `PENDING`/`PROCESSING`/`READY`/`FAILED`, computed `OUTDATED`; show progress as text, not fabricated % |
@@ -100,6 +100,6 @@ When an editor or Notes form is dirty, use `@solidjs/router` leave protection an
 
 Canonical labels: Library, Vocabulary, Settings, Create New Item, Save Draft, Generate Audio, Publish to Library, Edit Text & Voice, Save Revision, Publish Revision, Discard Revision, Favorite, Remove from Favorites, Favorites only, Beginner, Intermediate, Advanced, Unspecified, Open in Reader, Continue Editing, Back to Library, Download Audio, Add to Vocabulary, Already in Vocabulary, Learning, Acquired, Retry, Outdated audio, Audio unavailable, No items match your filters.
 
-**Critical acceptance:** (1) Favorite survives restart without version/audio change; (2) Chinese/Korean contexts stay separate; (3) invalid timing preserves readable transcript; (4) leaving never falsely promises a save; (5) invalid 1,000,001-byte replacement cover preserves old cover; (6) failed revision leaves published recording safe; (7) theme/panels do not remount Reader audio; (8) Iris appearance is cohesive light/dark on desktop/tablet; (9) no external UI package or complicated custom component behavior; (10) no post-MVP views in the shipped shell.
+**Critical acceptance:** (1) Favorite survives restart without version/audio change; (2) Chinese/Korean contexts stay separate; (3) invalid timing preserves readable transcript; (4) leaving never falsely promises a save; (5) invalid 5,242,881-byte replacement cover preserves old cover; (6) failed revision leaves published recording safe; (7) theme/panels do not remount Reader audio; (8) Iris appearance is cohesive light/dark on desktop/tablet; (9) no external UI package or complicated custom component behavior; (10) no post-MVP views in the shipped shell.
 
 Related specifications include the [API](10-taotale-api.md), [quality gates](12-taotale-quality-and-acceptance.md), [rebuild plan](13-taotale-rebuild-decisions.md) and [TaoTale roadmap](taotale-roadmap.md).

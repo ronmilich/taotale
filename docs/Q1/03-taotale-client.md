@@ -75,7 +75,7 @@ frontend/
 - **Dialogs:** prefer clear inline panels and normal page forms. For delete/discard confirmation, native `window.confirm` is acceptable and simplest. If a styled modal is important, use native `<dialog>` with a thin Solid wrapper invoking `showModal()` and `close()`. **Do not implement focus traps or portal stacks in JavaScript.**
 - **Menus/tooltips:** prefer visible actions or a simple `<details>` dropdown; native `title` is optional for supplemental help. Do not add floating-placement, hover-timer, nested-menu or interactive tooltip systems.
 - **Animation:** only subtle CSS `transition` on background, border, transform and shadow; avoid runtime motion libraries, elaborate enter/exit controllers and animation-driven state.
-- **Icons:** a small set of static SVG assets or inline SVGs in the app. Keep icon use consistent; avoid an icon SDK unless measured reuse clearly warrants it.
+- **Icons:** use `@lucide/solid` for action icons. Keep icon-only actions on native buttons and links with accessible labels. The language selector displays locale codes and a local country flag for the selected language.
 - **Style integrity:** shared CSS variables and repeated border/radius/spacing rules keep the UI coherent. User-facing status always includes clear wording, not just a colored dot.
 
 See [08](08-taotale-design-system.md) for actual Iris tokens and page-level styling rules. **Polish is achieved with visual consistency, spacing, typography, artwork, and careful screen composition—not a component infrastructure project.**
@@ -111,7 +111,7 @@ Use generated OpenAPI types and a small `fetch` helper for JSON parsing, typed e
 - **Library:** server-paginated mixed list (initial **8 cards/page**); stable filters/sort. **Vocabulary:** server-paginated list (initial **10 rows/page**) plus language-specific counts.
 - Preserve previously confirmed data while a background refresh is in progress where appropriate. Distinguish initial loading, real empty, filtered empty and recoverable errors.
 - Confirm mutations before showing Saved/Favorited/Published. A failed Favorite write shows last confirmed state. Update only affected data; never reset audio because the item title or Favorite changed.
-- Reject new/replacement covers over **1,000,000 encoded bytes** or invalid type/dimensions; backend remains authoritative. Preserve older oversized legacy covers on read.
+- Reject new/replacement covers over **5,242,880 encoded bytes** or invalid type/dimensions; backend remains authoritative. Preserve older oversized legacy covers on read.
 - Generation states: `NOT_GENERATED`/`OUTDATED` computed, and persisted `PENDING`/`PROCESSING`/`READY`/`FAILED`. Poll a known job only while relevant. Never auto-retry **paid Azure TTS** or an uncertain write; recover the original idempotency key/body first.
 - Errors must be understandable, not raw SQL, stack traces or provider secrets. Offline writes fail explicitly; no hidden offline mutation queue.
 

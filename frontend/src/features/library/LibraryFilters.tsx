@@ -1,6 +1,6 @@
 import { For, createUniqueId } from "solid-js";
-import type { Topic } from "../../api/client";
-import TopicChoices from "../topics/TopicChoices";
+import TopicDropdown from "../topics/TopicDropdown";
+import type { useTopics } from "../topics/topics";
 import styles from "./Library.module.css";
 
 const selectFilters = [
@@ -39,7 +39,7 @@ const selectFilters = [
 export default function LibraryFilters(props: {
   search: string;
   filters: URLSearchParams;
-  topics?: Topic[];
+  topics: ReturnType<typeof useTopics>;
   searchInput: (value: string) => string;
   change: (key: string, value: string) => void;
 }) {
@@ -47,7 +47,7 @@ export default function LibraryFilters(props: {
   return (
     <section class={styles.filters} aria-label="Library filters">
       <div class={styles.filterRow}>
-        <label>
+        <label class={styles.searchField}>
           Search titles
           <input
             type="search"
@@ -59,6 +59,12 @@ export default function LibraryFilters(props: {
             }}
           />
         </label>
+        <TopicDropdown
+          label="Topics"
+          topics={props.topics}
+          selected={props.filters.get("topics")?.split(",") ?? []}
+          change={(ids) => props.change("topics", ids.join(","))}
+        />
         <For each={selectFilters}>
           {({ name, label, options }) => (
             <div class={styles.filterField}>
@@ -89,17 +95,6 @@ export default function LibraryFilters(props: {
           Favorites only
         </label>
       </div>
-      <details>
-        <summary>
-          Topics
-          {props.filters.has("topics") && ` (${props.filters.get("topics")?.split(",").length})`}
-        </summary>
-        <TopicChoices
-          topics={props.topics}
-          selected={props.filters.get("topics")?.split(",") ?? []}
-          change={(ids) => props.change("topics", ids.join(","))}
-        />
-      </details>
     </section>
   );
 }

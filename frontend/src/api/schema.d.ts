@@ -761,7 +761,6 @@ export interface components {
             /** @description Up to 120 Unicode code points after outer trim. */
             word?: string;
             reading?: string | null;
-            readingSystem?: string | null;
             meaning?: string | null;
             note?: string | null;
             status?: components["schemas"]["VocabularyStatus"];
@@ -772,7 +771,6 @@ export interface components {
             /** @description Up to 120 Unicode code points after outer trim. */
             word: string;
             reading?: string | null;
-            readingSystem?: string | null;
             meaning?: string | null;
             note?: string | null;
             status?: components["schemas"]["VocabularyStatus"];
@@ -786,7 +784,6 @@ export interface components {
             languageCode: components["schemas"]["VocabularyLanguage"];
             word: string;
             reading: string | null;
-            readingSystem: string | null;
             meaning: string | null;
             note: string | null;
             status: components["schemas"]["VocabularyStatus"];

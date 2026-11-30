@@ -108,9 +108,8 @@ INSERT INTO public.item_topics (user_id, item_id, topic_id)
 SELECT i.user_id, t.item_id, t.tag_id FROM legacy.item_tags t JOIN legacy.library_items i ON i.id = t.item_id;
 
 INSERT INTO public.vocabulary_entries (id, user_id, language_code, word, normalized_word_key, reading,
-    reading_system, meaning, note, status, source_item_id, created_at, updated_at)
+    meaning, note, status, source_item_id, created_at, updated_at)
 SELECT id, user_id, 'zh-CN', word, normalized_word, pinyin,
-       CASE WHEN nullif(btrim(pinyin), '') IS NOT NULL THEN 'pinyin' END,
        meaning, note, CASE WHEN is_acquired THEN 'ACQUIRED' ELSE 'LEARNING' END,
        source_item_id, created_at, updated_at FROM legacy.vocabulary_items;
 

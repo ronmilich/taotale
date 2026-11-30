@@ -274,10 +274,7 @@ export default function ReaderVocabulary(props: {
                     </Show>
                   </div>
                   <Show when={entry().reading}>
-                    <div>
-                      {entry().reading}
-                      {entry().readingSystem ? ` · ${entry().readingSystem}` : ""}
-                    </div>
+                    <div>{entry().reading}</div>
                   </Show>
                   <Show when={entry().meaning}>
                     <div>{entry().meaning}</div>

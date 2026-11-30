@@ -7,7 +7,6 @@ import LibraryItemCard from "../features/library/LibraryItemCard";
 import LibraryFilters from "../features/library/LibraryFilters";
 import { readFilters, readPage, searchLimit } from "../features/library/filters";
 import styles from "../features/library/Library.module.css";
-import TopicManager from "../features/topics/TopicManager";
 import { useTopics } from "../features/topics/topics";
 import { usePreferences } from "../preferences/Preferences";
 
@@ -103,7 +102,6 @@ export default function Library() {
       };
     });
     setRefresh((value) => value + 1);
-    void topics.reload();
   }
 
   createEffect(
@@ -150,31 +148,13 @@ export default function Library() {
   return (
     <>
       <Title>Library · TaoTale</Title>
-      <section class={styles.intro}>
-        <div>
-          <h1>Your reading library</h1>
-          <p>Keep articles to read and revisit in your learning language.</p>
-        </div>
-        <a class={controls.primary} href="/create">
-          <span aria-hidden="true">＋</span> New article
-        </a>
-      </section>
       <section class={styles.library} aria-label="Saved articles">
         <LibraryFilters
           search={search()}
           filters={filters()}
-          topics={topics.items()}
+          topics={topics}
           searchInput={searchInput}
           change={changeFilter}
-        />
-        <TopicManager
-          topics={topics}
-          removed={(id) => {
-            const selected = filters().get("topics")?.split(",") ?? [];
-            if (selected.includes(id))
-              changeFilter("topics", selected.filter((topic) => topic !== id).join(","));
-            else setRefresh((value) => value + 1);
-          }}
         />
         <Show when={preferences.languageError() || failed()}>
           <div class={styles.state}>
