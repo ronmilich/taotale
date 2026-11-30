@@ -94,13 +94,12 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
     const transcript = page.getByRole("region", { name: "Transcript" });
     await expect(transcript).toHaveText(source, { useInnerText: false });
     expect(await transcript.textContent()).toBe(source);
-    const choose = page.getByRole("button", { name: "Add to Vocabulary" });
-    await expect(choose).toBeDisabled();
-    await expect(choose).toHaveCSS("opacity", "0.55");
+    const choose = page.getByRole("button", { name: "Add word to vocabulary" });
+    await expect(choose).toHaveCount(0);
     if (isMandarin) {
       await selectText(transcript, `前言。${word}`);
       await expect(page.getByText(/sentence punctuation/)).toBeVisible();
-      await expect(choose).toBeDisabled();
+      await expect(choose).toHaveCount(0);
     } else {
       expect(await transcript.locator("[data-segment-index]").count()).toBeGreaterThan(2);
     }
@@ -152,7 +151,7 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
       await expect(second.getByText("Audio unavailable. You can keep reading.")).toBeVisible();
     }
     await selectText(secondTranscript, word);
-    await second.getByRole("button", { name: "Add to Vocabulary" }).click();
+    await second.getByRole("button", { name: "Add word to vocabulary" }).click();
     const existing = second.getByRole("dialog", { name: "Add to Vocabulary" });
     await expect(existing.getByText("Already in Vocabulary")).toBeVisible();
     await expect(existing.getByText(`Meaning ${token}`)).toBeVisible();
@@ -180,17 +179,47 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
         .getByRole("button", { name: "Play", exact: true }),
     ).toBeEnabled();
     const pinned = (await audio.elementHandle())!;
-    const panel = page
-      .locator("details")
-      .filter({ has: page.getByText("Article vocabulary", { exact: true }) });
-    await page.getByText("Article vocabulary", { exact: true }).click();
+    const panel = page.getByRole("complementary", { name: "Article vocabulary" });
+    const vocabularyToggle = page.getByRole("button", { name: "Article vocabulary", exact: true });
+    await expect(panel).toBeHidden();
+    const readingWidth = (await transcript.boundingBox())!.width;
+    await vocabularyToggle.click();
+    await expect(panel).toHaveCSS("position", "static");
+    const textBounds = (await transcript.boundingBox())!;
+    expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(textBounds.y + textBounds.height);
+    expect((await transcript.boundingBox())!.width).toBe(readingWidth);
+    const search = panel.getByRole("searchbox", { name: "Search article vocabulary" });
+    await search.fill("no-such-word");
+    await expect(panel.getByText("No linked words match your search.")).toBeVisible();
+    await search.clear();
+    await panel.getByRole("button", { name: "Close article vocabulary" }).click();
+    await expect(vocabularyToggle).toBeFocused();
+    await vocabularyToggle.click();
+    const openVocabulary = panel.getByRole("link", { name: "Open Vocabulary" });
+    await expect(openVocabulary).toHaveAttribute(
+      "href",
+      `/vocabulary?languageCode=${languageCode}`,
+    );
+    await expect(openVocabulary).toHaveText("");
     if (!isMandarin) {
       await expect(panel.getByRole("button", { name: "Sync vocabulary" })).toHaveCount(0);
       await expect(transcript.locator("[data-vocabulary-id]")).toHaveCount(0);
     }
-    await expect(panel.getByText("Manual reading", { exact: false })).toBeVisible();
-    await expect(panel.getByText("Culture", { exact: true })).toBeVisible();
-    const acquire = panel.getByRole("button", { name: /as Acquired$/ });
+    const linkedWord = panel.getByRole("listitem");
+    const characters = linkedWord.getByText(word, { exact: true });
+    const heading = linkedWord.getByText("Manual reading", { exact: false });
+    const meaning = linkedWord.getByText(`Meaning ${token}`, { exact: true });
+    const transcriptSize = await transcript.evaluate(
+      (element) => getComputedStyle(element).fontSize,
+    );
+    await expect(characters).toHaveCSS("font-size", transcriptSize);
+    await expect(heading).toHaveCSS("font-size", transcriptSize);
+    await expect(meaning).toHaveCSS("font-size", transcriptSize);
+    const acquire = linkedWord.getByRole("button", { name: /as Acquired$/ });
+    await expect(acquire).toHaveText("Learning");
+    const readingBounds = (await heading.boundingBox())!;
+    expect((await meaning.boundingBox())!.y).toBeGreaterThan(readingBounds.y);
+    expect((await acquire.boundingBox())!.x).toBeGreaterThan(readingBounds.x);
     let release!: () => void;
     const pendingWrite = new Promise<void>((resolve) => {
       release = resolve;
@@ -209,23 +238,24 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
       await acquire.click();
       await expect(acquire).toHaveAttribute("aria-busy", "true");
       await expect(acquire).toBeDisabled();
-      await expect(
-        panel.getByRole("listitem").getByText("Learning", { exact: true }),
-      ).toBeVisible();
+      await expect(acquire).toHaveText("Learning");
     } finally {
       release();
     }
-    await expect(panel.getByRole("alert")).toContainText("Last confirmed status is Learning");
+    await expect(acquire).toBeEnabled();
+    await expect(acquire).toHaveText("Learning");
+    await expect(panel.getByRole("alert")).toHaveCount(0);
     await expect(row.getByText("Learning", { exact: true })).toBeVisible();
     await acquire.click();
-    await expect(panel.getByRole("listitem").getByText("Acquired", { exact: true })).toBeVisible();
+    await expect(linkedWord.getByRole("button", { name: /as Learning$/ })).toHaveText("Acquired");
+    await expect(panel.getByRole("status")).toHaveCount(0);
     await expect(row.getByText("Acquired", { exact: true })).toBeVisible();
     await expect(editor.getByRole("button", { name: "Mark as Learning" })).toBeEnabled();
     expect(await pinned.evaluate((element) => element === document.querySelector("audio"))).toBe(
       true,
     );
 
-    await panel.getByLabel("Show").selectOption("acquired");
+    await panel.getByRole("button", { name: "Acquired", exact: true }).click();
     await expect(panel.getByRole("listitem")).toHaveCount(1);
     await editor.getByRole("button", { name: "Mark as Learning" }).click();
     await expect(panel.getByText("No linked words match this display.")).toBeVisible();
@@ -233,13 +263,91 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
       true,
     );
     await page.reload();
-    await page.getByText("Article vocabulary", { exact: true }).click();
-    await expect(panel.getByLabel("Show")).toHaveValue("acquired");
-    await panel.getByLabel("Show").selectOption("both");
+    await page.getByRole("button", { name: "Article vocabulary", exact: true }).click();
+    await expect(panel.getByRole("button", { name: "Acquired", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await panel.getByRole("button", { name: "All", exact: true }).click();
     await expect(panel.getByRole("button", { name: /as Acquired$/ })).toBeVisible();
     await second.close();
   });
 }
+
+test("fills the right column and scrolls the vocabulary sidebar only when needed", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1820, height: 900 });
+  const token = crypto.randomUUID().slice(0, 8);
+  const id = await publish(request, "ko-KR", "차 한 잔을 마셔요. ".repeat(70), `Panel ${token}`);
+  async function linkWord(n: number) {
+    const response = await request.post(vocabulary, {
+      data: {
+        languageCode: "ko-KR",
+        word: `단어 ${token} ${n}`,
+        meaning: n === 0 ? "A longer definition that wraps within the vocabulary column." : "Word",
+        itemId: id,
+      },
+    });
+    expect(response.status()).toBe(201);
+  }
+  await linkWord(0);
+  await page.goto(`/items/${id}`);
+  const transcript = page.getByRole("region", { name: "Transcript" });
+  const original = (await transcript.boundingBox())!;
+  const viewportCenter = await page.evaluate(() => document.documentElement.clientWidth / 2);
+  expect(original.x + original.width / 2).toBeCloseTo(viewportCenter, 0);
+  const toggle = page.getByRole("button", { name: "Article vocabulary", exact: true });
+  const panel = page.getByRole("complementary", { name: "Article vocabulary" });
+  await toggle.click();
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
+  await expect(panel).toHaveCSS("position", "sticky");
+  const opened = (await transcript.boundingBox())!;
+  expect(opened.x).toBe(original.x);
+  expect(opened.width).toBe(original.width);
+  const short = (await panel.boundingBox())!;
+  const rightEdge = await page
+    .getByRole("main")
+    .evaluate(
+      (main) =>
+        main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight),
+    );
+  expect(short.x).toBeGreaterThan(original.x + original.width);
+  expect(short.x + short.width).toBeCloseTo(rightEdge, 0);
+  const heightLimit = await panel.evaluate((el) => parseFloat(getComputedStyle(el).maxHeight));
+  expect(short.height).toBeLessThan(heightLimit);
+  expect(await panel.evaluate((el) => el.scrollHeight)).toBe(
+    await panel.evaluate((el) => el.clientHeight),
+  );
+  expect(await panel.evaluate((el) => el.scrollWidth)).toBe(
+    await panel.evaluate((el) => el.clientWidth),
+  );
+  await toggle.click();
+  for (let n = 1; n < 24; n++) await linkWord(n);
+  await toggle.click();
+  await expect(panel.getByRole("listitem")).toHaveCount(24);
+  const long = (await panel.boundingBox())!;
+  const audioDock = (await page.getByRole("region", { name: "Article audio" }).boundingBox())!;
+  expect(long.height).toBeGreaterThan(short.height);
+  expect(long.y + long.height).toBeLessThanOrEqual(audioDock.y);
+  await panel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  expect(await panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  for (const width of [1600, 950]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(panel).toHaveCSS("position", "static");
+    const stacked = (await panel.boundingBox())!;
+    const text = (await transcript.boundingBox())!;
+    expect(Math.abs(stacked.width - text.width)).toBeLessThanOrEqual(2);
+    expect(stacked.y).toBeGreaterThanOrEqual(text.y + text.height);
+  }
+  await toggle.click();
+  await toggle.click();
+  await expect(panel).toBeFocused();
+  await expect(panel.getByRole("heading")).toBeInViewport();
+});
 
 test("browses vocabulary by language, edits metadata, and applies atomic bulk actions", async ({
   page,
@@ -394,7 +502,7 @@ test("highlights and syncs exact Mandarin matches while keeping native selection
   expect((await annotation(compoundID).allTextContents()).join("")).toBe(compound);
   expect(await transcript.textContent()).toBe(source);
   await expect(annotation(compoundID).first()).toHaveCSS("text-decoration-style", "solid");
-  await expect(page.getByLabel("Vocabulary highlight legend")).toBeVisible();
+  await expect(page.getByLabel("Vocabulary highlight legend")).toHaveCount(0);
   await annotation(compoundID).first().hover();
   await expect(page.getByRole("tooltip")).toContainText("cè shì");
   await expect(page.getByRole("tooltip")).toContainText("Practice");
@@ -408,11 +516,11 @@ test("highlights and syncs exact Mandarin matches while keeping native selection
   const secondSegment = transcript.locator('[data-segment-index="1"]');
   const timedNode = (await secondSegment.elementHandle())!;
   const lateID = await add(later, "LEARNING");
-  await page.getByText("Article vocabulary", { exact: true }).click();
-  const panel = page
-    .locator("details")
-    .filter({ has: page.getByText("Article vocabulary", { exact: true }) });
-  await expect(panel.getByText("Matched in article")).toHaveCount(2);
+  await page.getByRole("button", { name: "Article vocabulary", exact: true }).click();
+  const panel = page.getByRole("complementary", { name: "Article vocabulary" });
+  const sync = panel.getByRole("button", { name: "Sync vocabulary" });
+  await expect(sync).toHaveText("");
+  await expect(panel.getByRole("listitem")).toHaveCount(2);
 
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
@@ -428,14 +536,16 @@ test("highlights and syncs exact Mandarin matches while keeping native selection
     { times: 1 },
   );
   try {
-    await panel.getByRole("button", { name: "Sync vocabulary" }).click();
-    await expect(panel.getByRole("button", { name: "Syncing…" })).toBeDisabled();
+    await sync.click();
+    await expect(sync).toBeDisabled();
+    await expect(sync).toHaveAttribute("aria-busy", "true");
     await selectText(transcript, shorter);
-    await expect(page.getByRole("button", { name: "Add to Vocabulary" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Add word to vocabulary" })).toBeEnabled();
   } finally {
     release();
   }
-  await expect(page.getByText("3 vocabulary matches in this article.")).toBeVisible();
+  await expect(panel.getByRole("listitem")).toHaveCount(3);
+  await expect(panel.getByRole("status")).toHaveCount(0);
   await expect(panel.getByText(later, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(shorter);
   await expect(annotation(lateID)).toHaveCount(0);
@@ -452,7 +562,7 @@ test("highlights and syncs exact Mandarin matches while keeping native selection
   const compoundRow = panel.getByRole("listitem").filter({ hasText: compound });
   await compoundRow.getByRole("button", { name: /as Learning$/ }).click();
   await expect(annotation(compoundID).first()).toHaveCSS("text-decoration-style", "dotted");
-  await panel.getByLabel("Show").selectOption("acquired");
+  await panel.getByRole("button", { name: "Acquired", exact: true }).click();
   await expect(annotation(compoundID).first()).toHaveCSS("text-decoration-line", "none");
   expect(await transcript.textContent()).toBe(source);
   expect(await audio.evaluate((element) => element === document.querySelector("audio"))).toBe(true);
@@ -470,8 +580,8 @@ test("highlights and syncs exact Mandarin matches while keeping native selection
   );
   await page.reload();
   await expect(player.getByText("Audio unavailable. You can keep reading.")).toBeVisible();
-  await page.getByText("Article vocabulary", { exact: true }).click();
-  await panel.getByLabel("Show").selectOption("both");
+  await page.getByRole("button", { name: "Article vocabulary", exact: true }).click();
+  await panel.getByRole("button", { name: "All", exact: true }).click();
   await expect(annotation(compoundID)).toHaveCount(1);
   await expect(annotation(compoundID)).toHaveCSS("text-decoration-style", "dotted");
   expect(await transcript.textContent()).toBe(source);

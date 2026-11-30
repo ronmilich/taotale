@@ -192,7 +192,7 @@ async function collect(page, transcript, fixture) {
     }
     throw new Error("Vocabulary fixture was not found in a single transcript run.");
   }, fixture.word);
-  await page.getByRole("button", { name: "Add to Vocabulary" }).click();
+  await page.getByRole("button", { name: "Add word to vocabulary" }).click();
   const dialog = page.getByRole("dialog", { name: "Add to Vocabulary" });
   await expect(dialog.getByLabel("Word or phrase")).toHaveValue(fixture.word);
   await dialog.getByLabel("Meaning").fill(fixture.meaning);

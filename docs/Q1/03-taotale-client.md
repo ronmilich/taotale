@@ -132,7 +132,7 @@ The Reader is **app-specific**, not a generic component library problem. Render 
 
 - Native audio: play/pause, time, seek, ±5 seconds, rate, verified duration, download and errors; no autoplay on restore. Save resume by item **and audio asset ID**; reset on asset change/end.
 - Clicking an eligible timed phrase can seek to its validated start; dragging/selecting text must not accidentally seek. No custom keyboard navigation or accessibility system for every segment is required. Ordinary native controls remain keyboard-usable.
-- The smallest possible domain logic tracks player position, active span and text selection. **Do not add overlay-positioning infrastructure**; vocabulary collection may use a persistent action near the Reader toolbar plus a simple in-page panel or native dialog.
+- Reader logic tracks playback position, the active span and native text selection. The Add word popup uses the browser's selection bounds and opens a native dialog. Vocabulary uses a sticky sidebar beside the transcript on wide screens and stacks below it on smaller screens. The panel scrolls independently and keeps the transcript width stable.
 - Selecting words/phrases → look up by **item language** → link an existing word or create a new entry with explicit confirmation. Manual linking always works; language-specific automatic highlighting remains conditional on verified matching.
 - Corrupt alignment or missing audio must leave **readable text and vocabulary actions** intact while disabling inaccurate playback seeking. No invented timestamp or silent client resegmentation.
 - Active Reader highlighting should use a tasteful transparent iris wash; Learning and Acquired vocabulary have distinguishable underline styles. Keep the transcript clean and readable.

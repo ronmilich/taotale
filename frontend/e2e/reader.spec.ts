@@ -224,7 +224,7 @@ for (const [language, source] of [
           const root = document.querySelector<HTMLElement>('[aria-label="Transcript"]')!;
           const audio = document.querySelector("audio")!;
           const controls = document.querySelector('[aria-label="Article audio"]')!;
-          const play = controls.querySelector("button")!;
+          const play = controls.querySelector<HTMLButtonElement>('button[aria-label="Play"]')!;
           const parts = [...root.querySelectorAll<HTMLElement>("[data-segment-index]")];
           const original = parts.map((part) => part.firstChild);
           let structuralWrites = 0;
@@ -335,6 +335,10 @@ test("preserves selections and play state, resumes per recording and restarts af
   await expect(parts.nth(1)).toHaveAttribute("data-active", "true");
   const readTime = () => audio.evaluate((el: HTMLAudioElement) => el.currentTime);
   expect(await readTime()).toBeCloseTo(second.startMs / 1000, 2);
+  await player.getByRole("button", { name: "Mute", exact: true }).click();
+  expect(await audio.evaluate((el: HTMLAudioElement) => el.muted)).toBe(true);
+  await player.getByRole("button", { name: "Unmute", exact: true }).click();
+  expect(await audio.evaluate((el: HTMLAudioElement) => el.muted)).toBe(false);
   const firstBounds = (await parts.first().boundingBox())!;
   const y = firstBounds.y + firstBounds.height / 2;
   await page.mouse.move(firstBounds.x + 1, y);
@@ -469,6 +473,7 @@ test("keeps the recording and transcript mounted while changing favorite, notes 
   await favorite.click();
   const unfavorite = page.getByRole("button", { name: "Remove from Favorites" });
   await expect(unfavorite).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Added to Favorites.", { exact: true })).toHaveCount(0);
   const favorited = (await (await request.get(api)).json()) as Item;
   expect(favorited.version).toBe(initial.version);
   expect(favorited.updatedAt).toBe(initial.updatedAt);

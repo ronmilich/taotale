@@ -37,7 +37,6 @@
 .summary > div,
 .list,
 .detail,
-.panel,
 .dialog {
   min-width: 0;
   background: var(--color-surface);
@@ -65,14 +64,12 @@
 
 .list,
 .detail,
-.panel,
 .dialog {
   padding: var(--space-16);
 }
 
 .list,
 .detail,
-.panel,
 .form,
 .fields,
 .references {
@@ -99,8 +96,7 @@
 }
 
 .field label,
-.topicFields legend,
-.panel summary {
+.topicFields legend {
   font-weight: 600;
 }
 
@@ -141,14 +137,6 @@
   padding: var(--space-8) var(--space-12);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-}
-
-.panel summary {
-  cursor: pointer;
-}
-
-.panel[open] summary {
-  margin-bottom: var(--space-8);
 }
 
 .table {
@@ -249,25 +237,12 @@
   background: rgb(20 16 36 / 55%);
 }
 
-.panel {
-  margin-top: var(--space-12);
-  scroll-margin-bottom: 148px;
-}
-
-.panelRows,
 .references ul {
   display: grid;
   gap: var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.panelRows li {
-  display: grid;
-  gap: var(--space-8);
-  padding-block: var(--space-8);
-  border-top: 1px solid var(--color-border);
 }
 
 .entryActions {
@@ -281,13 +256,7 @@
   color: var(--color-danger);
 }
 
-.panelRows li > .entryActions {
-  align-items: start;
-}
-
 .page button:disabled,
-.collection button:disabled,
-.panel button:disabled,
 .dialog button:disabled {
   opacity: 0.55;
   cursor: not-allowed;

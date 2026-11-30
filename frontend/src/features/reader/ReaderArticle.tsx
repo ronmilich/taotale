@@ -1,5 +1,14 @@
+import { ArrowLeft, BookOpen, Clock3, Plus } from "@lucide/solid";
 import { Title } from "@solidjs/meta";
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  onSettled,
+} from "solid-js";
 import {
   draftAudioURLs,
   type Item,
@@ -7,14 +16,17 @@ import {
   type VocabularyAnnotation,
 } from "../../api/client";
 import controls from "../../components/Controls.module.css";
+import { usePreferences } from "../../preferences/Preferences";
 import type { Language, VocabularyDisplay } from "../../preferences/storage";
+import TopicChip from "../topics/TopicChip";
+import { useTopics } from "../topics/topics";
 import { annotateRuns, sameAnnotations, verifiedAnnotations } from "./annotations";
 import styles from "./ReaderArticle.module.css";
 import ReaderActions from "./ReaderActions";
 import ReaderPlayer, { type Recording, type Seek } from "./ReaderPlayer";
 import ReaderVocabulary from "./ReaderVocabulary";
-import { playbackResumeKey } from "./playback";
-import { readTranscriptSelection, type TranscriptSelection } from "./selection";
+import { formatTime, playbackResumeKey } from "./playback";
+import { readTranscriptSelection, selectionError, type TranscriptSelection } from "./selection";
 import { transcriptRuns } from "./transcript";
 
 export default function ReaderArticle(props: {
@@ -30,6 +42,24 @@ export default function ReaderArticle(props: {
   const [active, setActive] = createSignal(-1);
   const [seek, setSeek] = createSignal<Seek>();
   const [selection, setSelection] = createSignal<TranscriptSelection>();
+  const [selectionPosition, setSelectionPosition] = createSignal<{
+    left: number;
+    top: number;
+    above: boolean;
+  }>();
+  const [collection, setCollection] = createSignal<TranscriptSelection>();
+  const [vocabularyOpen, setVocabularyOpen] = createSignal(false);
+  const panelId = createUniqueId();
+  let vocabularyButton!: HTMLButtonElement;
+  const preferences = usePreferences();
+  const topics = useTopics();
+  const articleTopics = createMemo(() =>
+    topics.items()?.filter((topic) => props.item?.topicIds.includes(topic.id)),
+  );
+  const invalidSelection = () => {
+    const current = selection();
+    return current ? selectionError(current.text, props.language) : "";
+  };
   const [hasSelection, setHasSelection] = createSignal(false);
   const [selecting, setSelecting] = createSignal(false);
   const [hoveredWord, setHoveredWord] = createSignal<{
@@ -105,6 +135,59 @@ export default function ReaderArticle(props: {
     origin = undefined;
     setSelecting(false);
   }
+  function updateSelection() {
+    const native = window.getSelection();
+    const current = readTranscriptSelection(transcript, props.source, native);
+    setSelection(current);
+    setHasSelection(transcriptSelection(native));
+    setSelectionPosition(undefined);
+    if (!current || !native) return;
+    clearTooltip();
+    const range = native.getRangeAt(0);
+    const rects = Array.from(range.getClientRects()).filter(({ width, height }) => width && height);
+    const backwards =
+      native.focusNode === range.startContainer && native.focusOffset === range.startOffset;
+    const rect = backwards ? rects[0] : rects.at(-1);
+    if (!rect) return;
+    const bounds = paper.getBoundingClientRect();
+    const above = rect.top >= 104;
+    const x = (rect.left + rect.right) / 2;
+    const edge = selectionError(current.text, props.language)
+      ? Math.min(144, window.innerWidth * 0.45)
+      : 60;
+    setSelectionPosition({
+      left: Math.max(edge, Math.min(x, window.innerWidth - edge)) - bounds.left - paper.clientLeft,
+      top: (above ? rect.top : rect.bottom) - bounds.top - paper.clientTop,
+      above,
+    });
+  }
+  function collect() {
+    const current = selection();
+    if (!current || invalidSelection()) return;
+    setCollection(current);
+    window.getSelection()?.removeAllRanges();
+    updateSelection();
+  }
+  function closeVocabulary() {
+    setVocabularyOpen(false);
+    vocabularyButton.focus();
+  }
+  function toggleVocabulary() {
+    if (vocabularyOpen()) {
+      closeVocabulary();
+      return;
+    }
+    setVocabularyOpen(true);
+    queueMicrotask(() => {
+      const panel = document.getElementById(panelId);
+      if (!panel || panel.hidden) return;
+      panel.scrollTop = 0;
+      panel.focus({ preventScroll: true });
+      if (getComputedStyle(panel).position === "static") {
+        panel.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
   onSettled(() => {
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
@@ -121,20 +204,24 @@ export default function ReaderArticle(props: {
     window.addEventListener(
       "keydown",
       (event) => {
-        if (event.key === "Escape") clearTooltip();
+        if (event.key === "Escape") {
+          if (selection()) {
+            window.getSelection()?.removeAllRanges();
+            updateSelection();
+          }
+          clearTooltip();
+        }
       },
       options,
     );
     if (props.item) {
-      document.addEventListener(
-        "selectionchange",
-        () => {
-          const native = window.getSelection();
-          setSelection(readTranscriptSelection(transcript, props.source, native));
-          setHasSelection(transcriptSelection(native));
-        },
-        options,
-      );
+      setVocabularyOpen(preferences.reader().showVocabularyDetails);
+      document.addEventListener("selectionchange", updateSelection, options);
+      const layout = new ResizeObserver(() => {
+        if (selection()) updateSelection();
+      });
+      layout.observe(transcript);
+      listeners.signal.addEventListener("abort", () => layout.disconnect());
     }
     return () => {
       cancelClick();
@@ -178,125 +265,201 @@ export default function ReaderArticle(props: {
     <article class={[styles.shell, { [styles.withPlayer]: Boolean(props.item) }]}>
       <Title>{props.title} · TaoTale</Title>
       <a class={styles.back} href={`/library?languageCode=${props.language}`}>
-        Back to Library
+        <ArrowLeft size={16} aria-hidden="true" /> Back to Library
       </a>
-      <div class={styles.paper} ref={paper}>
-        <header class={styles.intro}>
-          <h1>{props.title}</h1>
-          <Show when={props.description}>
-            <p>{props.description}</p>
-          </Show>
-          <Show when={props.item}>
-            {(item) => (
-              <>
-                <ReaderActions item={item()} download={seek() && recording()?.download} />
-                <ReaderVocabulary
-                  item={item()}
-                  selection={selection()}
-                  highlights={(view, display) => setVocabulary({ view, display })}
-                />
-              </>
-            )}
-          </Show>
-        </header>
-        <div
-          ref={transcript}
-          class={styles.transcript}
-          lang={props.language}
-          role="region"
-          aria-label="Transcript"
-          onPointerDown={(event) => {
-            clearTooltip();
-            cancelClick();
-            releasePointer();
-            setSelecting(true);
-            origin = { x: event.clientX, y: event.clientY };
-            // Chromium starts a focus gesture on tabbable spans, suppressing native text selection.
-            pointerSegment =
-              (event.target as Element).closest<HTMLElement>("[data-segment-index][tabindex]") ??
-              undefined;
-            pointerSegment?.removeAttribute("tabindex");
-            dragged =
-              !event.isPrimary ||
-              event.button !== 0 ||
-              event.shiftKey ||
-              Boolean(window.getSelection()?.toString());
-          }}
-          onPointerMove={(event) => {
-            if (origin && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 4)
-              dragged = true;
-          }}
-          onPointerLeave={() => {
-            clearTooltip();
-            if (origin) dragged = true;
-          }}
-        >
-          <For each={textRuns()}>
-            {(run, i) => {
-              const text = (
-                <For each={parts()[i()]}>
-                  {(part) =>
-                    part.vocabularyId ? (
-                      <span
-                        data-vocabulary-id={part.vocabularyId}
-                        data-vocabulary-status={decorated().get(part.vocabularyId)?.status}
-                      >
-                        {part.text}
+      <div class={styles.workspace}>
+        <div class={styles.paper} ref={paper}>
+          <header class={styles.intro}>
+            <div class={styles.titleBlock}>
+              <h1>{props.title}</h1>
+              <Show when={props.item}>
+                <div class={styles.metadata}>
+                  <span>{props.language === "zh-CN" ? "Mandarin" : "Korean"}</span>
+                  <Show when={props.item?.difficulty}>
+                    {(level) => <span class={styles.difficulty}>{level()}</span>}
+                  </Show>
+                  <For each={articleTopics()}>
+                    {(topic) => <TopicChip name={topic.name} colors={topic.colors} />}
+                  </For>
+                  <Show when={recording()}>
+                    {(asset) => (
+                      <span class={styles.duration}>
+                        <Clock3 size={14} aria-hidden="true" />
+                        {formatTime(asset().transcript.durationMs)}
                       </span>
-                    ) : (
-                      part.text
-                    )
-                  }
-                </For>
-              );
-              return run.segmentIndex === undefined ? (
-                text
-              ) : (
-                <span
-                  data-segment-index={run.segmentIndex}
-                  data-active={active() === run.segmentIndex ? "true" : undefined}
-                  role={seek() ? "button" : undefined}
-                  tabindex={seek() ? 0 : undefined}
-                  onClick={(event) => {
-                    if (event.shiftKey || event.detail > 1) return;
-                    if (event.detail === 0) seekSegment(run.segmentIndex!);
-                    else if (!dragged) {
-                      // Give a second press time to begin word selection within the seek budget.
-                      pendingClick = window.setTimeout(() => seekSegment(run.segmentIndex!), 90);
-                    }
-                  }}
-                  onKeyDown={(event) => {
-                    if (seek() && (event.key === "Enter" || event.key === " ")) {
-                      event.preventDefault();
-                      seekSegment(run.segmentIndex!);
-                    }
-                  }}
-                >
-                  {text}
-                </span>
-              );
-            }}
-          </For>
-        </div>
-        <Show when={tooltipWord()}>
-          {(word) => (
-            <div
-              role="tooltip"
-              class={styles.wordTooltip}
-              data-above={hoveredWord()?.above ? "true" : undefined}
-              style={{
-                "--tooltip-x": `${hoveredWord()?.left}px`,
-                "--tooltip-y": `${hoveredWord()?.top}px`,
-              }}
-            >
-              <strong lang={props.language}>{word().word}</strong>
-              <Show when={word().reading}>
-                <span>{word().reading}</span>
+                    )}
+                  </Show>
+                </div>
               </Show>
-              <Show when={word().meaning}>
-                <span>{word().meaning}</span>
+              <Show when={props.description}>
+                <p>{props.description}</p>
               </Show>
             </div>
+            <Show when={props.item}>
+              {(item) => (
+                <>
+                  <ReaderActions item={item()} download={seek() && recording()?.download} />
+                  <button
+                    ref={vocabularyButton}
+                    type="button"
+                    class={styles.icon}
+                    aria-label="Article vocabulary"
+                    title="Article vocabulary"
+                    aria-expanded={vocabularyOpen() ? "true" : "false"}
+                    aria-controls={panelId}
+                    onClick={toggleVocabulary}
+                  >
+                    <BookOpen size={19} aria-hidden="true" />
+                  </button>
+                </>
+              )}
+            </Show>
+          </header>
+          <div
+            ref={transcript}
+            class={styles.transcript}
+            lang={props.language}
+            role="region"
+            aria-label="Transcript"
+            onPointerDown={(event) => {
+              clearTooltip();
+              cancelClick();
+              releasePointer();
+              setSelecting(true);
+              origin = { x: event.clientX, y: event.clientY };
+              // Chromium starts a focus gesture on tabbable spans, suppressing native text selection.
+              pointerSegment =
+                (event.target as Element).closest<HTMLElement>("[data-segment-index][tabindex]") ??
+                undefined;
+              pointerSegment?.removeAttribute("tabindex");
+              dragged =
+                !event.isPrimary ||
+                event.button !== 0 ||
+                event.shiftKey ||
+                Boolean(window.getSelection()?.toString());
+            }}
+            onPointerMove={(event) => {
+              if (origin && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 4)
+                dragged = true;
+            }}
+            onPointerLeave={() => {
+              clearTooltip();
+              if (origin) dragged = true;
+            }}
+          >
+            <For each={textRuns()}>
+              {(run, i) => {
+                const text = (
+                  <For each={parts()[i()]}>
+                    {(part) =>
+                      part.vocabularyId ? (
+                        <span
+                          data-vocabulary-id={part.vocabularyId}
+                          data-vocabulary-status={decorated().get(part.vocabularyId)?.status}
+                        >
+                          {part.text}
+                        </span>
+                      ) : (
+                        part.text
+                      )
+                    }
+                  </For>
+                );
+                return run.segmentIndex === undefined ? (
+                  text
+                ) : (
+                  <span
+                    data-segment-index={run.segmentIndex}
+                    data-active={active() === run.segmentIndex ? "true" : undefined}
+                    role={seek() ? "button" : undefined}
+                    tabindex={seek() ? 0 : undefined}
+                    onClick={(event) => {
+                      if (event.shiftKey || event.detail > 1) return;
+                      if (event.detail === 0) seekSegment(run.segmentIndex!);
+                      else if (!dragged) {
+                        // Give a second press time to begin word selection within the seek budget.
+                        pendingClick = window.setTimeout(() => seekSegment(run.segmentIndex!), 90);
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (seek() && (event.key === "Enter" || event.key === " ")) {
+                        event.preventDefault();
+                        seekSegment(run.segmentIndex!);
+                      }
+                    }}
+                  >
+                    {text}
+                  </span>
+                );
+              }}
+            </For>
+          </div>
+          <Show when={!selecting() && !collection() && selectionPosition()}>
+            {(position) => (
+              <div
+                class={styles.selectionPopup}
+                data-above={position().above ? "true" : undefined}
+                style={{
+                  "--tooltip-x": `${position().left}px`,
+                  "--tooltip-y": `${position().top}px`,
+                }}
+              >
+                <Show
+                  when={!invalidSelection()}
+                  fallback={<p role="status">{invalidSelection()}</p>}
+                >
+                  <button
+                    type="button"
+                    class={styles.selectionAction}
+                    aria-label="Add word to vocabulary"
+                    onPointerDown={(event) => {
+                      if (event.button === 0) event.preventDefault();
+                    }}
+                    onClick={collect}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    Add word
+                  </button>
+                </Show>
+              </div>
+            )}
+          </Show>
+          <Show when={tooltipWord()}>
+            {(word) => (
+              <div
+                role="tooltip"
+                class={styles.wordTooltip}
+                data-above={hoveredWord()?.above ? "true" : undefined}
+                style={{
+                  "--tooltip-x": `${hoveredWord()?.left}px`,
+                  "--tooltip-y": `${hoveredWord()?.top}px`,
+                }}
+              >
+                <div class={styles.wordTooltipHeading}>
+                  <strong lang={props.language}>{word().word}</strong>
+                  <Show when={word().reading}>
+                    <span>{word().reading}</span>
+                  </Show>
+                </div>
+                <Show when={word().meaning}>
+                  <span>{word().meaning}</span>
+                </Show>
+              </div>
+            )}
+          </Show>
+        </div>
+        <Show when={props.item}>
+          {(item) => (
+            <ReaderVocabulary
+              item={item()}
+              id={panelId}
+              open={vocabularyOpen()}
+              close={closeVocabulary}
+              collection={collection()}
+              closeCollection={() => setCollection(undefined)}
+              topics={topics}
+              highlights={(view, display) => setVocabulary({ view, display })}
+            />
           )}
         </Show>
       </div>

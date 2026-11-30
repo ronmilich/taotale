@@ -7,6 +7,7 @@
   --color-surface-raised: #fffcff;
   --color-text: #29243d;
   --color-text-muted: #69647d;
+  --select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%2369647d' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --color-border: #e3dff0;
   --color-primary: #6c4bcb;
   --color-primary-hover: #5a3db1;
@@ -21,6 +22,12 @@
   --color-danger: #b34b64;
   --color-success: #28775e;
   --color-warning: #936123;
+  --color-interactive-border: #9489ae;
+  --color-focus-ring: #6c4bcb;
+  --color-vocabulary-learning: #82541e;
+  --color-vocabulary-acquired: #20684f;
+  --color-audio-track: #ded7ed;
+  --color-hover-surface: var(--color-surface-soft);
   --radius-control: 11px;
   --radius-card: 18px;
   --radius-hero: 24px;
@@ -49,6 +56,7 @@
   --color-surface-raised: #322b4a;
   --color-text: #f3f0fa;
   --color-text-muted: #b9b2cc;
+  --select-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23b9b2cc' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --color-border: #413b58;
   --color-primary: #bca7ff;
   --color-primary-hover: #d1c2ff;
@@ -63,6 +71,11 @@
   --color-danger: #f0a1b4;
   --color-success: #93d5b7;
   --color-warning: #f0c98a;
+  --color-interactive-border: #8b7da9;
+  --color-focus-ring: #a9b0ff;
+  --color-vocabulary-learning: #f0c98a;
+  --color-vocabulary-acquired: #93d5b7;
+  --color-audio-track: #514866;
   --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.12);
 }
 
@@ -115,13 +128,27 @@ select {
   color: var(--color-text);
   background: var(--color-surface);
 }
+select:not([multiple]):not([size]) {
+  appearance: none;
+  padding-right: var(--space-32);
+  background-image: var(--select-caret);
+  background-position: right var(--space-12) center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+}
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]) {
+    appearance: auto;
+    background-image: none;
+  }
+}
 select:hover:not(:disabled) {
-  border-color: var(--color-periwinkle);
+  border-color: var(--color-interactive-border);
 }
 select:disabled {
   opacity: 0.65;
 }
 :where(a, button, select):focus-visible {
-  outline: 2px solid var(--color-periwinkle);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 3px;
 }

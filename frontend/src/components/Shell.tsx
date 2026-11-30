@@ -17,6 +17,7 @@ export default function Shell(props: ParentProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const preferences = usePreferences();
+  const reader = () => /^\/items\/[^/]+\/?$/i.test(location.pathname);
   const current = (href: string) =>
     location.pathname === href ||
     (href === "/library" &&
@@ -27,7 +28,7 @@ export default function Shell(props: ParentProps) {
       <a class={styles.skip} href="#main">
         Skip to content
       </a>
-      <Show when={!/^\/items\/[^/]+\/?$/i.test(location.pathname)}>
+      <Show when={!reader()}>
         <header class={styles.header}>
           <div class={styles.bar}>
             <a href="/library" class={styles.brand}>
@@ -90,7 +91,7 @@ export default function Shell(props: ParentProps) {
           </div>
         </header>
       </Show>
-      <main id="main" class={styles.main} tabindex={-1}>
+      <main id="main" class={[styles.main, { [styles.readerMain]: reader() }]} tabindex={-1}>
         {props.children}
       </main>
     </>

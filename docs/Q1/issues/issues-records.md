@@ -30,3 +30,29 @@ TaoTale applies migration 0011 on startup. Revision 10 backup bundles are tied t
 Removed Manage topics from the Library. The Topics dropdown filters cards, and the article editor provides topic creation and assignment.
 
 Verified 20 desktop and tablet browser cases across the Library, media and navigation suites. The desktop cover case passed on retry after a Chromium launch timeout.
+
+### Reader design follow-up
+
+Widened the Reader and compacted its title, article metadata and Lucide actions. A plus icon appears beside a valid text selection and opens the vocabulary form. The header book icon opens a searchable vocabulary panel to the right. Status filters live inside the panel. The floating player groups playback, timeline, rate and mute controls.
+
+All 72 desktop and tablet browser cases and 10 frontend unit tests passed. The F7 quality checks measured the slowest pointer seek at 117.2 ms against a 150 ms limit. Reviewed light desktop and dark tablet views with the selection popup and vocabulary panel open.
+
+Added the six suggested light and dark palette tokens and applied them to hover, focus, vocabulary and timeline states. The selection action is now a compact Add word popup with a pointer. The Favorite star shows its state without confirmation text. The vocabulary panel floats on the right without reflowing the transcript.
+
+Verified the fixed transcript width in light desktop and dark tablet layouts. All 72 browser cases, the F7 quality checks and the bilingual mock speech smoke passed.
+
+The vocabulary sidebar now uses the available height and up to 360px of width beside the Reader on wide screens. Long lists scroll inside the panel. Below 1,500px, the panel opens below the transcript and the book button brings it into view.
+
+Verified both layouts and a 24-word list with internal scrolling. All 32 Reader, Vocabulary and Settings browser cases passed, and the F7 layout and playback checks met their budgets.
+
+The sidebar now extends to the right page gutter. Short lists fit their content, and longer lists scroll when the panel reaches the available height above the audio player. Verified a one-word list and a 24-word list in the 10 desktop and tablet vocabulary tests.
+
+Centered the transcript and player while keeping the full right column available to vocabulary. The panel stacks below the transcript under 1,760px. All 10 vocabulary browser cases passed, including checks that opening the panel preserves the transcript’s position and width.
+
+Moved Sync vocabulary and Open Vocabulary into the panel header as icons beside Close. Each row shows the word and reading above its meaning, with a Learning or Acquired button on the right to change status. Removed inline action messages. A failed save keeps the last confirmed status and allows a retry.
+
+All 10 desktop and tablet vocabulary browser cases and 10 frontend unit tests passed.
+
+Increased the sidebar’s word, reading and meaning text to match the Reader transcript at each screen width. All 10 desktop and tablet vocabulary cases passed, including checks for matching font sizes and wrapping without horizontal scrolling.
+
+Changed sidebar words to regular weight and increased status labels from 12px to 14px. Status buttons are centered vertically within each row.

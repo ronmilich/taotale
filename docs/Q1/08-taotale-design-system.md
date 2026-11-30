@@ -218,10 +218,20 @@ A slim top navigation bar with TaoTale wordmark or simple iris icon, **Library**
 
 ### 6.4 Reader — quiet reading room
 
-- Hide distracting global navigation if needed. Reader shell ~960px; prose column approximately **720–780px**, centered in a surface with generous margins. Paper should dominate.
-- Title at 30–34px; metadata quieter. Transcript 21–24px with generous line-height, original paragraphs and selectable text. Color highlights should feel like soft translucent ink, not a flashing karaoke banner.
-- Native audio control area or a slim custom presentation around `HTMLAudioElement`, docked/visible without covering final prose. Play/pause, seek, ±5s, rate, time and download. Keep audio mounted when changing theme or opening panels.
-- Selection-based **Add to Vocabulary** can use a persistent action near transcript controls or one simple contextual inline panel; avoid precision popup positioning infrastructure. Notes and Favorite are simple actions.
+- The Reader uses a 1,160px maximum width and a compact header. Article metadata sits under the title. Labeled Lucide icon buttons provide editing, Favorites, download, notes and article vocabulary.
+- The transcript preserves original paragraphs and native text selection. Learning and Acquired matches use dotted amber and solid green underlines. Lavender marks the playing phrase.
+- The floating transport wraps the native audio element with play/pause, ±5 seconds, a timeline, rate and mute. Keep the audio mounted when changing theme or opening panels.
+- Selecting a valid passage reveals a compact Add word popup with a plus icon and a pointer to the selection. The book icon opens a searchable vocabulary panel with All, Learning and Acquired filters. The Reader stays centered. At 1,760px and wider, the panel fills the column to the right of the Reader. The panel fits its content up to a viewport-based height limit and scrolls independently when needed. Below 1,760px, it opens beneath the transcript. The Favorite star indicates its own state.
+- The vocabulary panel header puts Sync and Open Vocabulary icons beside Close. Each row shows the word and reading on the first line and the meaning below, all at the same text size as the transcript. The status button on the right switches between Learning and Acquired after the change saves. Sync and status changes use no inline action messages.
+
+| Reader token | Light | Dark |
+| --- | --- | --- |
+| Interactive border | `#9489AE` | `#8B7DA9` |
+| Focus ring | `#6C4BCB` | `#A9B0FF` |
+| Learning vocabulary | `#82541E` | `#F0C98A` |
+| Acquired vocabulary | `#20684F` | `#93D5B7` |
+| Audio timeline track | `#DED7ED` | `#514866` |
+| Hover surface | `#F1EEFA` | `#2B2642` |
 - When audio or alignment is invalid, preserve beautiful text-only reading. Never render invented timing.
 
 ### 6.5 Vocabulary and Settings

@@ -1,4 +1,5 @@
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
+import { LibraryBig, RefreshCw, Search, X } from "@lucide/solid";
+import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
 import {
   getItemVocabulary,
   patchVocabulary,
@@ -10,42 +11,37 @@ import {
 import controls from "../../components/Controls.module.css";
 import { usePreferences } from "../../preferences/Preferences";
 import { vocabularyDisplays, type VocabularyDisplay } from "../../preferences/storage";
-import { useTopics } from "../topics/topics";
-import { WordStatus, WordTopics } from "../vocabulary/WordBadges";
+import type { useTopics } from "../topics/topics";
 import styles from "../vocabulary/Vocabulary.module.css";
 import { otherStatus, statusLabel, useVocabularyChanges } from "../vocabulary/words";
 import CollectVocabulary from "./CollectVocabulary";
 import readerStyles from "./ReaderArticle.module.css";
-import { selectionError, type TranscriptSelection } from "./selection";
+import type { TranscriptSelection } from "./selection";
 
 export default function ReaderVocabulary(props: {
   item: Item;
-  selection?: TranscriptSelection;
+  id: string;
+  open: boolean;
+  close: () => void;
+  collection?: TranscriptSelection;
+  closeCollection: () => void;
+  topics: ReturnType<typeof useTopics>;
   highlights: (view: ItemVocabulary | undefined, display: VocabularyDisplay) => void;
 }) {
-  const topics = useTopics();
   const preferences = usePreferences();
-  const [collection, setCollection] = createSignal<TranscriptSelection>();
-  const [confirmation, setConfirmation] = createSignal("");
-  const [open, setOpen] = createSignal(false);
-  onSettled(() => {
-    setOpen(preferences.reader().showVocabularyDetails);
-  });
+  const [search, setSearch] = createSignal("");
   const [refresh, setRefresh] = createSignal(0);
   const [view, setView] = createSignal<ItemVocabulary>();
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   const [pending, setPending] = createSignal<string>();
   const [syncing, setSyncing] = createSignal(false);
-  const [statusError, setStatusError] = createSignal("");
   const display = () => preferences.reader().vocabularyDisplay;
   const broadcast = useVocabularyChanges((language) => {
     if (language === props.item.languageCode) setRefresh((number) => number + 1);
   });
-  const invalid = () =>
-    props.selection ? selectionError(props.selection.text, props.item.languageCode) : "";
   const supportsMatching = () => props.item.automaticVocabularyMatching === true;
-  const shouldLoad = createMemo(() => open() || supportsMatching());
+  const shouldLoad = createMemo(() => props.open || supportsMatching());
   const rows = createMemo(() =>
     view()?.items.filter(
       (entry) => entry.reference.manualLinked || (supportsMatching() && entry.reference.autoLinked),
@@ -53,7 +49,12 @@ export default function ReaderVocabulary(props: {
   );
   const visible = createMemo(() => {
     const filter = display();
-    return rows()?.filter(({ status }) => filter === "both" || status.toLowerCase() === filter);
+    const query = search().trim().toLowerCase();
+    return rows()?.filter(
+      ({ status, word, reading, meaning }) =>
+        (filter === "both" || status.toLowerCase() === filter) &&
+        (!query || [word, reading, meaning].some((field) => field?.toLowerCase().includes(query))),
+    );
   });
 
   createEffect(
@@ -95,10 +96,8 @@ export default function ReaderVocabulary(props: {
   }
 
   async function toggleStatus(entry: ItemVocabularyEntry) {
-    if (pending()) return;
+    if (pending() || syncing()) return;
     setPending(entry.id);
-    setStatusError("");
-    setConfirmation("");
     try {
       const saved = await patchVocabulary(entry.id, { status: otherStatus(entry.status) });
       setView(
@@ -108,12 +107,9 @@ export default function ReaderVocabulary(props: {
             items: current.items.map((row) => (row.id === entry.id ? { ...row, ...saved } : row)),
           },
       );
-      setConfirmation(`${saved.word} is now ${statusLabel[saved.status]}.`);
       changed();
     } catch {
-      setStatusError(
-        `Could not confirm the status change. Last confirmed status is ${statusLabel[entry.status]}.`,
-      );
+      // Keep the last confirmed status available for retry.
     } finally {
       setPending(undefined);
     }
@@ -122,18 +118,11 @@ export default function ReaderVocabulary(props: {
   async function sync() {
     if (syncing() || pending()) return;
     setSyncing(true);
-    setStatusError("");
-    setConfirmation("");
     try {
-      const { matched } = await syncItemVocabulary(props.item.id);
-      setConfirmation(
-        matched
-          ? `${matched} vocabulary ${matched === 1 ? "match" : "matches"} in this article.`
-          : "No vocabulary matches in this article.",
-      );
+      await syncItemVocabulary(props.item.id);
       changed();
     } catch {
-      setStatusError("Could not confirm vocabulary sync. Try again.");
+      // Keep the confirmed list available and re-enable Sync.
     } finally {
       setSyncing(false);
     }
@@ -141,86 +130,75 @@ export default function ReaderVocabulary(props: {
 
   return (
     <>
-      <div class={[readerStyles.readerActions, styles.collection]}>
-        <button
-          type="button"
-          class={controls.primary}
-          disabled={!props.selection || Boolean(invalid())}
-          onPointerDown={(event) => {
-            if (event.button === 0 && props.selection) event.preventDefault();
-          }}
-          onClick={() => {
-            if (!props.selection || invalid()) return;
-            setConfirmation("");
-            setCollection(props.selection);
-          }}
-        >
-          Add to Vocabulary
-        </button>
-        <Show when={invalid()}>
-          <p role="status">{invalid()}</p>
-        </Show>
-      </div>
-      <Show when={confirmation()}>
-        <p role="status">{confirmation()}</p>
-      </Show>
-      <Show when={supportsMatching() && view()?.annotations?.length}>
-        <div
-          class={readerStyles.vocabularyLegend}
-          role="group"
-          aria-label="Vocabulary highlight legend"
-        >
-          <span data-vocabulary-status="LEARNING">Learning</span>
-          <span data-vocabulary-status="ACQUIRED">Acquired</span>
-        </div>
-      </Show>
-      <details
-        class={styles.panel}
-        open={open()}
-        onToggle={(event) => setOpen(event.currentTarget.open)}
+      <aside
+        id={props.id}
+        class={readerStyles.vocabularyPanel}
+        aria-label="Article vocabulary"
+        hidden={!props.open}
+        tabindex={-1}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !event.defaultPrevented) props.close();
+        }}
       >
-        <summary>Article vocabulary</summary>
-        <div class={styles.header}>
-          <div class={styles.entryActions}>
-            <label for="reader-vocabulary-display">Show</label>
-            <select
-              id="reader-vocabulary-display"
-              value={display()}
-              onChange={(event) => {
-                const selected = vocabularyDisplays.find(
-                  (value) => value === event.currentTarget.value,
-                );
-                if (selected) {
-                  preferences.changeReader({ vocabularyDisplay: selected });
-                }
-              }}
-            >
-              <option value="both" selected={display() === "both"}>
-                Both
-              </option>
-              <option value="learning" selected={display() === "learning"}>
-                Learning
-              </option>
-              <option value="acquired" selected={display() === "acquired"}>
-                Acquired
-              </option>
-            </select>
-          </div>
-          <div class={styles.entryActions}>
-            <Show when={supportsMatching()}>
+        <Show when={props.open}>
+          <header class={readerStyles.panelHeader}>
+            <h2>Article vocabulary</h2>
+            <div class={readerStyles.panelActions}>
+              <Show when={supportsMatching()}>
+                <button
+                  type="button"
+                  class={readerStyles.icon}
+                  aria-label="Sync vocabulary"
+                  title="Sync vocabulary"
+                  aria-busy={syncing() ? "true" : undefined}
+                  disabled={syncing() || Boolean(pending())}
+                  onClick={() => void sync()}
+                >
+                  <RefreshCw size={17} aria-hidden="true" />
+                </button>
+              </Show>
+              <a
+                class={readerStyles.icon}
+                href={`/vocabulary?languageCode=${props.item.languageCode}`}
+                aria-label="Open Vocabulary"
+                title="Open Vocabulary"
+              >
+                <LibraryBig size={17} aria-hidden="true" />
+              </a>
               <button
                 type="button"
-                class={controls.secondary}
-                disabled={syncing() || Boolean(pending())}
-                onClick={() => void sync()}
+                class={readerStyles.icon}
+                aria-label="Close article vocabulary"
+                title="Close article vocabulary"
+                onClick={() => props.close()}
               >
-                {syncing() ? "Syncing…" : "Sync vocabulary"}
+                <X size={18} aria-hidden="true" />
               </button>
-            </Show>
-            <a href={`/vocabulary?languageCode=${props.item.languageCode}`}>Open Vocabulary</a>
+            </div>
+          </header>
+          <label class={readerStyles.wordSearch}>
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search article vocabulary"
+              placeholder="Search words…"
+              value={search()}
+              onInput={(event) => setSearch(event.currentTarget.value)}
+            />
+          </label>
+          <div class={readerStyles.wordFilters} role="group" aria-label="Vocabulary status">
+            <For each={vocabularyDisplays}>
+              {(filter) => (
+                <button
+                  type="button"
+                  aria-pressed={filter === display() ? "true" : "false"}
+                  onClick={() => preferences.changeReader({ vocabularyDisplay: filter })}
+                >
+                  {filter === "both" ? "All" : filter === "learning" ? "Learning" : "Acquired"}
+                </button>
+              )}
+            </For>
           </div>
-        </div>
-        <Show when={open()}>
           <Show when={loading() && !rows()}>
             <p role="status">Loading linked words…</p>
           </Show>
@@ -238,78 +216,57 @@ export default function ReaderVocabulary(props: {
               </button>
             </div>
           </Show>
-          <Show when={topics.failed()}>
-            <div class={styles.entryActions}>
-              <p role="alert" class={styles.error}>
-                Could not load Topics.
-              </p>
-              <button type="button" class={controls.secondary} onClick={() => void topics.reload()}>
-                Retry topics
-              </button>
-            </div>
-          </Show>
-          <Show when={statusError()}>
-            <p role="alert" class={styles.error}>
-              {statusError()}
-            </p>
-          </Show>
           <Show when={!visible()?.length && rows() && !loading()}>
             <p class={styles.muted}>
               {rows()?.length
-                ? "No linked words match this display."
+                ? search().trim()
+                  ? "No linked words match your search."
+                  : "No linked words match this display."
                 : "No words linked to this article yet."}
             </p>
           </Show>
-          <ul class={styles.panelRows} aria-label="Linked words">
+          <ul class={readerStyles.vocabularyRows} aria-label="Linked words">
             <For each={visible()} keyed={(entry) => entry.id}>
               {(entry) => (
                 <li>
-                  <div class={styles.entryActions}>
-                    <strong class={styles.word} lang={props.item.languageCode}>
-                      {entry().word}
-                    </strong>
-                    <WordStatus status={entry().status} />
-                    <Show when={entry().reference.autoLinked && !entry().reference.manualLinked}>
-                      <small class={styles.muted}>Matched in article</small>
+                  <div>
+                    <div class={readerStyles.wordHeading}>
+                      <span lang={props.item.languageCode}>{entry().word}</span>
+                      <Show when={entry().reading}>
+                        <span class={readerStyles.wordReading}> · {entry().reading}</span>
+                      </Show>
+                    </div>
+                    <Show when={entry().meaning}>
+                      <p class={readerStyles.wordMeaning}>{entry().meaning}</p>
                     </Show>
                   </div>
-                  <Show when={entry().reading}>
-                    <div>{entry().reading}</div>
-                  </Show>
-                  <Show when={entry().meaning}>
-                    <div>{entry().meaning}</div>
-                  </Show>
-                  <WordTopics ids={entry().topicIds} topics={topics.items()} />
-                  <div>
-                    <button
-                      type="button"
-                      class={controls.secondary}
-                      disabled={syncing() || Boolean(pending())}
-                      aria-busy={pending() === entry().id ? "true" : undefined}
-                      aria-label={`Mark ${entry().word} as ${statusLabel[otherStatus(entry().status)]}`}
-                      onClick={() => void toggleStatus(entry())}
-                    >
-                      {pending() === entry().id
-                        ? "Saving…"
-                        : `Mark ${statusLabel[otherStatus(entry().status)]}`}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    class={readerStyles.wordStatus}
+                    data-status={entry().status}
+                    disabled={syncing() || Boolean(pending())}
+                    aria-busy={pending() === entry().id ? "true" : undefined}
+                    aria-label={`${statusLabel[entry().status]}: Mark ${entry().word} as ${statusLabel[otherStatus(entry().status)]}`}
+                    title={`Mark as ${statusLabel[otherStatus(entry().status)]}`}
+                    onClick={() => void toggleStatus(entry())}
+                  >
+                    {statusLabel[entry().status]}
+                  </button>
                 </li>
               )}
             </For>
           </ul>
         </Show>
-      </details>
-      <Show when={collection()} keyed>
+      </aside>
+      <Show when={props.collection} keyed>
         {(snapshot) => (
           <CollectVocabulary
             item={props.item}
             word={snapshot.text}
-            topics={topics}
-            close={() => setCollection(undefined)}
-            saved={(word) => {
-              setCollection(undefined);
-              setConfirmation(`“${word}” linked to this article.`);
+            topics={props.topics}
+            close={props.closeCollection}
+            saved={() => {
+              props.closeCollection();
               changed();
             }}
           />

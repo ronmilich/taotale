@@ -1,3 +1,4 @@
+import { Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from "@lucide/solid";
 import { For, Show, createSignal, onSettled } from "solid-js";
 import controls from "../../components/Controls.module.css";
 import { usePreferences } from "../../preferences/Preferences";
@@ -25,6 +26,7 @@ export default function ReaderPlayer(props: {
   const [playing, setPlaying] = createSignal(false);
   const [buffering, setBuffering] = createSignal(false);
   const [position, setPosition] = createSignal(0);
+  const [muted, setMuted] = createSignal(false);
   const preferences = usePreferences();
   const speed = preferences.playbackSpeed;
   const duration = () => props.recording.transcript.durationMs;
@@ -72,7 +74,42 @@ export default function ReaderPlayer(props: {
         aria-label="Article recording"
         src={props.recording.src}
       />
+      <button
+        type="button"
+        class={styles.icon}
+        aria-label="Back 5 seconds"
+        title="Back 5 seconds"
+        disabled={!ready()}
+        onClick={() => seek(audio.currentTime * 1000 - 5000)}
+      >
+        <RotateCcw size={18} aria-hidden="true" />
+        <small aria-hidden="true">5s</small>
+      </button>
+      <button
+        type="button"
+        class={[controls.primary, styles.play]}
+        aria-label={playing() ? "Pause" : "Play"}
+        title={playing() ? "Pause" : "Play"}
+        disabled={!ready()}
+        onClick={() => void toggle()}
+      >
+        <Show when={playing()} fallback={<Play size={19} fill="currentColor" aria-hidden="true" />}>
+          <Pause size={19} fill="currentColor" aria-hidden="true" />
+        </Show>
+      </button>
+      <button
+        type="button"
+        class={styles.icon}
+        aria-label="Forward 5 seconds"
+        title="Forward 5 seconds"
+        disabled={!ready()}
+        onClick={() => seek(audio.currentTime * 1000 + 5000)}
+      >
+        <RotateCw size={18} aria-hidden="true" />
+        <small aria-hidden="true">5s</small>
+      </button>
       <div class={styles.seekBar}>
+        <span class={styles.time}>{formatTime(position())}</span>
         <input
           type="range"
           aria-label="Playback position"
@@ -81,61 +118,48 @@ export default function ReaderPlayer(props: {
           max={duration()}
           step="any"
           value={position()}
+          style={{ "--timeline-progress": `${(position() / duration()) * 100}%` }}
           disabled={!ready()}
           onInput={(event) => seek(event.currentTarget.valueAsNumber)}
         />
-        <span class={styles.time}>
-          {formatTime(position())} / {formatTime(duration())}
-        </span>
+        <span class={styles.time}>{formatTime(duration())}</span>
       </div>
-      <div class={styles.actions}>
-        <button
-          type="button"
-          class={controls.primary}
-          disabled={!ready()}
-          onClick={() => void toggle()}
-        >
-          {playing() ? "Pause" : "Play"}
-        </button>
-        <button
-          type="button"
-          class={controls.secondary}
-          aria-label="Back 5 seconds"
-          disabled={!ready()}
-          onClick={() => seek(audio.currentTime * 1000 - 5000)}
-        >
-          −5 s
-        </button>
-        <button
-          type="button"
-          class={controls.secondary}
-          aria-label="Forward 5 seconds"
-          disabled={!ready()}
-          onClick={() => seek(audio.currentTime * 1000 + 5000)}
-        >
-          +5 s
-        </button>
-        <select
-          aria-label="Playback speed"
-          value={speed()}
-          onChange={(event) => {
-            const value = validatePreference("playbackSpeed", event.currentTarget.value);
-            audio.playbackRate = Number(value);
-            preferences.changePlaybackSpeed(value);
-          }}
-        >
-          <For each={playbackSpeeds}>
-            {(rate) => (
-              <option value={rate} selected={speed() === rate}>
-                {rate}×
-              </option>
-            )}
-          </For>
-        </select>
-        <Show when={buffering()}>
-          <span role="status">Buffering…</span>
+      <select
+        aria-label="Playback speed"
+        value={speed()}
+        onChange={(event) => {
+          const value = validatePreference("playbackSpeed", event.currentTarget.value);
+          audio.playbackRate = Number(value);
+          preferences.changePlaybackSpeed(value);
+        }}
+      >
+        <For each={playbackSpeeds}>
+          {(rate) => (
+            <option value={rate} selected={speed() === rate}>
+              {rate}×
+            </option>
+          )}
+        </For>
+      </select>
+      <button
+        type="button"
+        class={styles.icon}
+        aria-label={muted() ? "Unmute" : "Mute"}
+        title={muted() ? "Unmute" : "Mute"}
+        onClick={() => {
+          audio.muted = !audio.muted;
+          setMuted(audio.muted);
+        }}
+      >
+        <Show when={muted()} fallback={<Volume2 size={19} aria-hidden="true" />}>
+          <VolumeX size={19} aria-hidden="true" />
         </Show>
-      </div>
+      </button>
+      <Show when={buffering()}>
+        <span class={styles.buffering} role="status">
+          Buffering…
+        </span>
+      </Show>
     </div>
   );
 }

@@ -81,7 +81,7 @@ export async function reviewScreens(browser, base, items, output) {
         }
       }
       if (width === 768) {
-        // Change system appearance and the native vocabulary disclosure during playback.
+        // Change system appearance and the vocabulary panel during playback.
         await page.goto("/items/" + items["ko-KR-short"]);
         const play = page.getByRole("button", { name: "Play", exact: true });
         await play.click();
@@ -92,10 +92,10 @@ export async function reviewScreens(browser, base, items, output) {
         });
         const otherTheme = theme === "light" ? "dark" : "light";
         await page.emulateMedia({ colorScheme: otherTheme });
-        const vocabulary = page.getByText("Article vocabulary", { exact: true });
+        const vocabulary = page.getByRole("button", { name: "Article vocabulary", exact: true });
         await vocabulary.tap();
         await page.locator(`html[data-theme="${otherTheme}"]`).waitFor({ state: "attached" });
-        assert(await vocabulary.evaluate((el) => el.parentElement.open));
+        assert.equal(await vocabulary.getAttribute("aria-expanded"), "true");
         assert(
           await page.evaluate(
             () =>

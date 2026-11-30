@@ -26,34 +26,39 @@ export default function ReaderActions(props: { item: Item; download?: string }) 
 
   return (
     <>
-      <div class={styles.readerActions}>
-        <a class={controls.secondary} href={`/items/${encodeURIComponent(props.item.id)}/edit`}>
-          Edit article
-        </a>
-        <button
-          type="button"
-          class={controls.secondary}
-          aria-pressed={isFavorite() ? "true" : "false"}
-          disabled={favoriting()}
-          onClick={() => void toggleFavorite()}
-        >
-          {isFavorite() ? "Remove from Favorites" : "Favorite"}
-        </button>
-        <Show when={props.download}>
-          {(href) => (
-            <a class={controls.secondary} href={href()} download>
-              Download Audio
-            </a>
-          )}
-        </Show>
-        <ReaderNotes item={props.item} />
-      </div>
-      <Show when={favoriting()}>
-        <p role="status">Updating favorite…</p>
+      <a
+        class={styles.icon}
+        href={`/items/${encodeURIComponent(props.item.id)}/edit`}
+        aria-label="Edit article"
+        title="Edit article"
+      >
+        <Pencil size={19} aria-hidden="true" />
+      </a>
+      <button
+        type="button"
+        class={styles.icon}
+        aria-label={isFavorite() ? "Remove from Favorites" : "Favorite"}
+        title={isFavorite() ? "Remove from Favorites" : "Favorite"}
+        aria-pressed={isFavorite() ? "true" : "false"}
+        disabled={favoriting()}
+        onClick={() => void toggleFavorite()}
+      >
+        <Star size={19} fill={isFavorite() ? "currentColor" : "none"} aria-hidden="true" />
+      </button>
+      <Show when={props.download}>
+        {(href) => (
+          <a
+            class={styles.icon}
+            href={href()}
+            download
+            aria-label="Download Audio"
+            title="Download Audio"
+          >
+            <Download size={19} aria-hidden="true" />
+          </a>
+        )}
       </Show>
-      <Show when={favorite() !== undefined && !favoriting() && !favoriteError()}>
-        <p role="status">{isFavorite() ? "Added to Favorites." : "Removed from Favorites."}</p>
-      </Show>
+      <ReaderNotes item={props.item} />
       <Show when={favoriteError()}>
         <p role="alert">Could not update favorite. Try again.</p>
       </Show>
@@ -163,13 +168,15 @@ function ReaderNotes(props: { item: Item }) {
     <>
       <button
         type="button"
-        class={controls.secondary}
+        class={styles.icon}
+        aria-label="Notes"
+        title="Notes"
         aria-expanded={visible() ? "true" : "false"}
         aria-controls="reader-notes"
         disabled={dirty() || saving()}
         onClick={() => setVisible((value) => !value)}
       >
-        Notes
+        <NotebookPen size={19} aria-hidden="true" />
       </button>
       <section
         id="reader-notes"
@@ -282,3 +289,4 @@ function ReaderNotes(props: { item: Item }) {
     </>
   );
 }
+import { Download, NotebookPen, Pencil, Star } from "@lucide/solid";

@@ -45,6 +45,10 @@ test("persists settings, applies article defaults, and copies local data command
   await page.getByRole("button", { name: "Publish to Library" }).click();
   await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
   await expect(page.getByLabel("Playback speed")).toHaveValue("1.5");
-  await expect(page.getByLabel("Show", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Show", { exact: true })).toHaveValue("acquired");
+  const vocabulary = page.getByRole("complementary", { name: "Article vocabulary" });
+  await expect(vocabulary).toBeVisible();
+  await expect(vocabulary.getByRole("button", { name: "Acquired" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });

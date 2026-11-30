@@ -91,6 +91,10 @@
   padding: var(--space-40) var(--gutter) var(--space-64);
 }
 
+.readerMain {
+  max-width: none;
+}
+
 .skip {
   position: absolute;
   z-index: 2;
