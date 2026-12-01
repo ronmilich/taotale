@@ -111,8 +111,13 @@ export default function Shell(props: ParentProps) {
                 value={preferences.language()}
                 onChange={(event) => {
                   const language = validatePreference("language", event.currentTarget.value);
+                  if (location.pathname === "/vocabulary") {
+                    event.currentTarget.value = preferences.language();
+                    navigate(`/vocabulary?languageCode=${language}&page=1`);
+                    return;
+                  }
                   preferences.changeLanguage(language);
-                  if (location.pathname === "/library" || location.pathname === "/vocabulary")
+                  if (location.pathname === "/library")
                     navigate(`${location.pathname}?languageCode=${language}&page=1`);
                 }}
               >

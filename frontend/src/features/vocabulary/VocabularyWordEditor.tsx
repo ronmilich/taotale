@@ -1,8 +1,10 @@
-import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
+import { ChevronLeft, ChevronRight, X } from "@lucide/solid";
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import {
   ApiError,
   createVocabulary,
   deleteVocabulary,
+  linkVocabularyReference,
   patchVocabulary,
   type VocabularyDetail,
   type VocabularyStatus,
@@ -11,18 +13,13 @@ import controls from "../../components/Controls.module.css";
 import type { Language } from "../../preferences/storage";
 import type { useTopics } from "../topics/TopicsProvider";
 import styles from "./Vocabulary.module.css";
-import { WordStatus } from "./WordBadges";
+import VocabularyReferences from "./VocabularyReferences";
+import { WordTopics } from "./WordBadges";
 import WordFields from "./WordFields";
-import {
-  otherStatus,
-  statusLabel,
-  wordError,
-  wordPatch,
-  wordValues,
-  type WordValues,
-} from "./words";
+import { statusLabel, statuses, wordError, wordPatch, wordValues, type WordValues } from "./words";
 
-type Mutation = "save" | "status" | "delete";
+type Mutation = "save" | "status" | "delete" | "link";
+export type PanelGuard = (next: () => void) => boolean;
 
 export default function VocabularyWordEditor(props: {
   language: Language;
@@ -35,50 +32,99 @@ export default function VocabularyWordEditor(props: {
   topics: ReturnType<typeof useTopics>;
   close: () => void;
   open: (id: string) => void;
+  previous: boolean;
+  next: boolean;
+  step: (direction: -1 | 1) => void;
+  registerGuard: (guard: PanelGuard | undefined) => void;
   busyChanged: (busy: boolean) => void;
   changed: (message: string) => void;
 }) {
-  const [editor, setEditor] = createSignal<{
-    entry?: VocabularyDetail;
+  const [mode, setMode] = createSignal<"view" | "edit" | "create">(() =>
+    props.id ? "view" : "create",
+  );
+  const [entry, setEntry] = createSignal<VocabularyDetail | undefined>((previous) =>
+    typeof props.loaded === "object" ? props.loaded : previous,
+  );
+  const [values, setValues] = createSignal<WordValues>(wordValues());
+  const [draftStatus, setDraftStatus] = createSignal<VocabularyStatus>("LEARNING");
+  const [baseline, setBaseline] = createSignal<{
     values: WordValues;
-    baseline: WordValues;
-  }>((previous) => {
-    const loaded = props.loaded;
-    const entry = typeof loaded === "object" ? loaded : undefined;
-    if (!entry && previous) return previous;
-    if (previous && Object.keys(wordPatch(previous.values, previous.baseline)).length) {
-      return { ...previous, entry };
-    }
-    const fields = wordValues(entry);
-    return { entry, values: fields, baseline: fields };
+    status: VocabularyStatus;
+  }>({ values: wordValues(), status: "LEARNING" });
+  const [pending, setPending] = createSignal<Mutation>();
+  const [error, setError] = createSignal("");
+  const [duplicate, setDuplicate] = createSignal<string>();
+  const [leave, setLeave] = createSignal<() => void>();
+  const patch = createMemo(() => {
+    const changes = wordPatch(values(), baseline().values);
+    if (draftStatus() !== baseline().status) changes.status = draftStatus();
+    return changes;
   });
-  const entry = () => editor().entry;
-  const values = () => editor().values;
+  const dirty = () => mode() !== "view" && Object.keys(patch()).length > 0;
+  const disabled = () =>
+    props.disabled || Boolean(pending()) || props.loading || props.loaded === "missing";
   const loadError = () => {
     if (props.loading) return "";
     if (props.loaded === "missing") return "This entry is no longer available.";
     if (props.loaded === "failed") return "Could not load the vocabulary entry.";
     return "";
   };
-  const [pending, setPending] = createSignal<Mutation>();
-  const [error, setError] = createSignal("");
-  const [duplicate, setDuplicate] = createSignal<string>();
-  const patch = createMemo(() => wordPatch(values(), editor().baseline));
-  const dirty = () => Object.keys(patch()).length > 0;
-  const disabled = () =>
-    props.disabled || Boolean(pending()) || props.loading || props.loaded === "missing";
+
   let heading!: HTMLHeadingElement;
+  let content!: HTMLDivElement;
+  let dialog!: HTMLDialogElement;
   let mounted = true;
   onSettled(() => {
-    heading.focus();
+    heading.focus({ preventScroll: true });
+    props.registerGuard(guard);
     return () => {
       mounted = false;
+      props.registerGuard(undefined);
     };
   });
 
-  function confirm(saved: VocabularyDetail) {
-    const fields = wordValues(saved);
-    setEditor({ entry: saved, values: fields, baseline: fields });
+  createEffect(leave, (next) => {
+    if (next && !dialog.open) dialog.showModal();
+    if (!next && dialog.open) dialog.close();
+  });
+
+  createEffect(dirty, (hasEdits) => {
+    if (!hasEdits) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  });
+
+  function guard(next: () => void) {
+    if (pending()) return true;
+    if (!dirty()) return false;
+    if (!leave()) setLeave(() => next);
+    return true;
+  }
+
+  function requestChange(next: () => void) {
+    if (!guard(next)) next();
+  }
+
+  function beginEditing(current: VocabularyDetail) {
+    const fields = wordValues(current);
+    setValues(fields);
+    setDraftStatus(current.status);
+    setBaseline({ values: fields, status: current.status });
+    setError("");
+    setMode("edit");
+    content.scrollTop = 0;
+    queueMicrotask(() => content.querySelector("textarea")?.focus({ preventScroll: true }));
+  }
+
+  function showWord() {
+    setMode("view");
+    setError("");
+    setDuplicate(undefined);
+    content.scrollTop = 0;
+    heading.focus({ preventScroll: true });
   }
 
   async function mutate<T>(kind: Mutation, work: () => Promise<T>) {
@@ -104,9 +150,11 @@ export default function VocabularyWordEditor(props: {
         );
       } else {
         setError(
-          kind === "save"
-            ? "Could not save the word. Your edits are still here."
-            : "Could not delete the word.",
+          {
+            save: "Could not save the word. Your edits are still here.",
+            delete: "Could not delete the word.",
+            link: "Could not link the text. Try again.",
+          }[kind],
         );
       }
     } finally {
@@ -115,7 +163,7 @@ export default function VocabularyWordEditor(props: {
     }
   }
 
-  async function save() {
+  async function save(next?: () => void) {
     const input = values();
     const invalid = wordError(input, props.language);
     if (invalid) {
@@ -132,18 +180,36 @@ export default function VocabularyWordEditor(props: {
         : createVocabulary({ ...changes, languageCode, word: input.word.trim() }),
     );
     if (!saved) return;
-    if (mounted) confirm(saved);
     props.changed(`“${saved.word}” saved.`);
-    if (!current && mounted) props.open(saved.id);
+    if (!mounted) return;
+    if (next) {
+      if (current) {
+        setEntry(saved);
+        showWord();
+      }
+      next();
+    } else if (current) {
+      setEntry(saved);
+      showWord();
+    } else {
+      props.open(saved.id);
+    }
   }
 
-  async function toggleStatus(current: VocabularyDetail) {
-    const saved = await mutate("status", () =>
-      patchVocabulary(current.id, { status: otherStatus(current.status) }),
-    );
+  async function changeStatus(current: VocabularyDetail, status: VocabularyStatus) {
+    if (current.status === status) return;
+    const saved = await mutate("status", () => patchVocabulary(current.id, { status }));
     if (!saved) return;
-    if (mounted) setEditor((current) => ({ ...current, entry: saved }));
+    if (mounted) setEntry(saved);
     props.changed(`“${saved.word}” is now ${statusLabel[saved.status]}.`);
+  }
+
+  async function linkText(current: VocabularyDetail, itemId: string) {
+    const linked = await mutate("link", () => linkVocabularyReference(current.id, itemId));
+    if (!linked) return false;
+    if (mounted) props.reload();
+    props.changed(`Text linked to “${current.word}”.`);
+    return true;
   }
 
   async function remove(current: VocabularyDetail) {
@@ -157,127 +223,274 @@ export default function VocabularyWordEditor(props: {
     if (mounted) props.close();
   }
 
+  function discard() {
+    const next = leave();
+    setLeave(undefined);
+    if (next) next();
+  }
+
+  const formId = "vocabulary-word-form";
+  const showingWord = () => mode() === "view";
   return (
-    <section class={styles.detail} aria-labelledby="vocabulary-details">
-      <div class={styles.header}>
-        <h2 id="vocabulary-details" ref={heading} tabindex={-1}>
-          {props.id ? "Word details" : "Add word"}
+    <section class={styles.detail} aria-label={props.id ? "Word details" : "Add word"}>
+      <header class={styles.panelHeader}>
+        <h2 ref={heading} tabindex={-1}>
+          {props.id ? (showingWord() ? "Word details" : "Edit word") : "Add word"}
         </h2>
         <button
           type="button"
-          class={controls.secondary}
+          class={styles.iconButton}
+          aria-label="Close details"
           disabled={Boolean(pending())}
-          onClick={() => props.close()}
+          onClick={() => requestChange(props.close)}
         >
-          Close details
+          <X size={18} aria-hidden="true" />
         </button>
-      </div>
-      <Show when={props.id && !entry() && !loadError()}>
-        <p role="status">Loading word…</p>
-      </Show>
-      <Show when={loadError()}>
-        <div class={styles.controls}>
-          <p role="alert" class={styles.error}>
-            {loadError()}
+      </header>
+      <div class={styles.detailBody} ref={content}>
+        <Show when={props.id && !entry() && !loadError()}>
+          <p role="status" class={styles.muted}>
+            Loading word…
           </p>
-          <button type="button" class={controls.secondary} onClick={() => props.reload()}>
-            Retry word
-          </button>
-        </div>
-      </Show>
-      <Show when={entry()}>
-        {(current) => (
-          <div class={styles.entryActions}>
-            <WordStatus status={props.wordStatus(current())} />
+        </Show>
+        <Show when={loadError()}>
+          <div class={styles.controls}>
+            <p role="alert" class={styles.error}>
+              {loadError()}
+            </p>
+            <button type="button" class={controls.secondary} onClick={() => props.reload()}>
+              Retry word
+            </button>
+          </div>
+        </Show>
+        <Show when={error()}>
+          <p role="alert" class={styles.error}>
+            {error()}
+          </p>
+        </Show>
+        <Show when={duplicate()}>
+          {(id) => (
             <button
               type="button"
               class={controls.secondary}
-              disabled={disabled()}
-              onClick={() => void toggleStatus(current())}
+              onClick={() => requestChange(() => props.open(id()))}
             >
-              {pending() === "status"
-                ? "Saving status…"
-                : `Mark as ${statusLabel[otherStatus(props.wordStatus(current()))]}`}
+              Open existing entry
             </button>
-          </div>
-        )}
-      </Show>
-      <Show when={!props.id || entry()}>
-        <form
-          class={styles.form}
-          novalidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
+          )}
+        </Show>
+        <Show
+          when={showingWord()}
+          fallback={
+            <form
+              id={formId}
+              novalidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
+              <WordFields
+                language={props.language}
+                values={values()}
+                topics={props.topics}
+                disabled={disabled()}
+                searchableTopics
+                statusField={
+                  <div class={styles.field}>
+                    <label for="vocabulary-edit-status">Status</label>
+                    <select
+                      id="vocabulary-edit-status"
+                      value={draftStatus()}
+                      onChange={(event) =>
+                        setDraftStatus(event.currentTarget.value as VocabularyStatus)
+                      }
+                    >
+                      <For each={statuses}>
+                        {(status) => (
+                          <option value={status} selected={draftStatus() === status}>
+                            {statusLabel[status]}
+                          </option>
+                        )}
+                      </For>
+                    </select>
+                  </div>
+                }
+                change={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
+              />
+            </form>
+          }
         >
-          <WordFields
-            language={props.language}
-            values={values()}
-            topics={props.topics}
-            disabled={disabled()}
-            change={(key, value) =>
-              setEditor((current) => ({ ...current, values: { ...current.values, [key]: value } }))
-            }
-          />
-          <div class={styles.controls}>
-            <button
-              type="submit"
-              class={controls.primary}
-              disabled={disabled() || Boolean(props.id && !dirty())}
-            >
-              {pending() === "save" ? "Saving word…" : "Save Word"}
-            </button>
-            <Show when={entry()}>
-              {(current) => (
+          <Show when={entry()}>
+            {(current) => (
+              <>
+                <div class={styles.wordHeading}>
+                  <div>
+                    <h3 class={styles.word} lang={props.language}>
+                      {current().word}
+                    </h3>
+                    <Show when={current().reading}>
+                      <p>{current().reading}</p>
+                    </Show>
+                  </div>
+                  <select
+                    class={styles.statusSelect}
+                    aria-label="Learning status"
+                    aria-busy={pending() === "status" ? "true" : "false"}
+                    disabled={disabled()}
+                    value={props.wordStatus(current())}
+                    onChange={(event) => {
+                      const status = event.currentTarget.value as VocabularyStatus;
+                      event.currentTarget.value = props.wordStatus(current());
+                      void changeStatus(current(), status);
+                    }}
+                  >
+                    <For each={statuses}>
+                      {(status) => (
+                        <option value={status} selected={props.wordStatus(current()) === status}>
+                          {statusLabel[status]}
+                        </option>
+                      )}
+                    </For>
+                  </select>
+                </div>
+                <dl class={styles.wordMetadata}>
+                  <div>
+                    <dt>Meaning</dt>
+                    <dd class={styles.word}>{current().meaning || "No meaning yet."}</dd>
+                  </div>
+                  <div>
+                    <dt>Topics</dt>
+                    <dd>
+                      <Show
+                        when={current().topicIds.length}
+                        fallback={<span class={styles.muted}>No topics yet.</span>}
+                      >
+                        <WordTopics ids={current().topicIds} topics={props.topics.items()} />
+                      </Show>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Notes</dt>
+                    <dd class={styles.word}>{current().note || "No notes yet."}</dd>
+                  </div>
+                </dl>
+                <VocabularyReferences
+                  entry={current()}
+                  disabled={disabled()}
+                  link={(id) => linkText(current(), id)}
+                />
+              </>
+            )}
+          </Show>
+        </Show>
+      </div>
+      <footer class={styles.panelFooter}>
+        <Show
+          when={!showingWord()}
+          fallback={
+            <>
+              <div class={styles.controls}>
+                <Show when={entry()}>
+                  {(current) => (
+                    <>
+                      <button
+                        type="button"
+                        class={controls.primary}
+                        disabled={disabled()}
+                        onClick={() => beginEditing(current())}
+                      >
+                        Edit word
+                      </button>
+                      <button
+                        type="button"
+                        class={[styles.textAction, styles.error]}
+                        disabled={disabled()}
+                        onClick={() => void remove(current())}
+                      >
+                        {pending() === "delete" ? "Deleting word…" : "Delete word"}
+                      </button>
+                    </>
+                  )}
+                </Show>
+              </div>
+              <div class={styles.stepControls}>
                 <button
                   type="button"
-                  class={controls.secondary}
-                  disabled={disabled()}
-                  onClick={() => void remove(current())}
+                  class={styles.iconButton}
+                  aria-label="Previous word"
+                  disabled={!props.previous || props.disabled || Boolean(pending())}
+                  onClick={() => props.step(-1)}
                 >
-                  {pending() === "delete" ? "Deleting word…" : "Delete Word"}
+                  <ChevronLeft size={18} aria-hidden="true" />
                 </button>
-              )}
-            </Show>
-          </div>
-        </form>
-      </Show>
-      <Show when={error()}>
-        <p role="alert" class={styles.error}>
-          {error()}
-        </p>
-      </Show>
-      <Show when={duplicate()}>
-        {(id) => (
-          <button type="button" class={controls.secondary} onClick={() => props.open(id())}>
-            Open existing entry
+                <button
+                  type="button"
+                  class={styles.iconButton}
+                  aria-label="Next word"
+                  disabled={!props.next || props.disabled || Boolean(pending())}
+                  onClick={() => props.step(1)}
+                >
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </div>
+            </>
+          }
+        >
+          <button
+            type="button"
+            class={controls.secondary}
+            disabled={Boolean(pending())}
+            onClick={() => requestChange(props.id ? showWord : props.close)}
+          >
+            Cancel
           </button>
-        )}
-      </Show>
-      <Show when={entry()}>
-        {(current) => (
-          <section class={styles.references} aria-label="Article references">
-            <h2>Article references</h2>
-            <Show
-              when={current().references.length}
-              fallback={<p class={styles.muted}>No articles linked to this word.</p>}
-            >
-              <ul>
-                <For each={current().references}>
-                  {(reference) => (
-                    <li>
-                      <a href={`/items/${encodeURIComponent(reference.itemId)}`}>
-                        {reference.title || "Untitled article"}
-                      </a>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </Show>
-          </section>
-        )}
-      </Show>
+          <button
+            type="submit"
+            form={formId}
+            class={controls.primary}
+            disabled={disabled() || (mode() === "edit" && !dirty())}
+          >
+            {pending() === "save" ? "Saving word…" : props.id ? "Save changes" : "Save word"}
+          </button>
+        </Show>
+      </footer>
+      <dialog
+        class={styles.dialog}
+        aria-labelledby="vocabulary-unsaved"
+        ref={dialog}
+        onCancel={(event) => {
+          event.preventDefault();
+          setLeave(undefined);
+        }}
+      >
+        <h2 id="vocabulary-unsaved">Unsaved changes</h2>
+        <p>Save your changes before leaving this form?</p>
+        <div class={styles.controls}>
+          <button
+            type="button"
+            class={controls.secondary}
+            autofocus
+            onClick={() => setLeave(undefined)}
+          >
+            Stay
+          </button>
+          <button type="button" class={controls.secondary} onClick={discard}>
+            Discard changes
+          </button>
+          <button
+            type="button"
+            class={controls.primary}
+            onClick={() => {
+              const next = leave();
+              setLeave(undefined);
+              if (next) void save(next);
+            }}
+          >
+            Save changes
+          </button>
+        </div>
+      </dialog>
     </section>
   );
 }

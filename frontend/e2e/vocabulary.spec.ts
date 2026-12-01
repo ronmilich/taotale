@@ -259,14 +259,15 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
     await expect(acquired).toBeEnabled();
     await expect(panel.getByRole("status")).toHaveCount(0);
     await expect(row.getByText("Acquired", { exact: true })).toBeVisible();
-    await expect(editor.getByRole("button", { name: "Mark as Learning" })).toBeEnabled();
+    const editorStatus = editor.getByRole("combobox", { name: "Learning status" });
+    await expect(editorStatus).toHaveValue("ACQUIRED");
     expect(await pinned.evaluate((element) => element === document.querySelector("audio"))).toBe(
       true,
     );
 
     await panel.getByRole("button", { name: "Acquired", exact: true }).click();
     await expect(panel.getByRole("listitem")).toHaveCount(1);
-    await editor.getByRole("button", { name: "Mark as Learning" }).click();
+    await editorStatus.selectOption("LEARNING");
     await expect(panel.getByText("No linked words match this display.")).toBeVisible();
     expect(await pinned.evaluate((element) => element === document.querySelector("audio"))).toBe(
       true,
@@ -407,32 +408,60 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
     `/vocabulary?${new URLSearchParams({ languageCode: "zh-CN", q: key, page: "2" })}`,
   );
   const table = page.getByRole("table", { name: "Vocabulary entries" });
-  await expect(table.getByRole("columnheader", { name: "Pinyin" })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Word / Pinyin" })).toBeVisible();
   await expect(table.getByRole("row")).toHaveCount(3);
   await expect(page.getByText("Page 2 of 2", { exact: true })).toBeVisible();
-  await expect(page.getByText("Total words")).toBeVisible();
   const stats = (await (await statistics).json()) as VocabularyStats;
-  const total = page.locator("dl").filter({ hasText: "Total words" }).locator("dd").first();
-  await expect(total).toHaveText(String(stats.total));
+  const statusFilters = page.getByRole("navigation", { name: "Filter by status" });
+  await expect(statusFilters.getByRole("button", { name: /All words/ })).toHaveText(
+    new RegExp(`All words\\s*${stats.total}$`),
+  );
   await page.getByLabel("Sort by").selectOption("word_asc");
   await expect(page).toHaveURL(/sort=word_asc&page=1$/);
   await expect(table.getByRole("row")).toHaveCount(11);
   const first = table.getByRole("button", { name: `${key} 01`, exact: true });
-  await first.click();
   const editor = page.getByRole("region", { name: "Word details" });
+  await expect(editor).toHaveCount(0);
+  const fullTable = (await table.boundingBox())!;
+  const originalTable = (await table.elementHandle())!;
+  await first.click();
+  await expect(editor.getByText("Meaning 1", { exact: true })).toBeVisible();
+  await expect(editor.getByLabel("Word or phrase")).toHaveCount(0);
+  if (test.info().project.name === "desktop") {
+    const splitTable = (await table.boundingBox())!;
+    expect(splitTable.width).toBeLessThan(fullTable.width);
+    expect((await editor.boundingBox())!.x).toBeGreaterThan(splitTable.x + splitTable.width);
+  } else {
+    await expect(editor).toHaveCSS("position", "fixed");
+  }
+  await editor.getByRole("button", { name: "Edit word" }).click();
   await expect(editor.getByLabel("Word or phrase")).toHaveValue(`${key} 01`);
   await editor.getByLabel("Word or phrase").fill(`${key} 01 revised`);
   await editor.getByLabel("Pinyin", { exact: true }).fill("Reading revised");
   await expect(editor.getByLabel("Reading system")).toHaveCount(0);
   await editor.getByLabel("Meaning").fill("Meaning revised");
   await editor.getByLabel("Note").fill("Saved note");
+  await editor.getByRole("button", { name: "Choose topics" }).click();
+  await page.getByRole("searchbox", { name: "Search topics" }).fill("Sci");
   await editor.getByRole("checkbox", { name: "Science" }).check();
-  await editor.getByRole("button", { name: "Save Word" }).click();
+  await page.keyboard.press("Escape");
+  await editor.getByRole("button", { name: "Save changes" }).click();
   const revised = table.getByRole("row").filter({ hasText: `${key} 01 revised` });
   await expect(revised.getByText("Meaning revised")).toBeVisible();
   await expect(revised.getByText("Science")).toBeVisible();
+  await expect(editor.getByText("Saved note", { exact: true })).toBeVisible();
 
-  const acquire = editor.getByRole("button", { name: "Mark as Acquired" });
+  await editor.getByRole("button", { name: "Edit word" }).click();
+  await editor.getByLabel("Note").fill("Unsaved note");
+  await editor.getByRole("button", { name: "Close details" }).click();
+  const unsaved = page.getByRole("dialog", { name: "Unsaved changes" });
+  await unsaved.getByRole("button", { name: "Stay", exact: true }).click();
+  await expect(editor.getByLabel("Note")).toHaveValue("Unsaved note");
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  await unsaved.getByRole("button", { name: "Discard changes" }).click();
+  await expect(editor.getByText("Saved note", { exact: true })).toBeVisible();
+
+  const acquire = editor.getByRole("combobox", { name: "Learning status" });
   await page.route(
     /\/api\/v1\/vocabulary\/[0-9a-f-]+$/,
     async (route) => {
@@ -441,19 +470,23 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
     },
     { times: 1 },
   );
-  await acquire.click();
+  await acquire.selectOption("ACQUIRED");
   await expect(editor.getByRole("alert")).toContainText("Last confirmed status is Learning");
   await expect(revised.getByText("Learning", { exact: true })).toBeVisible();
-  await expect(editor.getByLabel("Note")).toHaveValue("Saved note");
-  await acquire.click();
+  await expect(editor.getByText("Saved note", { exact: true })).toBeVisible();
+  await acquire.selectOption("ACQUIRED");
   await expect(revised.getByText("Acquired", { exact: true })).toBeVisible();
   await editor.getByRole("button", { name: "Close details" }).click();
+  await expect(editor).toHaveCount(0);
+  expect((await table.boundingBox())!.width).toBeCloseTo(fullTable.width, 0);
+  expect(await originalTable.evaluate((element) => element.isConnected)).toBe(true);
+  await originalTable.dispose();
 
-  await page.getByText("Filter by Topics", { exact: true }).click();
+  await page.getByRole("button", { name: "Topics", exact: true }).click();
   await page.getByRole("checkbox", { name: "Science" }).check();
   await expect(page).toHaveURL(new RegExp(`topics=${science.id}&page=1$`));
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("region", { name: "Filter by Topics" })).toBeHidden();
+  await expect(page.getByRole("region", { name: "Topics", exact: true })).toBeHidden();
   await expect(table.getByRole("row")).toHaveCount(8);
   await page.getByRole("checkbox", { name: "Select all words on this page" }).check();
   await expect(page.getByText("7 selected")).toBeVisible();
@@ -483,9 +516,9 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
   await page.getByRole("button", { name: "Mark selected Acquired" }).click();
   await expect(page.getByText("7 words marked Acquired.")).toBeVisible();
   await expect(table.getByText("Acquired", { exact: true })).toHaveCount(7);
-  await page.getByLabel("Status", { exact: true }).selectOption("LEARNING");
+  await statusFilters.getByRole("button", { name: /Learning/ }).click();
   await expect(page.getByText("No words match your filters.")).toBeVisible();
-  await page.getByLabel("Status", { exact: true }).selectOption("ACQUIRED");
+  await statusFilters.getByRole("button", { name: /Acquired/ }).click();
   await page.getByRole("checkbox", { name: "Select all words on this page" }).check();
   page.once("dialog", (dialog) => dialog.dismiss());
   await page.getByRole("button", { name: "Delete selected" }).click();
@@ -515,14 +548,14 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
   await page.getByLabel("Search vocabulary").fill(key);
   await expect(page).toHaveURL((url) => url.searchParams.get("q") === key);
   await expect(table.getByRole("row")).toHaveCount(2);
-  await expect(table.getByRole("columnheader", { name: "Reading" })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Word / Reading" })).toBeVisible();
   await expect(table.getByText(`${key} Korean`, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add word", exact: true }).click();
   const add = page.getByRole("region", { name: "Add word" });
   await add.getByLabel("Word or phrase").fill(`${key} 직접 추가`);
-  await add.getByRole("button", { name: "Save Word" }).click();
+  await add.getByRole("button", { name: "Save word" }).click();
   await expect(table.getByRole("button", { name: `${key} 직접 추가` })).toBeVisible();
-  await expect(editor.getByLabel("Word or phrase")).toHaveValue(`${key} 직접 추가`);
+  await expect(editor.getByRole("heading", { name: `${key} 직접 추가` })).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await editor.getByRole("button", { name: "Delete Word" }).click();
   await expect(table.getByRole("button", { name: `${key} 직접 추가` })).toHaveCount(0);

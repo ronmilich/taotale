@@ -1,3 +1,4 @@
+import { ChevronRight } from "@lucide/solid";
 import { For, Show, createEffect } from "solid-js";
 import type { Topic, VocabularyEntry, VocabularyStatus } from "../../api/client";
 import styles from "./Vocabulary.module.css";
@@ -10,6 +11,7 @@ export default function VocabularyTable(props: {
   wordStatus: (word: VocabularyEntry) => VocabularyStatus;
   topics?: Topic[];
   selected: string[];
+  activeId?: string;
   disabled: boolean;
   changeSelection: (ids: string[]) => void;
   open: (id: string) => void;
@@ -40,11 +42,12 @@ export default function VocabularyTable(props: {
               }
             />
           </th>
-          <th scope="col">Word</th>
-          <th scope="col">{readingLabel(props.language)}</th>
-          <th scope="col">Meaning</th>
+          <th scope="col">Word / {readingLabel(props.language)}</th>
+          <th scope="col">Meaning / Topics</th>
           <th scope="col">Status</th>
-          <th scope="col">Topics</th>
+          <th scope="col">
+            <span class={styles.srOnly}>Details</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -52,7 +55,14 @@ export default function VocabularyTable(props: {
           {(word) => {
             const checked = () => props.selected.includes(word().id);
             return (
-              <tr data-selected={checked() ? "true" : undefined}>
+              <tr
+                data-selected={checked() ? "true" : undefined}
+                data-active={props.activeId === word().id ? "true" : undefined}
+                onClick={(event) => {
+                  if (!props.disabled && !(event.target as HTMLElement).closest("input, button"))
+                    props.open(word().id);
+                }}
+              >
                 <td>
                   <input
                     type="checkbox"
@@ -73,27 +83,29 @@ export default function VocabularyTable(props: {
                     type="button"
                     class={[styles.wordLink, styles.word]}
                     lang={word().languageCode}
+                    aria-expanded={props.activeId === word().id ? "true" : "false"}
                     disabled={props.disabled}
                     onClick={() => props.open(word().id)}
                   >
                     {word().word}
                   </button>
+                  <Show when={word().reading}>
+                    <span class={styles.rowReading}>{word().reading}</span>
+                  </Show>
                 </th>
                 <td>
-                  <Show when={word().reading} fallback="—">
-                    {word().reading}
-                  </Show>
-                </td>
-                <td>
-                  <Show when={word().meaning} fallback="—">
-                    {word().meaning}
+                  <span class={styles.meaning} title={word().meaning ?? undefined}>
+                    {word().meaning || "—"}
+                  </span>
+                  <Show when={word().topicIds.length}>
+                    <WordTopics ids={word().topicIds} topics={props.topics} />
                   </Show>
                 </td>
                 <td>
                   <WordStatus status={props.wordStatus(word())} />
                 </td>
                 <td>
-                  <WordTopics ids={word().topicIds} topics={props.topics} />
+                  <ChevronRight size={15} aria-hidden="true" />
                 </td>
               </tr>
             );
