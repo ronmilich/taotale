@@ -4,15 +4,25 @@ import {
   Errored,
   For,
   Loading,
+  Repeat,
   Show,
+  action,
   createDeferred,
   createEffect,
   createMemo,
+  createOptimisticStore,
   createSignal,
   isPending,
   onCleanup,
+  refresh,
 } from "solid-js";
-import { listItems, type ItemPage, type LearningLanguage } from "../api/client";
+import {
+  ApiError,
+  deleteItem,
+  listItems,
+  type ItemPage,
+  type LearningLanguage,
+} from "../api/client";
 import { refreshRequest, requestSignal } from "../api/reactive";
 import controls from "../components/Controls.module.css";
 import LibraryItemCard from "../features/library/LibraryItemCard";
@@ -105,25 +115,49 @@ export default function Library() {
     },
     { ssrSource: "client" },
   );
-  const [visible, setVisible] = createSignal<ItemPage | undefined>(() => {
+  const [removals, setRemovals] = createOptimisticStore<Record<string, boolean>>({});
+  const [failedRemovals, setFailedRemovals] = createSignal<{ language?: Language; ids: string[] }>(
+    () => ({ language: language(), ids: [] }),
+  );
+  const visible = createMemo(() => {
     const result = items();
-    return result?.input.code === language() ? result?.data : undefined;
+    if (!result || result.input.code !== language()) return;
+    const { data } = result;
+    const remaining = data.items.filter((item) => !removals[item.id]);
+    return remaining.length === data.items.length
+      ? data
+      : { ...data, items: remaining, total: data.total - (data.items.length - remaining.length) };
   });
   const loading = () => isPending(items);
   const reload = () => refreshRequest(items);
+  const refreshList = () => refresh(items).catch(() => {});
   const maxPage = (result: ItemPage) => Math.max(1, Math.ceil(result.total / result.pageSize));
 
-  function itemDeleted(id: string) {
-    setVisible((current) =>
-      current?.items.some((item) => item.id === id)
-        ? {
-            ...current,
-            items: current.items.filter((item) => item.id !== id),
-            total: current.total - 1,
-          }
-        : current,
-    );
-    reload();
+  const removeItem = action(function* (id: string, code: Language) {
+    setRemovals((state) => {
+      state[id] = true;
+    });
+    try {
+      yield deleteItem(id);
+    } catch (cause) {
+      if (!(cause instanceof ApiError && cause.code === "ITEM_NOT_FOUND")) {
+        if (code === language()) {
+          setFailedRemovals((current) => ({ ...current, ids: [...current.ids, id] }));
+        }
+        return;
+      }
+    }
+    yield refreshList();
+  });
+
+  function remove(id: string) {
+    const code = language();
+    if (!code || removals[id]) return;
+    setFailedRemovals((current) => ({
+      ...current,
+      ids: current.ids.filter((failed) => failed !== id),
+    }));
+    void removeItem(id, code);
   }
 
   createEffect(
@@ -167,13 +201,13 @@ export default function Library() {
         Loading articles…
       </p>
       <div class={styles.grid} aria-hidden="true">
-        <For each={[1, 2, 3, 4]}>
+        <Repeat count={4}>
           {() => (
             <div class={styles.skeleton}>
               <div class={styles.cover} />
             </div>
           )}
-        </For>
+        </Repeat>
       </div>
     </>
   );
@@ -241,15 +275,14 @@ export default function Library() {
                       }
                     >
                       <div class={styles.grid} aria-busy={loading() ? "true" : undefined}>
-                        <For each={result().items}>
+                        <For each={result().items} keyed={(item) => item.id}>
                           {(item) => (
                             <LibraryItemCard
-                              item={item}
+                              item={item()}
                               topics={topics.items()}
-                              deleted={itemDeleted}
-                              favoriteChanged={() => {
-                                if (filters().has("favoritesOnly")) reload();
-                              }}
+                              remove={remove}
+                              deleteFailed={failedRemovals().ids.includes(item().id)}
+                              refresh={refreshList}
                             />
                           )}
                         </For>

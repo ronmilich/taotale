@@ -1,28 +1,12 @@
 import { useBeforeLeave, type BeforeLeaveEventArgs } from "@solidjs/router";
 import { Show, createEffect, createSignal } from "solid-js";
-import { ApiError, getItem, patchItem, setItemFavorite, type Item } from "../../api/client";
+import { ApiError, getItem, patchItem, type Item } from "../../api/client";
 import controls from "../../components/Controls.module.css";
+import { useFavorite } from "../library/useFavorite";
 import styles from "./ReaderArticle.module.css";
 
 export default function ReaderActions(props: { item: Item; download?: string }) {
-  const [favorite, setFavorite] = createSignal<boolean>();
-  const [favoriting, setFavoriting] = createSignal(false);
-  const [favoriteError, setFavoriteError] = createSignal(false);
-  const isFavorite = () => favorite() ?? props.item.isFavorite;
-
-  async function toggleFavorite() {
-    if (favoriting()) return;
-    setFavoriting(true);
-    setFavoriteError(false);
-    try {
-      const result = await setItemFavorite(props.item.id, !isFavorite());
-      setFavorite(result.isFavorite);
-    } catch {
-      setFavoriteError(true);
-    } finally {
-      setFavoriting(false);
-    }
-  }
+  const { favorite, pending, failed, toggle } = useFavorite(() => props.item);
 
   return (
     <>
@@ -37,13 +21,14 @@ export default function ReaderActions(props: { item: Item; download?: string }) 
       <button
         type="button"
         class={styles.icon}
-        aria-label={isFavorite() ? "Remove from Favorites" : "Favorite"}
-        title={isFavorite() ? "Remove from Favorites" : "Favorite"}
-        aria-pressed={isFavorite() ? "true" : "false"}
-        disabled={favoriting()}
-        onClick={() => void toggleFavorite()}
+        aria-label={favorite() ? "Remove from Favorites" : "Favorite"}
+        title={favorite() ? "Remove from Favorites" : "Favorite"}
+        aria-pressed={favorite() ? "true" : "false"}
+        aria-busy={pending() ? "true" : undefined}
+        disabled={pending()}
+        onClick={() => void toggle()}
       >
-        <Star size={19} fill={isFavorite() ? "currentColor" : "none"} aria-hidden="true" />
+        <Star size={19} fill={favorite() ? "currentColor" : "none"} aria-hidden="true" />
       </button>
       <Show when={props.download}>
         {(href) => (
@@ -59,7 +44,7 @@ export default function ReaderActions(props: { item: Item; download?: string }) 
         )}
       </Show>
       <ReaderNotes item={props.item} />
-      <Show when={favoriteError()}>
+      <Show when={failed()}>
         <p role="alert">Could not update favorite. Try again.</p>
       </Show>
     </>

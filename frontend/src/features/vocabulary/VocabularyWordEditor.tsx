@@ -5,6 +5,7 @@ import {
   deleteVocabulary,
   patchVocabulary,
   type VocabularyDetail,
+  type VocabularyStatus,
 } from "../../api/client";
 import controls from "../../components/Controls.module.css";
 import type { Language } from "../../preferences/storage";
@@ -28,6 +29,7 @@ export default function VocabularyWordEditor(props: {
   id?: string;
   loaded?: VocabularyDetail | "missing" | "failed";
   loading: boolean;
+  wordStatus: (entry: VocabularyDetail) => VocabularyStatus;
   reload: () => void;
   disabled: boolean;
   topics: ReturnType<typeof useTopics>;
@@ -186,7 +188,7 @@ export default function VocabularyWordEditor(props: {
       <Show when={entry()}>
         {(current) => (
           <div class={styles.entryActions}>
-            <WordStatus status={current().status} />
+            <WordStatus status={props.wordStatus(current())} />
             <button
               type="button"
               class={controls.secondary}
@@ -195,7 +197,7 @@ export default function VocabularyWordEditor(props: {
             >
               {pending() === "status"
                 ? "Saving status…"
-                : `Mark as ${statusLabel[otherStatus(current().status)]}`}
+                : `Mark as ${statusLabel[otherStatus(props.wordStatus(current()))]}`}
             </button>
           </div>
         )}

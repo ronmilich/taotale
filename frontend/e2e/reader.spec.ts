@@ -465,14 +465,29 @@ test("keeps the recording and transcript mounted while changing favorite, notes 
   await expect(play).toBeEnabled();
   const originalAudio = (await audio.elementHandle())!;
   const originalText = (await transcript.locator("[data-segment-index]").first().elementHandle())!;
-  await page.route(`**${api}/favorite`, (route) => route.fulfill({ status: 503 }), { times: 1 });
-  await favorite.click();
+  const unfavorite = page.getByRole("button", { name: "Remove from Favorites" });
+  const failure = Promise.withResolvers<void>();
+  await page.route(
+    `**${api}/favorite`,
+    async (route) => {
+      await failure.promise;
+      await route.fulfill({ status: 503 });
+    },
+    { times: 1 },
+  );
+  try {
+    await favorite.click();
+    await expect(unfavorite).toHaveAttribute("aria-pressed", "true");
+    await expect(unfavorite).toBeDisabled();
+  } finally {
+    failure.resolve();
+  }
   await expect(page.getByRole("alert")).toContainText("Could not update favorite");
   await expect(favorite).toHaveAttribute("aria-pressed", "false");
   await play.click();
   await favorite.click();
-  const unfavorite = page.getByRole("button", { name: "Remove from Favorites" });
   await expect(unfavorite).toHaveAttribute("aria-pressed", "true");
+  await expect(unfavorite).toBeEnabled();
   await expect(page.getByText("Added to Favorites.", { exact: true })).toHaveCount(0);
   const favorited = (await (await request.get(api)).json()) as Item;
   expect(favorited.version).toBe(initial.version);

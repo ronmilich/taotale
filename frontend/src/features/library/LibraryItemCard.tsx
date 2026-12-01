@@ -1,17 +1,10 @@
 import { BookOpen, Download, Pencil, Star, Trash2 } from "@lucide/solid";
 import { For, Show, createMemo, createSignal } from "solid-js";
-import {
-  ApiError,
-  coverURL,
-  deleteItem,
-  downloadItemAudio,
-  setItemFavorite,
-  type Item,
-  type Topic,
-} from "../../api/client";
+import { ApiError, coverURL, downloadItemAudio, type Item, type Topic } from "../../api/client";
 import controls from "../../components/Controls.module.css";
 import TopicChip from "../topics/TopicChip";
 import styles from "./Library.module.css";
+import { useFavorite } from "./useFavorite";
 
 const difficultyLabels = {
   beginner: "Beginner",
@@ -23,8 +16,9 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 export default function LibraryItemCard(props: {
   item: Item;
   topics?: Topic[];
-  favoriteChanged: () => void;
-  deleted: (id: string) => void;
+  refresh: () => Promise<unknown>;
+  remove: (id: string) => void;
+  deleteFailed: boolean;
 }) {
   const draft = () => props.item.status === "draft";
   const title = () => props.item.title?.trim() || (draft() ? "Untitled draft" : "Untitled article");
@@ -37,57 +31,29 @@ export default function LibraryItemCard(props: {
   const tags = createMemo(
     () => props.topics?.filter((topic) => props.item.topicIds.includes(topic.id)) ?? [],
   );
-  const [confirmed, setConfirmed] = createSignal<boolean>();
-  const favorite = () => confirmed() ?? props.item.isFavorite;
-  const [pending, setPending] = createSignal(false);
-  const [favoriteError, setFavoriteError] = createSignal(false);
-  const [deleting, setDeleting] = createSignal(false);
-  const [deleteError, setDeleteError] = createSignal(false);
+  const { favorite, pending, failed, toggle } = useFavorite(
+    () => props.item,
+    () => props.refresh(),
+  );
   const [downloading, setDownloading] = createSignal(false);
   const [downloadError, setDownloadError] = createSignal("");
   const recording = () =>
     !draft() && props.item.audioStatus === "READY" ? props.item.audioAssetId : null;
 
-  async function toggleFavorite() {
-    if (pending()) return;
-    setFavoriteError(false);
-    setPending(true);
-    try {
-      const result = await setItemFavorite(props.item.id, !favorite());
-      setConfirmed(result.isFavorite);
-      props.favoriteChanged();
-    } catch {
-      setFavoriteError(true);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function remove() {
+  function remove() {
     if (
-      deleting() ||
+      pending() ||
       !window.confirm(
         `Delete “${title()}”? The article and any recording will be removed. Linked vocabulary entries will remain.`,
       )
     )
       return;
-    const id = props.item.id;
-    setDeleteError(false);
-    setDeleting(true);
-    try {
-      await deleteItem(id);
-      props.deleted(id);
-    } catch (cause) {
-      if (cause instanceof ApiError && cause.code === "ITEM_NOT_FOUND") props.deleted(id);
-      else setDeleteError(true);
-    } finally {
-      setDeleting(false);
-    }
+    props.remove(props.item.id);
   }
 
   async function download() {
     const asset = recording();
-    if (!asset || downloading() || deleting()) return;
+    if (!asset || downloading()) return;
     const id = props.item.id;
     setDownloadError("");
     setDownloading(true);
@@ -138,8 +104,9 @@ export default function LibraryItemCard(props: {
             aria-label={favorite() ? "Remove from Favorites" : "Favorite"}
             title={favorite() ? "Remove from Favorites" : "Favorite"}
             aria-pressed={favorite() ? "true" : "false"}
-            disabled={pending() || deleting()}
-            onClick={() => void toggleFavorite()}
+            aria-busy={pending() ? "true" : undefined}
+            disabled={pending()}
+            onClick={() => void toggle()}
           >
             <Star size={18} fill={favorite() ? "currentColor" : "none"} aria-hidden="true" />
           </button>
@@ -158,7 +125,7 @@ export default function LibraryItemCard(props: {
         <Show when={pending()}>
           <p role="status">Updating favorite…</p>
         </Show>
-        <Show when={favoriteError()}>
+        <Show when={failed()}>
           <p role="alert">Could not update favorite. Try again.</p>
         </Show>
         <Show when={props.item.description?.trim()}>
@@ -200,7 +167,7 @@ export default function LibraryItemCard(props: {
                 aria-label={downloading() ? "Downloading audio" : "Download Audio"}
                 title="Download Audio"
                 aria-busy={downloading() ? "true" : undefined}
-                disabled={downloading() || deleting()}
+                disabled={downloading()}
                 onClick={() => void download()}
               >
                 <Download size={18} aria-hidden="true" />
@@ -211,9 +178,8 @@ export default function LibraryItemCard(props: {
               class={[controls.secondary, styles.iconAction, styles.delete]}
               aria-label={`Delete ${title()}`}
               title="Delete"
-              aria-busy={deleting() ? "true" : undefined}
-              disabled={deleting()}
-              onClick={() => void remove()}
+              disabled={pending()}
+              onClick={remove}
             >
               <Trash2 size={18} aria-hidden="true" />
             </button>
@@ -223,7 +189,7 @@ export default function LibraryItemCard(props: {
               {downloadError()}
             </p>
           </Show>
-          <Show when={deleteError()}>
+          <Show when={props.deleteFailed}>
             <p class={styles.actionError} role="alert">
               Could not delete this article. Try again.
             </p>

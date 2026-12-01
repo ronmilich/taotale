@@ -3,21 +3,27 @@ import { Title } from "@solidjs/meta";
 import {
   For,
   Show,
+  action,
   createDeferred,
   createEffect,
   createMemo,
+  createOptimistic,
   createSignal,
   createUniqueId,
   flush,
   isPending,
   onSettled,
+  refresh,
 } from "solid-js";
 import {
   draftAudioURLs,
   getItemVocabulary,
+  patchVocabulary,
   type Item,
   type ItemVocabulary,
   type VocabularyAnnotation,
+  type VocabularyDetail,
+  type VocabularyStatus,
 } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
 import controls from "../../components/Controls.module.css";
@@ -33,6 +39,17 @@ import ReaderVocabulary from "./ReaderVocabulary";
 import { formatTime, playbackResumeKey } from "./playback";
 import { readTranscriptSelection, selectionError, type TranscriptSelection } from "./selection";
 import { transcriptRuns } from "./transcript";
+
+type VocabularyStatusChange = { id: string; status: VocabularyStatus };
+
+function withVocabularyStatus(view: ItemVocabulary, change: VocabularyStatusChange) {
+  return {
+    ...view,
+    items: view.items.map((entry) =>
+      entry.id === change.id ? { ...entry, status: change.status } : entry,
+    ),
+  };
+}
 
 export default function ReaderArticle(props: {
   title: string;
@@ -90,14 +107,32 @@ export default function ReaderArticle(props: {
     },
     { loadingValue: undefined, ssrSource: "client" },
   );
-  const [projection, setProjection] = createSignal(vocabulary);
+  const [projection, setProjection] = createSignal<ReturnType<typeof vocabulary>>((previous) => {
+    const result = vocabulary();
+    return result?.failed && previous?.view ? { ...result, view: previous.view } : result;
+  });
+  const [statusChange, setStatusChange] = createOptimistic<VocabularyStatusChange>();
+  const updateStatus = action(function* (id: string, status: VocabularyStatus) {
+    setStatusChange({ id, status });
+    const saved: VocabularyDetail = yield patchVocabulary(id, { status });
+    setProjection((current) =>
+      current?.view
+        ? { ...current, view: withVocabularyStatus(current.view, { id, status: saved.status }) }
+        : current,
+    );
+    yield refresh(vocabulary);
+  });
   const reloadVocabulary = () => refreshRequest(vocabulary);
   const display = () => preferences.reader().vocabularyDisplay;
   let transcript!: HTMLDivElement;
   let paper!: HTMLDivElement;
   const runs = createMemo(() => transcriptRuns(props.source, props.item?.transcript));
   const textRuns = createMemo(() => runs() ?? [{ text: props.source }]);
-  const view = () => projection()?.view;
+  const view = createMemo(() => {
+    const confirmed = projection()?.view;
+    const change = statusChange();
+    return confirmed && change ? withVocabularyStatus(confirmed, change) : confirmed;
+  });
   const proposed = createMemo(() => verifiedAnnotations(props.source, view()));
   const [annotations, setAnnotations] = createSignal<VocabularyAnnotation[]>([], {
     equals: sameAnnotations,
@@ -485,21 +520,8 @@ export default function ReaderArticle(props: {
               loading={isPending(vocabulary)}
               failed={projection()?.failed === true}
               reload={reloadVocabulary}
-              confirmStatus={(id, status) =>
-                setProjection((current) =>
-                  current?.view
-                    ? {
-                        ...current,
-                        view: {
-                          ...current.view,
-                          items: current.view.items.map((entry) =>
-                            entry.id === id ? { ...entry, status } : entry,
-                          ),
-                        },
-                      }
-                    : current,
-                )
-              }
+              pendingId={statusChange()?.id}
+              updateStatus={updateStatus}
             />
           )}
         </Show>

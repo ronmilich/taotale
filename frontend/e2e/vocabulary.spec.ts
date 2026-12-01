@@ -220,6 +220,7 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
     await expect(meaning).toHaveCSS("font-size", "15px");
     const acquire = linkedWord.getByRole("button", { name: /as Acquired$/ });
     await expect(acquire).toHaveText("Learning");
+    const acquired = linkedWord.getByRole("button", { name: /as Learning$/ });
     const wordBounds = (await characters.boundingBox())!;
     const readingBounds = (await reading.boundingBox())!;
     const statusBounds = (await acquire.boundingBox())!;
@@ -243,18 +244,19 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
     );
     try {
       await acquire.click();
-      await expect(acquire).toHaveAttribute("aria-busy", "true");
-      await expect(acquire).toBeDisabled();
-      await expect(acquire).toHaveText("Learning");
+      await expect(acquired).toHaveAttribute("aria-busy", "true");
+      await expect(acquired).toBeDisabled();
+      await expect(acquired).toHaveText("Acquired");
     } finally {
       release();
     }
     await expect(acquire).toBeEnabled();
     await expect(acquire).toHaveText("Learning");
-    await expect(panel.getByRole("alert")).toHaveCount(0);
+    await expect(panel.getByRole("alert")).toHaveText("Could not update word status. Try again.");
     await expect(row.getByText("Learning", { exact: true })).toBeVisible();
     await acquire.click();
-    await expect(linkedWord.getByRole("button", { name: /as Learning$/ })).toHaveText("Acquired");
+    await expect(acquired).toHaveText("Acquired");
+    await expect(acquired).toBeEnabled();
     await expect(panel.getByRole("status")).toHaveCount(0);
     await expect(row.getByText("Acquired", { exact: true })).toBeVisible();
     await expect(editor.getByRole("button", { name: "Mark as Learning" })).toBeEnabled();
@@ -455,8 +457,26 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
   await expect(table.getByRole("row")).toHaveCount(8);
   await page.getByRole("checkbox", { name: "Select all words on this page" }).check();
   await expect(page.getByText("7 selected")).toBeVisible();
-  await page.route(`**${vocabulary}/bulk`, (route) => route.fulfill({ status: 503 }), { times: 1 });
-  await page.getByRole("button", { name: "Mark selected Acquired" }).click();
+  await page.getByLabel("Sort by").selectOption("word_desc");
+  await expect(page).toHaveURL(/sort=word_desc/);
+  await expect(page.getByText("7 selected")).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Select all words on this page" }).check();
+  const failedBulk = Promise.withResolvers<void>();
+  await page.route(
+    `**${vocabulary}/bulk`,
+    async (route) => {
+      await failedBulk.promise;
+      await route.fulfill({ status: 503 });
+    },
+    { times: 1 },
+  );
+  try {
+    await page.getByRole("button", { name: "Mark selected Acquired" }).click();
+    await expect(table.getByText("Acquired", { exact: true })).toHaveCount(7);
+    await expect(page.getByText("Updating selected words…")).toBeVisible();
+  } finally {
+    failedBulk.resolve();
+  }
   await expect(page.getByRole("alert")).toContainText("last confirmed status");
   await expect(page.getByText("7 selected")).toBeVisible();
   await expect(table.getByText("Acquired", { exact: true })).toHaveCount(1);
@@ -470,8 +490,23 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
   page.once("dialog", (dialog) => dialog.dismiss());
   await page.getByRole("button", { name: "Delete selected" }).click();
   await expect(table.getByRole("row")).toHaveCount(8);
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Delete selected" }).click();
+  const acceptedDelete = Promise.withResolvers<void>();
+  await page.route(
+    `**${vocabulary}/bulk`,
+    async (route) => {
+      await acceptedDelete.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Delete selected" }).click();
+    await expect(table.getByRole("row")).toHaveCount(0);
+    await expect(page.getByText("Updating selected words…")).toBeVisible();
+  } finally {
+    acceptedDelete.resolve();
+  }
   await expect(page.getByText("7 words deleted.")).toBeVisible();
   await expect(page.getByText("No words match your filters.")).toBeVisible();
 
@@ -491,6 +526,11 @@ test("browses vocabulary by language, edits metadata, and applies atomic bulk ac
   page.once("dialog", (dialog) => dialog.accept());
   await editor.getByRole("button", { name: "Delete Word" }).click();
   await expect(table.getByRole("button", { name: `${key} 직접 추가` })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add word", exact: true }).click();
+  await expect(add).toBeVisible();
+  await page.getByLabel("Reading language").selectOption("zh-CN");
+  await expect(add).toHaveCount(0);
+  await expect(page.getByLabel("Search vocabulary")).toHaveValue("");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

@@ -58,11 +58,12 @@ it("keeps preferences usable in memory when browser storage is blocked", () => {
         onClick={() => {
           preferences.changePlaybackSpeed("1.5");
           preferences.changeReader({ showVocabularyDetails: true });
+          preferences.changeReader({ vocabularyDisplay: "learning" });
           preferences.changeSpeech("ko-KR", { voiceId: "ko-KR-mock", speakingRate: 1.25 });
         }}
       >
         {preferences.playbackSpeed()} {String(preferences.reader().showVocabularyDetails)}{" "}
-        {preferences.speech("ko-KR")?.speakingRate}
+        {preferences.reader().vocabularyDisplay} {preferences.speech("ko-KR")?.speakingRate}
       </button>
     );
   }
@@ -73,7 +74,7 @@ it("keeps preferences usable in memory when browser storage is blocked", () => {
   ));
   fireEvent.click(view.getByRole("button"));
   flush();
-  expect(view.getByRole("button")).toHaveTextContent("1.5 true 1.25");
+  expect(view.getByRole("button")).toHaveTextContent("1.5 true learning 1.25");
 });
 
 it("applies and saves a theme without remounting a stateful child", () => {

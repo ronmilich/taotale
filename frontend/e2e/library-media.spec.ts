@@ -157,9 +157,22 @@ test("downloads published audio, confirms deletion, and returns to the remaining
   await deleteButton.click();
   expect((await request.get(endpoint)).status()).toBe(200);
 
-  await page.route(`**${endpoint}`, (route) => route.fulfill({ status: 503 }), { times: 1 });
-  page.once("dialog", (dialog) => dialog.accept());
-  await deleteButton.click();
+  const failedDelete = Promise.withResolvers<void>();
+  await page.route(
+    `**${endpoint}`,
+    async (route) => {
+      await failedDelete.promise;
+      await route.fulfill({ status: 503 });
+    },
+    { times: 1 },
+  );
+  try {
+    page.once("dialog", (dialog) => dialog.accept());
+    await deleteButton.click();
+    await expect(card).toHaveCount(0);
+  } finally {
+    failedDelete.resolve();
+  }
   await expect(card.getByRole("alert")).toHaveText("Could not delete this article. Try again.");
 
   page.once("dialog", (dialog) => dialog.accept());

@@ -108,8 +108,7 @@ export function PreferenceProvider(props: ParentProps) {
     },
     reader,
     changeReader(patch) {
-      const value = { ...reader(), ...patch };
-      setReader(value);
+      const value = setReader((previous) => ({ ...previous, ...patch }));
       saveReaderPreferences(value);
     },
   };
@@ -117,7 +116,5 @@ export function PreferenceProvider(props: ParentProps) {
 }
 
 export function usePreferences() {
-  const preferences = useContext(Preferences);
-  if (!preferences) throw new Error("Preferences are unavailable outside the application shell.");
-  return preferences;
+  return useContext(Preferences);
 }

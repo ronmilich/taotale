@@ -4,12 +4,15 @@ import {
   Errored,
   Loading,
   Show,
+  action,
   createDeferred,
   createEffect,
   createMemo,
+  createOptimistic,
   createSignal,
   isPending,
   onCleanup,
+  refresh,
 } from "solid-js";
 import {
   ApiError,
@@ -18,6 +21,7 @@ import {
   getVocabularyStats,
   listVocabulary,
   type VocabularyBulk,
+  type VocabularyEntry,
   type VocabularyPage,
 } from "../api/client";
 import { refreshRequest, requestSignal } from "../api/reactive";
@@ -80,7 +84,7 @@ export default function Vocabulary() {
     },
     { ssrSource: "client" },
   );
-  const visible = () => {
+  const confirmedPage = () => {
     const result = words();
     return result?.input.code === language() ? result?.data : undefined;
   };
@@ -96,12 +100,38 @@ export default function Vocabulary() {
     return result?.languageCode === language() ? result : undefined;
   };
   const loading = () => isPending(words);
-  const [selection, setSelection] = createSignal<string[]>([]);
-  const [detail, setDetail] = createSignal<{ language: Language; id?: string }>();
-  const [mutation, setMutation] = createSignal<"editor" | "bulk">();
-  const [message, setMessage] = createSignal("");
-  const [error, setError] = createSignal("");
-  const activeDetail = createMemo(() => (detail()?.language === language() ? detail() : undefined));
+  const [tableState, setTableState] = createSignal<{
+    address: string;
+    selection: string[];
+    error: string;
+  }>(() => ({ address: address(), selection: [], error: "" }));
+  const [editorState, setEditorState] = createSignal<{
+    language?: Language;
+    detail?: { language: Language; id?: string };
+    message: string;
+  }>(() => ({ language: language(), message: "" }));
+  const [editorSaving, setEditorSaving] = createSignal(false);
+  const [pendingBulk, setPendingBulk] = createOptimistic<VocabularyBulk>();
+  const busy = () => editorSaving() || Boolean(pendingBulk());
+  const currentBulk = () =>
+    pendingBulk()?.languageCode === language() ? pendingBulk() : undefined;
+  const activeDetail = () => editorState().detail;
+
+  const visible = createMemo(() => {
+    const page = confirmedPage();
+    const removal = currentBulk();
+    if (!page || removal?.action !== "delete") return page;
+    const remaining = page.items.filter((entry) => !removal.ids.includes(entry.id));
+    return {
+      ...page,
+      items: remaining,
+      total: page.total - (page.items.length - remaining.length),
+    };
+  });
+  const visibleStatus = (entry: VocabularyEntry) => {
+    const change = currentBulk();
+    return change?.status && change.ids.includes(entry.id) ? change.status : entry.status;
+  };
   const detailResult = createDeferred(
     () => {
       const id = activeDetail()?.id;
@@ -125,8 +155,11 @@ export default function Vocabulary() {
     return result?.id === activeDetail()?.id ? result?.entry : undefined;
   };
   const selected = createMemo(() =>
-    selection().filter((id) => visible()?.items.some((word) => word.id === id)),
+    tableState().selection.filter((id) => confirmedPage()?.items.some((word) => word.id === id)),
   );
+  const setSelection = (selection: string[]) => {
+    setTableState((current) => ({ ...current, selection }));
+  };
   const maxPage = (result: VocabularyPage) =>
     Math.max(1, Math.ceil(result.total / result.pageSize));
   const reloadWords = () => refreshRequest(words);
@@ -138,7 +171,7 @@ export default function Vocabulary() {
   const refreshDetail = () => refreshRequest(detailResult);
   let detailRefreshQueued = false;
   function editorBusy(busy: boolean) {
-    setMutation(busy ? "editor" : undefined);
+    setEditorSaving(busy);
     if (!busy && detailRefreshQueued) {
       detailRefreshQueued = false;
       refreshDetail();
@@ -147,22 +180,12 @@ export default function Vocabulary() {
   const broadcast = useVocabularyChanges((changedLanguage) => {
     if (changedLanguage === language()) {
       reload();
-      if (mutation() === "editor") detailRefreshQueued = true;
+      if (editorSaving()) detailRefreshQueued = true;
       else refreshDetail();
     }
   });
 
   createEffect(() => location.search, cancelSearch);
-
-  createEffect(address, () => {
-    setSelection([]);
-    setError("");
-  });
-
-  createEffect(language, () => {
-    setMessage("");
-    setDetail(undefined);
-  });
 
   createEffect(
     () => [language(), address(), location.search] as const,
@@ -218,48 +241,69 @@ export default function Vocabulary() {
 
   function open(id?: string) {
     const code = language();
-    if (code) setDetail({ language: code, id });
+    if (code) setEditorState((current) => ({ ...current, detail: { language: code, id } }));
+  }
+
+  function close() {
+    setEditorState((current) => ({ ...current, detail: undefined }));
   }
 
   function changed(code: Language, text: string) {
     broadcast(code);
     if (code !== language()) return;
-    setMessage(text);
+    setEditorState((current) => ({ ...current, message: text }));
     reload();
   }
 
-  async function applyBulk(action: VocabularyBulk["action"], status?: VocabularyBulk["status"]) {
+  const saveBulk = action(function* (input: VocabularyBulk, from: string) {
+    setPendingBulk(input);
+    let affected: number;
+    try {
+      const result: Awaited<ReturnType<typeof bulkVocabulary>> = yield bulkVocabulary(input);
+      affected = result.affected;
+    } catch {
+      if (from === address()) {
+        setTableState((current) => ({
+          ...current,
+          error: "Could not confirm the changes. The table shows the last confirmed status.",
+        }));
+      }
+      return;
+    }
+
+    const id = activeDetail()?.id;
+    const detailAffected = id && input.ids.includes(id);
+    if (detailAffected && input.action === "delete") close();
+    yield Promise.allSettled([
+      refresh(words),
+      refresh(stats),
+      ...(detailAffected && input.action === "setStatus" ? [refresh(detailResult)] : []),
+    ]);
+    broadcast(input.languageCode);
+    if (input.languageCode !== language()) return;
+    const label = `${affected} ${affected === 1 ? "word" : "words"}`;
+    setEditorState((current) => ({
+      ...current,
+      message: input.status ? `${label} marked ${statusLabel[input.status]}.` : `${label} deleted.`,
+    }));
+    if (from === address()) setSelection([]);
+  });
+
+  function applyBulk(operation: VocabularyBulk["action"], status?: VocabularyBulk["status"]) {
     const code = language();
-    if (!code || mutation() || loading()) return;
+    if (!code || busy() || loading()) return;
     const ids = selected();
     if (!ids.length) return;
     if (
-      action === "delete" &&
+      operation === "delete" &&
       !window.confirm(
         `Delete ${ids.length} selected ${ids.length === 1 ? "word" : "words"} and their article links?`,
       )
     )
       return;
-    setMutation("bulk");
-    setMessage("");
-    setError("");
-    try {
-      const { affected } = await bulkVocabulary({ action, status, ids, languageCode: code });
-      const label = `${affected} ${affected === 1 ? "word" : "words"}`;
-      changed(code, status ? `${label} marked ${statusLabel[status]}.` : `${label} deleted.`);
-      if (code !== language()) return;
-      setSelection([]);
-      const id = activeDetail()?.id;
-      if (id && ids.includes(id)) {
-        if (action === "delete") setDetail(undefined);
-        else refreshDetail();
-      }
-    } catch {
-      if (code === language())
-        setError("Could not confirm the changes. The table shows the last confirmed status.");
-    } finally {
-      setMutation(undefined);
-    }
+    setTableState((current) => ({ ...current, error: "" }));
+    setEditorState((current) => ({ ...current, message: "" }));
+    void saveBulk({ action: operation, status, ids, languageCode: code }, tableState().address);
   }
 
   const failure = (message: string, retry: () => void) => (
@@ -285,7 +329,7 @@ export default function Vocabulary() {
         <button
           type="button"
           class={controls.primary}
-          disabled={!language() || Boolean(mutation())}
+          disabled={!language() || busy()}
           onClick={() => open()}
         >
           Add word
@@ -330,10 +374,11 @@ export default function Vocabulary() {
             id={active.id}
             loaded={detailEntry()}
             loading={isPending(detailResult)}
+            wordStatus={visibleStatus}
             reload={refreshDetail}
             topics={topics}
-            disabled={mutation() === "bulk"}
-            close={() => setDetail(undefined)}
+            disabled={Boolean(pendingBulk())}
+            close={close}
             open={open}
             busyChanged={editorBusy}
             changed={(message) => changed(active.language, message)}
@@ -362,12 +407,12 @@ export default function Vocabulary() {
                 changeFilters(new URLSearchParams());
               }}
             />
-            <Show when={message()}>
-              <p role="status">{message()}</p>
+            <Show when={editorState().message}>
+              <p role="status">{editorState().message}</p>
             </Show>
-            <Show when={error()}>
+            <Show when={tableState().error}>
               <p role="alert" class={styles.error}>
-                {error()}
+                {tableState().error}
               </p>
             </Show>
             <Errored fallback={() => failure("Could not load vocabulary.", reloadWords)}>
@@ -383,17 +428,15 @@ export default function Vocabulary() {
                     Refreshing vocabulary…
                   </p>
                 </Show>
-                <Show when={selected().length}>
+                <Show when={selected().length || currentBulk()}>
                   <div class={styles.controls}>
                     <span role="status">
-                      {mutation() === "bulk"
-                        ? "Updating selected words…"
-                        : `${selected().length} selected`}
+                      {currentBulk() ? "Updating selected words…" : `${selected().length} selected`}
                     </span>
                     <button
                       type="button"
                       class={controls.secondary}
-                      disabled={loading() || Boolean(mutation())}
+                      disabled={loading() || busy()}
                       onClick={() => void applyBulk("setStatus", "LEARNING")}
                     >
                       Mark selected Learning
@@ -401,7 +444,7 @@ export default function Vocabulary() {
                     <button
                       type="button"
                       class={controls.secondary}
-                      disabled={loading() || Boolean(mutation())}
+                      disabled={loading() || busy()}
                       onClick={() => void applyBulk("setStatus", "ACQUIRED")}
                     >
                       Mark selected Acquired
@@ -409,7 +452,7 @@ export default function Vocabulary() {
                     <button
                       type="button"
                       class={controls.secondary}
-                      disabled={loading() || Boolean(mutation())}
+                      disabled={loading() || busy()}
                       onClick={() => void applyBulk("delete")}
                     >
                       Delete selected
@@ -439,10 +482,11 @@ export default function Vocabulary() {
                         <VocabularyTable
                           language={code()}
                           words={result().items}
+                          wordStatus={visibleStatus}
                           topics={topics.items()}
                           selected={selected()}
                           changeSelection={setSelection}
-                          disabled={loading() || Boolean(mutation())}
+                          disabled={loading() || busy()}
                           open={open}
                         />
                       </Show>

@@ -1,7 +1,6 @@
 import { LibraryBig, RefreshCw, Search, X } from "@lucide/solid";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import {
-  patchVocabulary,
   syncItemVocabulary,
   type Item,
   type ItemVocabulary,
@@ -30,11 +29,12 @@ export default function ReaderVocabulary(props: {
   loading: boolean;
   failed: boolean;
   reload: () => void;
-  confirmStatus: (id: string, status: VocabularyStatus) => void;
+  pendingId?: string;
+  updateStatus: (id: string, status: VocabularyStatus) => Promise<void>;
 }) {
   const preferences = usePreferences();
   const [search, setSearch] = createSignal("");
-  const [pending, setPending] = createSignal<string>();
+  const [statusError, setStatusError] = createSignal(false);
   const [syncing, setSyncing] = createSignal(false);
   const display = () => preferences.reader().vocabularyDisplay;
   const broadcast = useVocabularyChanges((language) => {
@@ -62,21 +62,19 @@ export default function ReaderVocabulary(props: {
   }
 
   async function toggleStatus(entry: ItemVocabularyEntry) {
-    if (pending() || syncing()) return;
-    setPending(entry.id);
+    if (props.pendingId || syncing()) return;
+    const language = props.item.languageCode;
+    setStatusError(false);
     try {
-      const saved = await patchVocabulary(entry.id, { status: otherStatus(entry.status) });
-      props.confirmStatus(entry.id, saved.status);
-      changed();
+      await props.updateStatus(entry.id, otherStatus(entry.status));
+      broadcast(language);
     } catch {
-      // Keep the last confirmed status available for retry.
-    } finally {
-      setPending(undefined);
+      setStatusError(true);
     }
   }
 
   async function sync() {
-    if (syncing() || pending()) return;
+    if (syncing() || props.pendingId) return;
     setSyncing(true);
     try {
       await syncItemVocabulary(props.item.id);
@@ -111,7 +109,7 @@ export default function ReaderVocabulary(props: {
                   aria-label="Sync vocabulary"
                   title="Sync vocabulary"
                   aria-busy={syncing() ? "true" : undefined}
-                  disabled={syncing() || Boolean(pending())}
+                  disabled={syncing() || Boolean(props.pendingId)}
                   onClick={() => void sync()}
                 >
                   <RefreshCw size={17} aria-hidden="true" />
@@ -163,6 +161,11 @@ export default function ReaderVocabulary(props: {
             <Show when={props.loading && !rows()}>
               <p role="status">Loading linked words…</p>
             </Show>
+            <Show when={statusError()}>
+              <p role="alert" class={styles.error}>
+                Could not update word status. Try again.
+              </p>
+            </Show>
             <Show when={props.failed}>
               <div class={styles.entryActions}>
                 <p role="alert" class={styles.error}>
@@ -193,8 +196,8 @@ export default function ReaderVocabulary(props: {
                       type="button"
                       class={readerStyles.wordStatus}
                       data-status={entry().status}
-                      disabled={syncing() || Boolean(pending())}
-                      aria-busy={pending() === entry().id ? "true" : undefined}
+                      disabled={syncing() || Boolean(props.pendingId)}
+                      aria-busy={props.pendingId === entry().id ? "true" : undefined}
                       aria-label={`${statusLabel[entry().status]}: Mark ${entry().word} as ${statusLabel[otherStatus(entry().status)]}`}
                       title={`Mark as ${statusLabel[otherStatus(entry().status)]}`}
                       onClick={() => void toggleStatus(entry())}
