@@ -1,7 +1,6 @@
-import { BookOpen, Download, Pencil, Star, Trash2 } from "@lucide/solid";
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { BookOpen, Download, Ellipsis, Pencil, Star, Trash2 } from "@lucide/solid";
+import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
 import { ApiError, coverURL, downloadItemAudio, type Item, type Topic } from "../../api/client";
-import controls from "../../components/Controls.module.css";
 import TopicChip from "../topics/TopicChip";
 import styles from "./Library.module.css";
 import { useFavorite } from "./useFavorite";
@@ -37,10 +36,13 @@ export default function LibraryItemCard(props: {
   );
   const [downloading, setDownloading] = createSignal(false);
   const [downloadError, setDownloadError] = createSignal("");
+  const menuId = createUniqueId();
+  let menu!: HTMLElement;
   const recording = () =>
     !draft() && props.item.audioStatus === "READY" ? props.item.audioAssetId : null;
 
   function remove() {
+    menu.hidePopover();
     if (
       pending() ||
       !window.confirm(
@@ -54,6 +56,7 @@ export default function LibraryItemCard(props: {
   async function download() {
     const asset = recording();
     if (!asset || downloading()) return;
+    menu.hidePopover();
     const id = props.item.id;
     setDownloadError("");
     setDownloading(true);
@@ -80,6 +83,7 @@ export default function LibraryItemCard(props: {
   return (
     <article class={styles.card}>
       <div class={styles.cover} aria-hidden="true">
+        <BookOpen size={34} />
         <Show when={props.item.coverImageId} keyed>
           {(id) => (
             <img
@@ -92,15 +96,48 @@ export default function LibraryItemCard(props: {
           )}
         </Show>
       </div>
-      <div class={styles.details}>
-        <div class={styles.tags}>
+      <div class={styles.cardMeta}>
+        <div class={styles.metadata}>
           <span class={draft() ? styles.draftBadge : styles.publishedBadge}>
             {draft() ? "Draft" : "Published"}
           </span>
           <span>{difficulty()}</span>
+        </div>
+        <div class={styles.tags} data-empty={!tags().length}>
+          <For each={tags().slice(0, 2)}>
+            {(topic) => <TopicChip name={topic.name} colors={topic.colors} />}
+          </For>
+          <Show when={tags().length > 2}>
+            <span aria-label={`${tags().length - 2} more topics`}>+{tags().length - 2}</span>
+          </Show>
+        </div>
+      </div>
+      <div class={styles.articleText}>
+        <h2
+          class={styles.cardTitle}
+          lang={props.item.title?.trim() ? props.item.languageCode : undefined}
+        >
+          <a class={styles.titleLink} href={href()}>
+            {title()}
+          </a>
+        </h2>
+        <Show when={props.item.description?.trim()}>
+          <p class={styles.excerpt}>{props.item.description}</p>
+        </Show>
+      </div>
+      <div class={styles.cardFooter}>
+        <div class={styles.date}>
+          <time datetime={date()} title={draft() ? "Last updated" : "Published"}>
+            {dateFormat.format(new Date(date()))}
+          </time>
+          <Show when={!draft() && !recording()}>
+            <span>Audio unavailable</span>
+          </Show>
+        </div>
+        <div class={styles.cardActions}>
           <button
             type="button"
-            class={[controls.secondary, styles.iconAction, styles.star]}
+            class={[styles.iconAction, styles.star]}
             aria-label={favorite() ? "Remove from Favorites" : "Favorite"}
             title={favorite() ? "Remove from Favorites" : "Favorite"}
             aria-pressed={favorite() ? "true" : "false"}
@@ -108,94 +145,78 @@ export default function LibraryItemCard(props: {
             disabled={pending()}
             onClick={() => void toggle()}
           >
-            <Star size={18} fill={favorite() ? "currentColor" : "none"} aria-hidden="true" />
+            <Star size={17} fill={favorite() ? "currentColor" : "none"} aria-hidden="true" />
           </button>
-        </div>
-        <h2 class={styles.cardTitle}>{title()}</h2>
-        <Show when={tags().length}>
-          <div class={styles.tags}>
-            <For each={tags().slice(0, 2)}>
-              {(topic) => <TopicChip name={topic.name} colors={topic.colors} />}
-            </For>
-            <Show when={tags().length > 2}>
-              <span aria-label={`${tags().length - 2} more topics`}>+{tags().length - 2}</span>
-            </Show>
-          </div>
-        </Show>
-        <Show when={pending()}>
-          <p role="status">Updating favorite…</p>
-        </Show>
-        <Show when={failed()}>
-          <p role="alert">Could not update favorite. Try again.</p>
-        </Show>
-        <Show when={props.item.description?.trim()}>
-          <p class={styles.excerpt}>{props.item.description}</p>
-        </Show>
-        <div class={styles.cardFooter}>
-          <p>
-            {draft() ? "Updated" : "Published"}{" "}
-            <time datetime={date()}>{dateFormat.format(new Date(date()))}</time>
-          </p>
-          <Show when={!draft() && !recording()}>
-            <p>Audio unavailable</p>
-          </Show>
-          <div class={styles.cardActions}>
-            <a
-              class={[controls.secondary, styles.iconAction]}
-              href={href()}
-              aria-label={draft() ? "Continue Editing" : "Open in Reader"}
-              title={draft() ? "Continue Editing" : "Open in Reader"}
+          <a
+            class={styles.read}
+            href={href()}
+            aria-label={draft() ? "Continue Editing" : "Read in Reader"}
+          >
+            <Show
+              when={draft()}
+              fallback={
+                <>
+                  <BookOpen size={16} aria-hidden="true" />
+                  <span>Read</span>
+                </>
+              }
             >
-              <Show when={draft()} fallback={<BookOpen size={18} aria-hidden="true" />}>
-                <Pencil size={18} aria-hidden="true" />
-              </Show>
-            </a>
+              <Pencil size={16} aria-hidden="true" />
+              <span>Continue Editing</span>
+            </Show>
+          </a>
+          <button
+            type="button"
+            class={styles.iconAction}
+            popovertarget={menuId}
+            aria-label={`More actions for ${title()}`}
+            aria-busy={downloading() ? "true" : undefined}
+            title="More actions"
+          >
+            <Ellipsis size={19} aria-hidden="true" />
+          </button>
+          <section
+            id={menuId}
+            ref={menu}
+            class={styles.actionMenu}
+            popover="auto"
+            aria-label={`Actions for ${title()}`}
+          >
             <Show when={!draft()}>
-              <a
-                class={[controls.secondary, styles.iconAction]}
-                href={`${href()}/edit`}
-                aria-label="Edit article"
-                title="Edit article"
-              >
-                <Pencil size={18} aria-hidden="true" />
+              <a href={`${href()}/edit`} onClick={() => menu.hidePopover()}>
+                <Pencil size={16} aria-hidden="true" />
+                Edit article
               </a>
+              <Show when={recording()}>
+                <button type="button" disabled={downloading()} onClick={() => void download()}>
+                  <Download size={16} aria-hidden="true" />
+                  {downloading() ? "Downloading audio…" : "Download Audio"}
+                </button>
+              </Show>
             </Show>
-            <Show when={recording()}>
-              <button
-                type="button"
-                class={[controls.secondary, styles.iconAction]}
-                aria-label={downloading() ? "Downloading audio" : "Download Audio"}
-                title="Download Audio"
-                aria-busy={downloading() ? "true" : undefined}
-                disabled={downloading()}
-                onClick={() => void download()}
-              >
-                <Download size={18} aria-hidden="true" />
-              </button>
-            </Show>
-            <button
-              type="button"
-              class={[controls.secondary, styles.iconAction, styles.delete]}
-              aria-label={`Delete ${title()}`}
-              title="Delete"
-              disabled={pending()}
-              onClick={remove}
-            >
-              <Trash2 size={18} aria-hidden="true" />
+            <button type="button" class={styles.delete} disabled={pending()} onClick={remove}>
+              <Trash2 size={16} aria-hidden="true" />
+              {draft() ? "Delete draft" : "Delete article"}
             </button>
-          </div>
-          <Show when={downloadError()}>
-            <p class={styles.actionError} role="alert">
-              {downloadError()}
-            </p>
-          </Show>
-          <Show when={props.deleteFailed}>
-            <p class={styles.actionError} role="alert">
-              Could not delete this article. Try again.
-            </p>
-          </Show>
+          </section>
         </div>
       </div>
+      <Show when={pending() || failed() || downloadError() || props.deleteFailed}>
+        <div class={styles.feedback}>
+          <Show when={pending()}>
+            <p role="status">Updating favorite…</p>
+          </Show>
+          <Show when={failed()}>
+            <p role="alert">Could not update favorite. Try again.</p>
+          </Show>
+          <Show when={downloadError()}>
+            <p role="alert">{downloadError()}</p>
+          </Show>
+          <Show when={props.deleteFailed}>
+            <p role="alert">Could not delete this article. Try again.</p>
+          </Show>
+        </div>
+      </Show>
     </article>
   );
 }

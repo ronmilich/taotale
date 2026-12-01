@@ -34,8 +34,10 @@ test("lists seeded drafts using one list request per page and clamps an out-of-r
   );
   const draft = first.items.find((item) => item.status === "draft");
   expect(draft).toBeDefined();
-  const editLink = page.locator(`a[href="/create?draftId=${draft!.id}"]`);
-  await expect(editLink).toHaveAccessibleName("Continue Editing");
+  const draftTitle = page
+    .getByRole("heading", { level: 2 })
+    .locator(`a[href="/create?draftId=${draft!.id}"]`);
+  await expect(draftTitle).toHaveAccessibleName(draft!.title?.trim() || "Untitled draft");
   expect(calls).toEqual(["/api/v1/items?languageCode=ko-KR&page=1&pageSize=8"]);
 
   let release!: () => void;
@@ -64,7 +66,7 @@ test("lists seeded drafts using one list request per page and clamps an out-of-r
   ]);
 
   await page.goBack();
-  await editLink.click();
+  await draftTitle.click();
   await expect(page.getByRole("heading", { name: "Edit draft" })).toBeVisible();
 
   await page.goto("/library?languageCode=ko-KR&page=999");
@@ -72,7 +74,7 @@ test("lists seeded drafts using one list request per page and clamps an out-of-r
   await expect(articles.first()).toBeVisible();
 });
 
-test("shows recoverable Library errors, a true empty list, and a working published Reader link", async ({
+test("shows recoverable Library errors and opens published titles in both views", async ({
   page,
   request,
 }) => {
@@ -111,9 +113,21 @@ test("shows recoverable Library errors, a true empty list, and a working publish
   const card = page.getByRole("article");
   await expect(card.getByText("Published", { exact: true })).toBeVisible();
   await expect(card.getByText("Advanced")).toBeVisible();
-  await card.getByRole("link", { name: "Open in Reader" }).click();
+  const readerURL = `/items/${item.id}`;
+  const title = card.getByRole("heading", { name: "Published fixture" }).getByRole("link");
+  await expect(card.getByRole("link", { name: "Read in Reader" })).toHaveAttribute(
+    "href",
+    readerURL,
+  );
+  await title.click();
+  await expect(page).toHaveURL(readerURL);
   await expect(page.getByRole("heading", { name: "Published fixture" })).toBeVisible();
   await expect(page.getByText("원문.", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to Library" }).click();
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await title.press("Enter");
+  await expect(page).toHaveURL(readerURL);
 });
 
 test("creates, assigns, renames, recolors and deletes a topic shared across languages", async ({
@@ -244,14 +258,46 @@ test("combines Library filters and preserves favorite state, ordering and pagina
   await page.getByRole("link", { name: "Next" }).click();
   await expect(page.getByText("Page 2 of 2")).toBeVisible();
   await expect(articles.getByRole("heading")).toHaveText(titles[0]);
+  const view = page.getByRole("group", { name: "Library view" });
+  const list = view.getByRole("button", { name: "List" });
+  const grid = view.getByRole("button", { name: "Grid" });
+  const filteredPage = page.url();
+  let listRequests = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/items") listRequests++;
+  });
+  await expect(grid).toHaveAttribute("aria-pressed", "true");
+  await list.click();
+  await expect(list).toHaveAttribute("aria-pressed", "true");
+  await expect(articles.getByRole("heading")).toHaveText(titles[0]);
+  await expect(page).toHaveURL(filteredPage);
+  await grid.click();
+  await expect(grid).toHaveAttribute("aria-pressed", "true");
+  await list.click();
+  await expect(list).toHaveAttribute("aria-pressed", "true");
+  expect(listRequests).toBe(0);
   await articles.getByRole("button", { name: "Remove from Favorites" }).click();
   await expect(page).toHaveURL(/page=1$/);
   await expect(articles).toHaveCount(8);
   expect(await articles.getByRole("heading").allTextContents()).toEqual(titles.slice(1).reverse());
   await page.reload();
   await expect(articles).toHaveCount(8);
+  await expect(list).toHaveAttribute("aria-pressed", "true");
+  const active = page.getByRole("group", { name: "Active filters" });
+  const scienceChip = active.getByRole("button", { name: "Remove filter Science" });
+  const originalScienceChip = await scienceChip.elementHandle();
+  await active.getByRole("button", { name: "Remove filter History" }).click();
+  await expect(active.getByRole("button", { name: "Remove filter History" })).toHaveCount(0);
+  await expect(topics).toHaveText("Topics (1)");
+  expect(
+    await scienceChip.evaluate((button, original) => button === original, originalScienceChip),
+  ).toBe(true);
+  await scienceChip.click();
+  await expect(scienceChip).toHaveCount(0);
+  await expect(topics).toHaveText("Topics");
   await page.getByLabel("Status", { exact: true }).selectOption("published");
   await expect(page.getByRole("heading", { name: "No items match your filters" })).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  await active.getByRole("button", { name: "Clear all" }).click();
+  await expect(active).toHaveCount(0);
   await expect(page).toHaveURL(/\/library\?languageCode=zh-CN&page=1$/);
 });

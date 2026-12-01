@@ -6,6 +6,7 @@ export type SpeechRate = (typeof speechRates)[number];
 export type SpeechPreference = { voiceId: string; speakingRate: SpeechRate };
 export const themes = ["system", "light", "dark"] as const;
 export type Theme = (typeof themes)[number];
+export type LibraryView = "grid" | "list";
 export const playbackSpeeds = ["0.75", "1", "1.25", "1.5"] as const;
 export type PlaybackSpeed = (typeof playbackSpeeds)[number];
 export const vocabularyDisplays = ["both", "learning", "acquired"] as const;
@@ -18,14 +19,21 @@ type Preferences = {
   theme: Theme;
   language: Language;
   playbackSpeed: (typeof playbackSpeeds)[number];
+  libraryView: LibraryView;
 };
 
 const prefix = "taotale.preferences.";
-const defaults: Preferences = { theme: "system", language: "zh-CN", playbackSpeed: "1" };
+const defaults: Preferences = {
+  theme: "system",
+  language: "zh-CN",
+  playbackSpeed: "1",
+  libraryView: "grid",
+};
 const choices: { [K in keyof Preferences]: ReadonlyArray<Preferences[K]> } = {
   theme: themes,
   language: ["zh-CN", "ko-KR"],
   playbackSpeed: playbackSpeeds,
+  libraryView: ["grid", "list"],
 };
 
 export function validatePreference<K extends keyof Preferences>(
@@ -92,11 +100,6 @@ export function saveReaderPreferences(value: ReaderPreferences) {
 }
 
 export const darkMedia = "(prefers-color-scheme: dark)";
-
-export function applyTheme(mode: Theme) {
-  const dark = mode === "dark" || (mode === "system" && window.matchMedia?.(darkMedia).matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-}
 
 export const themeInitializer = `(() => {
   let theme;

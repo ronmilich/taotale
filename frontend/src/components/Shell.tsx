@@ -1,55 +1,112 @@
-import { Plus } from "@lucide/solid";
+import {
+  BookText,
+  LibraryBig,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  Sun,
+} from "@lucide/solid";
 import { useLocation, useNavigate } from "@solidjs/router";
-import { For, Show, type ParentProps } from "solid-js";
+import { For, Show, createEffect, createSignal, onSettled, type ParentProps } from "solid-js";
 import { usePreferences } from "../preferences/Preferences";
 import { validatePreference } from "../preferences/storage";
-import controls from "./Controls.module.css";
 import styles from "./Shell.module.css";
 
-const navigation = [
-  { label: "Library", href: "/library" },
-  { label: "Vocabulary", href: "/vocabulary" },
-  { label: "Settings", href: "/settings" },
-];
-const flags = { "zh-CN": "/assets/flags/cn.png", "ko-KR": "/assets/flags/kr.png" };
+const languages = {
+  "zh-CN": { name: "Mandarin Chinese", flag: "/assets/flags/cn.png" },
+  "ko-KR": { name: "Korean", flag: "/assets/flags/kr.png" },
+};
+const compactMedia = "(max-width: 1000px)";
 
 export default function Shell(props: ParentProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const preferences = usePreferences();
+  const [compact, setCompact] = createSignal(
+    typeof window !== "undefined" && (window.matchMedia?.(compactMedia).matches ?? false),
+  );
+  const [sidebarOverride, setSidebarOverride] = createSignal<boolean>();
+  const collapsed = () => sidebarOverride() ?? compact();
+  let sidebarToggle!: HTMLButtonElement;
+
+  onSettled(() => {
+    const media = window.matchMedia?.(compactMedia);
+    if (!media) return;
+    const sync = () => setCompact(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  });
+
+  createEffect(
+    () => location.pathname,
+    (path, previous) => {
+      if (previous && path !== previous && compact()) setSidebarOverride(undefined);
+    },
+  );
   const reader = () => /^\/items\/[^/]+\/?$/i.test(location.pathname);
-  const current = (href: string) =>
-    location.pathname === href ||
-    (href === "/library" &&
-      (/^\/items(?:\/|$)/.test(location.pathname) || ["/", "/create"].includes(location.pathname)));
+  const libraryCurrent = () =>
+    ["/", "/library", "/create"].includes(location.pathname) ||
+    location.pathname.startsWith("/items/");
+  const nextTheme = () => (preferences.resolvedTheme() === "dark" ? "light" : "dark");
+  const themeLabel = () => (nextTheme() === "light" ? "Light mode" : "Dark mode");
 
   return (
-    <>
+    <div
+      class={[styles.shell, { [styles.readerShell]: reader() }]}
+      data-compact={compact() ? "true" : undefined}
+      data-collapsed={collapsed() ? "true" : "false"}
+    >
       <a class={styles.skip} href="#main">
         Skip to content
       </a>
       <Show when={!reader()}>
-        <header class={styles.header}>
-          <div class={styles.bar}>
-            <a href="/library" class={styles.brand}>
+        <aside
+          id="site-sidebar"
+          class={styles.sidebar}
+          aria-label="TaoTale sidebar"
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !event.defaultPrevented && compact() && !collapsed()) {
+              setSidebarOverride(undefined);
+              sidebarToggle.focus();
+            }
+          }}
+        >
+          <div class={styles.brandRow}>
+            <a href="/library" class={styles.brand} aria-label="TaoTale" title="TaoTale">
               <span class={styles.mark} aria-hidden="true">
-                ✿
+                <BookText size={20} />
               </span>
-              TaoTale
+              <span class={styles.label}>TaoTale</span>
             </a>
-            <nav class={styles.nav} aria-label="Main navigation">
-              <For each={navigation}>
-                {(item) => (
-                  <a href={item.href} aria-current={current(item.href) ? "page" : undefined}>
-                    {item.label}
-                  </a>
-                )}
-              </For>
-            </nav>
-            <div class={styles.language}>
-              <img class={styles.flag} src={flags[preferences.language()]} alt="" />
+            <button
+              type="button"
+              ref={sidebarToggle}
+              class={styles.collapse}
+              aria-controls="site-sidebar"
+              aria-expanded={collapsed() ? "false" : "true"}
+              aria-label={collapsed() ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed() ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => setSidebarOverride(!collapsed())}
+            >
+              <Show when={collapsed()} fallback={<PanelLeftClose size={18} aria-hidden="true" />}>
+                <PanelLeftOpen size={18} aria-hidden="true" />
+              </Show>
+            </button>
+          </div>
+          <div class={styles.language}>
+            <label class={styles.languageLabel} for="shell-language">
+              Reading language
+            </label>
+            <div class={styles.languageControl}>
+              <span class={styles.languageIcon} aria-hidden="true">
+                <img src={languages[preferences.language()].flag} alt="" />
+              </span>
               <select
+                id="shell-language"
                 aria-label="Reading language"
+                title={languages[preferences.language()].name}
                 disabled={!preferences.languages()?.length}
                 value={preferences.language()}
                 onChange={(event) => {
@@ -62,7 +119,9 @@ export default function Shell(props: ParentProps) {
                 <Show
                   when={preferences.languages()?.length}
                   fallback={
-                    <option value={preferences.language()}>{preferences.language()}</option>
+                    <option value={preferences.language()}>
+                      {languages[preferences.language()].name}
+                    </option>
                   }
                 >
                   <For each={preferences.languages()}>
@@ -71,29 +130,67 @@ export default function Shell(props: ParentProps) {
                         value={language.code}
                         selected={language.code === preferences.language()}
                       >
-                        {language.code}
+                        {language.displayName}
                       </option>
                     )}
                   </For>
                 </Show>
               </select>
-              <Show when={preferences.languageError() || preferences.languages()?.length === 0}>
-                <small role="status">
-                  {preferences.languageError() ? "Languages unavailable" : "No enabled languages"}
-                </small>
-              </Show>
             </div>
-            <Show when={location.pathname === "/library"}>
-              <a class={[controls.primary, styles.newArticle]} href="/create">
-                <Plus size={18} aria-hidden="true" /> New article
-              </a>
+            <Show when={preferences.languageError() || preferences.languages()?.length === 0}>
+              <small class={styles.languageStatus} role="status">
+                {preferences.languageError() ? "Languages unavailable" : "No enabled languages"}
+              </small>
             </Show>
           </div>
-        </header>
+          <nav class={styles.nav} aria-label="Main navigation">
+            <a
+              href="/library"
+              aria-current={libraryCurrent() ? "page" : undefined}
+              aria-label="Library"
+              title="Library"
+            >
+              <LibraryBig size={19} aria-hidden="true" />
+              <span class={styles.label}>Library</span>
+            </a>
+            <a
+              href="/vocabulary"
+              aria-current={location.pathname === "/vocabulary" ? "page" : undefined}
+              aria-label="Vocabulary"
+              title="Vocabulary"
+            >
+              <BookText size={19} aria-hidden="true" />
+              <span class={styles.label}>Vocabulary</span>
+            </a>
+            <a
+              class={styles.settings}
+              href="/settings"
+              aria-current={location.pathname === "/settings" ? "page" : undefined}
+              aria-label="Settings"
+              title="Settings"
+            >
+              <Settings size={19} aria-hidden="true" />
+              <span class={styles.label}>Settings</span>
+            </a>
+          </nav>
+          <div class={styles.theme}>
+            <button
+              type="button"
+              aria-label={themeLabel()}
+              title={themeLabel()}
+              onClick={() => preferences.changeTheme(nextTheme())}
+            >
+              <Show when={nextTheme() === "light"} fallback={<Moon size={19} aria-hidden="true" />}>
+                <Sun size={19} aria-hidden="true" />
+              </Show>
+              <span class={styles.label}>{themeLabel()}</span>
+            </button>
+          </div>
+        </aside>
       </Show>
       <main id="main" class={[styles.main, { [styles.readerMain]: reader() }]} tabindex={-1}>
         {props.children}
       </main>
-    </>
+    </div>
   );
 }

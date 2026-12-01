@@ -129,15 +129,28 @@ test("downloads published audio, confirms deletion, and returns to the remaining
   await page.goto(`/library?languageCode=ko-KR&q=${encodeURIComponent(prefix)}&sort=oldest&page=2`);
   await expect(page.getByText("Page 2 of 2")).toBeVisible();
   const card = page.getByRole("article").filter({ hasText: title });
+  const overflow = card.getByRole("button", { name: `More actions for ${title}` });
   const downloadButton = card.getByRole("button", { name: "Download Audio" });
+  await expect(downloadButton).toBeHidden();
+  await overflow.press("Enter");
+  await expect(downloadButton).toBeVisible();
+  await expect(card.getByRole("link", { name: "Edit article" })).toHaveAttribute(
+    "href",
+    `/items/${id}/edit`,
+  );
+  await page.keyboard.press("Escape");
+  await expect(overflow).toBeFocused();
+  await expect(downloadButton).toBeHidden();
   await page.route(
     `**${downloadURL}`,
     (route) => route.fulfill({ status: 503, json: { error: { code: "AUDIO_UNAVAILABLE" } } }),
     { times: 1 },
   );
+  await overflow.click();
   await downloadButton.click();
   await expect(card.getByRole("alert")).toHaveText("Audio unavailable.");
 
+  await overflow.click();
   const downloadEvent = page.waitForEvent("download");
   await downloadButton.click();
   const download = await downloadEvent;
@@ -148,12 +161,13 @@ test("downloads published audio, confirms deletion, and returns to the remaining
   expect(audio.status()).toBe(200);
   expect(bytes).toEqual(Array.from(await audio.body()));
 
-  const deleteButton = card.getByRole("button", { name: `Delete ${title}` });
+  const deleteButton = card.getByRole("button", { name: "Delete article" });
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toContain("any recording will be removed");
     expect(dialog.message()).toContain("Linked vocabulary entries will remain");
     await dialog.dismiss();
   });
+  await overflow.click();
   await deleteButton.click();
   expect((await request.get(endpoint)).status()).toBe(200);
 
@@ -167,6 +181,7 @@ test("downloads published audio, confirms deletion, and returns to the remaining
     { times: 1 },
   );
   try {
+    await overflow.click();
     page.once("dialog", (dialog) => dialog.accept());
     await deleteButton.click();
     await expect(card).toHaveCount(0);
@@ -175,6 +190,7 @@ test("downloads published audio, confirms deletion, and returns to the remaining
   }
   await expect(card.getByRole("alert")).toHaveText("Could not delete this article. Try again.");
 
+  await overflow.click();
   page.once("dialog", (dialog) => dialog.accept());
   await deleteButton.click();
   await expect(page).toHaveURL(/page=1$/);

@@ -1,3 +1,4 @@
+import { LayoutGrid, List, Plus } from "@lucide/solid";
 import { Title } from "@solidjs/meta";
 import { useLocation, useNavigate } from "@solidjs/router";
 import {
@@ -65,6 +66,7 @@ export default function Library() {
   });
   const filterKey = createMemo(() => readFilters(query()).toString());
   const filters = createMemo(() => new URLSearchParams(filterKey()));
+  const hasFilters = () => [...filters().keys()].some((key) => key !== "sort");
   const page = createMemo(() => readPage(query()));
   const [search, setSearch] = createSignal(() => readFilters(query()).get("q") ?? "");
   let searchTimer: number | undefined;
@@ -85,7 +87,13 @@ export default function Library() {
     const next = new URLSearchParams(filters());
     next.set("q", search());
     next.set(key, value);
+    if (key === "q") setSearch(value);
     changeFilters(next);
+  }
+
+  function clearFilters() {
+    setSearch("");
+    changeFilters(new URLSearchParams());
   }
 
   function searchInput(value: string) {
@@ -200,7 +208,7 @@ export default function Library() {
       <p role="status" class={styles.updating}>
         Loading articles…
       </p>
-      <div class={styles.grid} aria-hidden="true">
+      <div class={styles.collection} aria-hidden="true">
         <Repeat count={4}>
           {() => (
             <div class={styles.skeleton}>
@@ -215,13 +223,28 @@ export default function Library() {
   return (
     <>
       <Title>Library · TaoTale</Title>
-      <section class={styles.library} aria-label="Saved articles">
+      <section
+        class={styles.library}
+        aria-labelledby="library-title"
+        data-view={preferences.libraryView()}
+      >
+        <header class={styles.header}>
+          <div>
+            <h1 id="library-title">Library</h1>
+            <p>Your collection of reading and listening materials.</p>
+          </div>
+          <a class={[controls.primary, styles.newArticle]} href="/create">
+            <Plus size={18} aria-hidden="true" />
+            New article
+          </a>
+        </header>
         <LibraryFilters
           search={search()}
           filters={filters()}
           topics={topics}
           searchInput={searchInput}
           change={changeFilter}
+          clear={clearFilters}
         />
         <Show when={preferences.languageError()}>{failure(preferences.retryLanguages)}</Show>
         <Show when={!preferences.languages() && !preferences.languageError()}>{placeholder}</Show>
@@ -234,6 +257,29 @@ export default function Library() {
               <Show when={visible()} fallback={placeholder}>
                 {(result) => (
                   <>
+                    <div class={styles.collectionHeader}>
+                      <p>
+                        {result().total} {result().total === 1 ? "article" : "articles"}
+                      </p>
+                      <div class={styles.viewToggle} role="group" aria-label="Library view">
+                        <button
+                          type="button"
+                          aria-pressed={preferences.libraryView() === "grid" ? "true" : "false"}
+                          onClick={() => preferences.changeLibraryView("grid")}
+                        >
+                          <LayoutGrid size={16} aria-hidden="true" />
+                          Grid
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={preferences.libraryView() === "list" ? "true" : "false"}
+                          onClick={() => preferences.changeLibraryView("list")}
+                        >
+                          <List size={17} aria-hidden="true" />
+                          List
+                        </button>
+                      </div>
+                    </div>
                     <Show when={loading()}>
                       <p role="status" class={styles.updating}>
                         Refreshing library…
@@ -245,13 +291,7 @@ export default function Library() {
                         <Show when={!loading()}>
                           <div class={styles.state}>
                             <Show
-                              when={
-                                filters().has("q") ||
-                                filters().has("status") ||
-                                filters().has("difficulty") ||
-                                filters().has("favoritesOnly") ||
-                                filters().has("topics")
-                              }
+                              when={hasFilters()}
                               fallback={
                                 <>
                                   <h2>No saved articles in this language</h2>
@@ -262,19 +302,19 @@ export default function Library() {
                               }
                             >
                               <h2>No items match your filters</h2>
-                              <button
-                                type="button"
-                                class={controls.secondary}
-                                onClick={() => changeFilters(new URLSearchParams())}
-                              >
-                                Clear filters
-                              </button>
                             </Show>
                           </div>
                         </Show>
                       }
                     >
-                      <div class={styles.grid} aria-busy={loading() ? "true" : undefined}>
+                      <div class={styles.collection} aria-busy={loading() ? "true" : undefined}>
+                        <div class={styles.listHeader} aria-hidden="true">
+                          <span>Article</span>
+                          <span>Difficulty / Status</span>
+                          <span>Topics</span>
+                          <span>Date</span>
+                          <span>Actions</span>
+                        </div>
                         <For each={result().items} keyed={(item) => item.id}>
                           {(item) => (
                             <LibraryItemCard

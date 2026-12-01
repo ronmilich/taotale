@@ -146,11 +146,9 @@ test("edits and reviews published metadata while preserving the pinned recording
     `${api}/audio?audioAssetId=${before.audioAssetId}`,
   );
   await page.goto(`/library?languageCode=zh-CN&q=${encodeURIComponent(title)}`);
-  await page
-    .getByRole("article")
-    .filter({ hasText: title })
-    .getByRole("link", { name: "Edit article" })
-    .click();
+  const libraryItem = page.getByRole("article").filter({ hasText: title });
+  await libraryItem.getByRole("button", { name: `More actions for ${title}` }).click();
+  await libraryItem.getByRole("link", { name: "Edit article" }).click();
   await titleField.fill("Unsaved title");
   await page.getByRole("link", { name: "Edit Text & Voice" }).click();
   const leave = page.getByRole("dialog", { name: "Leave this article?" });
