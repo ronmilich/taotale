@@ -1,17 +1,29 @@
 import { Title } from "@solidjs/meta";
 import { useLocation, useNavigate } from "@solidjs/router";
-import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import {
+  Errored,
+  Loading,
+  Show,
+  createDeferred,
+  createEffect,
+  createMemo,
+  createSignal,
+  isPending,
+  onCleanup,
+} from "solid-js";
+import {
+  ApiError,
   bulkVocabulary,
+  getVocabulary,
   getVocabularyStats,
   listVocabulary,
   type VocabularyBulk,
   type VocabularyPage,
-  type VocabularyStats,
 } from "../api/client";
+import { refreshRequest, requestSignal } from "../api/reactive";
 import controls from "../components/Controls.module.css";
 import { readPage, searchLimit, single } from "../features/listQuery";
-import { useTopics } from "../features/topics/topics";
+import { useTopics } from "../features/topics/TopicsProvider";
 import { vocabularyFilters, vocabularyURL } from "../features/vocabulary/query";
 import VocabularyFilters from "../features/vocabulary/VocabularyFilters";
 import VocabularyTable from "../features/vocabulary/VocabularyTable";
@@ -27,13 +39,17 @@ export default function Vocabulary() {
   const preferences = usePreferences();
   const topics = useTopics();
   const query = createMemo(() => new URLSearchParams(location.search));
-  const language = createMemo(() => {
+  const requestedLanguage = createMemo(() => {
     const requested = single(query(), "languageCode");
-    const available = preferences.languages();
-    return (
-      available?.find(({ code }) => code === requested)?.code ??
-      available?.find(({ code }) => code === preferences.language())?.code
-    );
+    return preferences.languages()?.find(({ code }) => code === requested)?.code;
+  });
+  const language = createMemo(
+    () =>
+      requestedLanguage() ??
+      preferences.languages()?.find(({ code }) => code === preferences.language())?.code,
+  );
+  createEffect(requestedLanguage, (code) => {
+    if (code) preferences.changeLanguage(code);
   });
   const languageName = () =>
     preferences.languages()?.find(({ code }) => code === language())?.displayName;
@@ -44,52 +60,99 @@ export default function Vocabulary() {
     const code = language();
     return code ? vocabularyURL(code, filters(), page()) : "";
   });
-  const [search, setSearch] = createSignal("");
+  const [search, setSearch] = createSignal(() => vocabularyFilters(query()).get("q") ?? "");
   let searchTimer: number | undefined;
   const cancelSearch = () => window.clearTimeout(searchTimer);
   onCleanup(cancelSearch);
 
-  const [refresh, setRefresh] = createSignal(0);
-  const [detailRefresh, setDetailRefresh] = createSignal(0);
-  const [lastPage, setLastPage] = createSignal<{ address: string; result: VocabularyPage }>();
-  const [lastStats, setLastStats] = createSignal<VocabularyStats>();
-  const [pageError, setPageError] = createSignal(false);
-  const [statsError, setStatsError] = createSignal(false);
-  const [loading, setLoading] = createSignal(true);
+  const request = createMemo(() => {
+    const code = language();
+    if (code) return { code, page: page(), filters: filters() };
+  });
+  const words = createDeferred(
+    () => {
+      const input = request();
+      if (input) {
+        return listVocabulary(input.code, input.page, input.filters, requestSignal(15_000)).then(
+          (data) => ({ input, data }),
+        );
+      }
+    },
+    { ssrSource: "client" },
+  );
+  const visible = () => {
+    const result = words();
+    return result?.input.code === language() ? result?.data : undefined;
+  };
+  const stats = createDeferred(
+    () => {
+      const code = language();
+      if (code) return getVocabularyStats(code, requestSignal(15_000));
+    },
+    { ssrSource: "client" },
+  );
+  const visibleStats = () => {
+    const result = stats();
+    return result?.languageCode === language() ? result : undefined;
+  };
+  const loading = () => isPending(words);
   const [selection, setSelection] = createSignal<string[]>([]);
   const [detail, setDetail] = createSignal<{ language: Language; id?: string }>();
   const [mutation, setMutation] = createSignal<"editor" | "bulk">();
   const [message, setMessage] = createSignal("");
   const [error, setError] = createSignal("");
   const activeDetail = createMemo(() => (detail()?.language === language() ? detail() : undefined));
-  const visible = createMemo(() => {
-    const value = lastPage();
-    return value?.address === address() ? value.result : undefined;
-  });
+  const detailResult = createDeferred(
+    () => {
+      const id = activeDetail()?.id;
+      if (id) {
+        return getVocabulary(id, requestSignal(15_000)).then(
+          (entry) => ({ id, entry }),
+          (cause: unknown) => ({
+            id,
+            entry:
+              cause instanceof ApiError && cause.status === 404
+                ? ("missing" as const)
+                : ("failed" as const),
+          }),
+        );
+      }
+    },
+    { loadingValue: undefined, ssrSource: "client" },
+  );
+  const detailEntry = () => {
+    const result = detailResult();
+    return result?.id === activeDetail()?.id ? result?.entry : undefined;
+  };
   const selected = createMemo(() =>
     selection().filter((id) => visible()?.items.some((word) => word.id === id)),
   );
-  const stats = createMemo(() =>
-    lastStats()?.languageCode === language() ? lastStats() : undefined,
-  );
-  const maxPage = () =>
-    Math.max(1, Math.ceil((visible()?.total ?? 0) / (visible()?.pageSize ?? 10)));
-  const reload = () => setRefresh((number) => number + 1);
-  const refreshDetail = () => setDetailRefresh((number) => number + 1);
+  const maxPage = (result: VocabularyPage) =>
+    Math.max(1, Math.ceil(result.total / result.pageSize));
+  const reloadWords = () => refreshRequest(words);
+  const reloadStats = () => refreshRequest(stats);
+  const reload = () => {
+    reloadWords();
+    reloadStats();
+  };
+  const refreshDetail = () => refreshRequest(detailResult);
+  let detailRefreshQueued = false;
+  function editorBusy(busy: boolean) {
+    setMutation(busy ? "editor" : undefined);
+    if (!busy && detailRefreshQueued) {
+      detailRefreshQueued = false;
+      refreshDetail();
+    }
+  }
   const broadcast = useVocabularyChanges((changedLanguage) => {
     if (changedLanguage === language()) {
       reload();
-      refreshDetail();
+      if (mutation() === "editor") detailRefreshQueued = true;
+      else refreshDetail();
     }
   });
 
-  createEffect(
-    () => location.search,
-    () => {
-      cancelSearch();
-      setSearch(filters().get("q") ?? "");
-    },
-  );
+  createEffect(() => location.search, cancelSearch);
 
   createEffect(address, () => {
     setSelection([]);
@@ -105,64 +168,23 @@ export default function Vocabulary() {
     () => [language(), address(), location.search] as const,
     ([code, canonical, current]) => {
       if (!code) return;
-      if (code !== preferences.language()) preferences.changeLanguage(code);
       if (current && canonical !== `/vocabulary${current}`)
         navigate(canonical, { replace: true, scroll: false });
     },
   );
 
   createEffect(
-    () => [language(), page(), filterKey(), address(), refresh()] as const,
-    ([code, number, key, url]) => {
-      if (!code) return;
-      const controller = new AbortController();
-      const requested = new URLSearchParams(key);
-      setLoading(true);
-      setPageError(false);
-      listVocabulary(
-        code,
-        number,
-        requested,
-        AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
-      ).then(
-        (result) => {
-          if (controller.signal.aborted) return;
-          const last = Math.max(1, Math.ceil(result.total / result.pageSize));
-          if (number > last) {
-            navigate(vocabularyURL(code, requested, last), { replace: true, scroll: false });
-            return;
-          }
-          setLastPage({ address: url, result });
-          setLoading(false);
-        },
-        () => {
-          if (controller.signal.aborted) return;
-          setPageError(true);
-          setLoading(false);
-        },
-      );
-      return () => controller.abort();
+    () => {
+      const result = words();
+      if (result && result.input === request() && result.input.page > maxPage(result.data)) {
+        return vocabularyURL(result.input.code, result.input.filters, maxPage(result.data));
+      }
     },
-  );
-
-  createEffect(
-    () => [language(), refresh()] as const,
-    ([code]) => {
-      if (!code) return;
-      const controller = new AbortController();
-      setStatsError(false);
-      getVocabularyStats(
-        code,
-        AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
-      ).then(
-        (result) => {
-          if (!controller.signal.aborted) setLastStats(result);
-        },
-        () => {
-          if (!controller.signal.aborted) setStatsError(true);
-        },
-      );
-      return () => controller.abort();
+    {
+      effect: (url) => {
+        if (url) navigate(url, { replace: true, scroll: false });
+      },
+      error: () => {}, // The table boundary displays the request error.
     },
   );
 
@@ -207,9 +229,10 @@ export default function Vocabulary() {
   }
 
   async function applyBulk(action: VocabularyBulk["action"], status?: VocabularyBulk["status"]) {
-    const ids = selected();
     const code = language();
-    if (!code || !ids.length || mutation() || loading()) return;
+    if (!code || mutation() || loading()) return;
+    const ids = selected();
+    if (!ids.length) return;
     if (
       action === "delete" &&
       !window.confirm(
@@ -239,7 +262,16 @@ export default function Vocabulary() {
     }
   }
 
-  const unavailable = () => preferences.languageError() || pageError() || statsError();
+  const failure = (message: string, retry: () => void) => (
+    <div class={styles.controls}>
+      <p role="alert" class={styles.error}>
+        {message}
+      </p>
+      <button type="button" class={controls.secondary} onClick={retry}>
+        Retry
+      </button>
+    </div>
+  );
   return (
     <div class={styles.page}>
       <Title>Vocabulary · TaoTale</Title>
@@ -259,48 +291,34 @@ export default function Vocabulary() {
           Add word
         </button>
       </header>
-      <Show when={stats()}>
-        {(totals) => (
-          <dl class={styles.summary} aria-label="Vocabulary statistics">
-            <div>
-              <dt>Total words</dt>
-              <dd>{totals().total}</dd>
-            </div>
-            <div>
-              <dt>Learning</dt>
-              <dd>{totals().learning}</dd>
-            </div>
-            <div>
-              <dt>Acquired</dt>
-              <dd>{totals().acquired}</dd>
-            </div>
-            <div>
-              <dt>Referenced texts</dt>
-              <dd>{totals().referencedTexts}</dd>
-            </div>
-          </dl>
-        )}
-      </Show>
-      <Show when={unavailable()}>
-        <div class={styles.controls}>
-          <p role="alert" class={styles.error}>
-            {preferences.languageError()
-              ? "Could not load learning languages."
-              : statsError() && !pageError()
-                ? "Could not load vocabulary statistics."
-                : "Could not load vocabulary."}
-          </p>
-          <button
-            type="button"
-            class={controls.secondary}
-            onClick={() => {
-              if (preferences.languageError()) preferences.retryLanguages();
-              else reload();
-            }}
-          >
-            Retry
-          </button>
-        </div>
+      <Errored fallback={() => failure("Could not load vocabulary statistics.", reloadStats)}>
+        <Loading fallback={null}>
+          <Show when={visibleStats()}>
+            {(totals) => (
+              <dl class={styles.summary} aria-label="Vocabulary statistics">
+                <div>
+                  <dt>Total words</dt>
+                  <dd>{totals().total}</dd>
+                </div>
+                <div>
+                  <dt>Learning</dt>
+                  <dd>{totals().learning}</dd>
+                </div>
+                <div>
+                  <dt>Acquired</dt>
+                  <dd>{totals().acquired}</dd>
+                </div>
+                <div>
+                  <dt>Referenced texts</dt>
+                  <dd>{totals().referencedTexts}</dd>
+                </div>
+              </dl>
+            )}
+          </Show>
+        </Loading>
+      </Errored>
+      <Show when={preferences.languageError()}>
+        {failure("Could not load learning languages.", preferences.retryLanguages)}
       </Show>
       <Show when={preferences.languages()?.length === 0}>
         <p>No learning languages are enabled.</p>
@@ -310,12 +328,14 @@ export default function Vocabulary() {
           <VocabularyWordEditor
             language={active.language}
             id={active.id}
-            refresh={detailRefresh()}
+            loaded={detailEntry()}
+            loading={isPending(detailResult)}
+            reload={refreshDetail}
             topics={topics}
             disabled={mutation() === "bulk"}
             close={() => setDetail(undefined)}
             open={open}
-            busyChanged={(busy) => setMutation(busy ? "editor" : undefined)}
+            busyChanged={editorBusy}
             changed={(message) => changed(active.language, message)}
           />
         )}
@@ -323,7 +343,7 @@ export default function Vocabulary() {
       <Show
         when={language()}
         fallback={
-          <Show when={!unavailable() && !preferences.languages()}>
+          <Show when={!preferences.languageError() && !preferences.languages()}>
             <p role="status">Loading vocabulary…</p>
           </Show>
         }
@@ -350,93 +370,110 @@ export default function Vocabulary() {
                 {error()}
               </p>
             </Show>
-            <Show when={loading()}>
-              <p role="status" class={styles.muted}>
-                {visible() ? "Refreshing vocabulary…" : "Loading vocabulary…"}
-              </p>
-            </Show>
-            <Show when={selected().length}>
-              <div class={styles.controls}>
-                <span role="status">
-                  {mutation() === "bulk"
-                    ? "Updating selected words…"
-                    : `${selected().length} selected`}
-                </span>
-                <button
-                  type="button"
-                  class={controls.secondary}
-                  disabled={loading() || Boolean(mutation())}
-                  onClick={() => void applyBulk("setStatus", "LEARNING")}
-                >
-                  Mark selected Learning
-                </button>
-                <button
-                  type="button"
-                  class={controls.secondary}
-                  disabled={loading() || Boolean(mutation())}
-                  onClick={() => void applyBulk("setStatus", "ACQUIRED")}
-                >
-                  Mark selected Acquired
-                </button>
-                <button
-                  type="button"
-                  class={controls.secondary}
-                  disabled={loading() || Boolean(mutation())}
-                  onClick={() => void applyBulk("delete")}
-                >
-                  Delete selected
-                </button>
-              </div>
-            </Show>
-            <Show when={visible()}>
-              {(result) => (
-                <>
-                  <Show
-                    when={result().items.length}
-                    fallback={
-                      <p class={styles.muted}>
-                        {filters().size
-                          ? "No words match your filters."
-                          : "No words saved in this language yet."}
-                      </p>
-                    }
-                  >
-                    <VocabularyTable
-                      language={code()}
-                      words={result().items}
-                      topics={topics.items()}
-                      selected={selected()}
-                      changeSelection={setSelection}
+            <Errored fallback={() => failure("Could not load vocabulary.", reloadWords)}>
+              <Loading
+                fallback={
+                  <p role="status" class={styles.muted}>
+                    Loading vocabulary…
+                  </p>
+                }
+              >
+                <Show when={loading() && visible()}>
+                  <p role="status" class={styles.muted}>
+                    Refreshing vocabulary…
+                  </p>
+                </Show>
+                <Show when={selected().length}>
+                  <div class={styles.controls}>
+                    <span role="status">
+                      {mutation() === "bulk"
+                        ? "Updating selected words…"
+                        : `${selected().length} selected`}
+                    </span>
+                    <button
+                      type="button"
+                      class={controls.secondary}
                       disabled={loading() || Boolean(mutation())}
-                      open={open}
-                    />
-                  </Show>
-                  <Show when={maxPage() > 1}>
-                    <nav class={styles.paging} aria-label="Vocabulary pages">
-                      <Show when={result().page > 1}>
-                        <a
-                          class={controls.secondary}
-                          href={vocabularyURL(code(), filters(), result().page - 1)}
-                        >
-                          Previous
-                        </a>
+                      onClick={() => void applyBulk("setStatus", "LEARNING")}
+                    >
+                      Mark selected Learning
+                    </button>
+                    <button
+                      type="button"
+                      class={controls.secondary}
+                      disabled={loading() || Boolean(mutation())}
+                      onClick={() => void applyBulk("setStatus", "ACQUIRED")}
+                    >
+                      Mark selected Acquired
+                    </button>
+                    <button
+                      type="button"
+                      class={controls.secondary}
+                      disabled={loading() || Boolean(mutation())}
+                      onClick={() => void applyBulk("delete")}
+                    >
+                      Delete selected
+                    </button>
+                  </div>
+                </Show>
+                <Show
+                  when={visible()}
+                  fallback={
+                    <p role="status" class={styles.muted}>
+                      Loading vocabulary…
+                    </p>
+                  }
+                >
+                  {(result) => (
+                    <>
+                      <Show
+                        when={result().items.length}
+                        fallback={
+                          <p class={styles.muted}>
+                            {filters().size
+                              ? "No words match your filters."
+                              : "No words saved in this language yet."}
+                          </p>
+                        }
+                      >
+                        <VocabularyTable
+                          language={code()}
+                          words={result().items}
+                          topics={topics.items()}
+                          selected={selected()}
+                          changeSelection={setSelection}
+                          disabled={loading() || Boolean(mutation())}
+                          open={open}
+                        />
                       </Show>
-                      <span>
-                        Page {result().page} of {maxPage()}
-                      </span>
-                      <Show when={result().page < maxPage()}>
-                        <a
-                          class={controls.secondary}
-                          href={vocabularyURL(code(), filters(), result().page + 1)}
-                        >
-                          Next
-                        </a>
+                      <Show when={maxPage(result()) > 1}>
+                        <nav class={styles.paging} aria-label="Vocabulary pages">
+                          <Show when={result().page > 1}>
+                            <a
+                              class={controls.secondary}
+                              href={vocabularyURL(code(), filters(), result().page - 1)}
+                            >
+                              Previous
+                            </a>
+                          </Show>
+                          <span>
+                            Page {result().page} of {maxPage(result())}
+                          </span>
+                          <Show when={result().page < maxPage(result())}>
+                            <a
+                              class={controls.secondary}
+                              href={vocabularyURL(code(), filters(), result().page + 1)}
+                            >
+                              Next
+                            </a>
+                          </Show>
+                        </nav>
                       </Show>
-                    </nav>
-                  </Show>
-                </>
-              )}
-            </Show>
+                    </>
+                  )}
+                </Show>
+              </Loading>
+            </Errored>
           </section>
         )}
       </Show>

@@ -121,6 +121,12 @@ test("creates, assigns, renames, recolors and deletes a topic shared across lang
   request,
 }) => {
   const name = `Tea ${crypto.randomUUID().slice(0, 8)}`;
+  let topicReads = 0;
+  page.on("request", (request) => {
+    if (request.method() === "GET" && new URL(request.url()).pathname === "/api/v1/topics") {
+      topicReads++;
+    }
+  });
   await page.goto("/create");
   await page.getByLabel("Item language").selectOption("zh-CN");
   await page.getByLabel("Title").fill(`${name} Chinese`);
@@ -132,6 +138,12 @@ test("creates, assigns, renames, recolors and deletes a topic shared across lang
   await page.getByRole("button", { name: "Save Draft", exact: true }).click();
   await expect(page).toHaveURL(/draftId=/);
   const chineseID = new URL(page.url()).searchParams.get("draftId");
+
+  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Vocabulary", exact: true }).click();
+  await page.getByRole("button", { name: "Filter by Topics" }).click();
+  await expect(page.getByRole("checkbox", { name, exact: true })).toBeVisible();
+  expect(topicReads).toBe(1);
 
   await page.goto("/create");
   await page.getByLabel("Item language").selectOption("ko-KR");

@@ -1,6 +1,6 @@
 import { For, createUniqueId } from "solid-js";
 import TopicDropdown from "../topics/TopicDropdown";
-import type { useTopics } from "../topics/topics";
+import type { useTopics } from "../topics/TopicsProvider";
 import styles from "./Library.module.css";
 
 const selectFilters = [

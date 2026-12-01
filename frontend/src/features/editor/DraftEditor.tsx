@@ -12,7 +12,9 @@ import {
   createMemo,
   createSignal,
   createStore,
+  isPending,
   onCleanup,
+  untrack,
   until,
 } from "solid-js";
 import {
@@ -24,9 +26,10 @@ import {
   type Item,
   type Topic,
 } from "../../api/client";
+import { refreshRequest, requestSignal } from "../../api/reactive";
 import controls from "../../components/Controls.module.css";
 import { usePreferences } from "../../preferences/Preferences";
-import { useTopics } from "../topics/topics";
+import { useTopics } from "../topics/TopicsProvider";
 import AudioPanel from "./AudioPanel";
 import CoverPicker from "./CoverPicker";
 import {
@@ -58,9 +61,6 @@ function draftIdFrom(search: string) {
   return ids.length === 1 && draftUUID.test(ids[0]) ? ids[0].toLowerCase() : invalidAddress;
 }
 
-type LoadState =
-  | { phase: "loading" | "ready" }
-  | { phase: "error"; message: string; retry: boolean };
 type Conflict =
   | { phase: "unreviewed" | "loading" }
   | { phase: "error"; message: string }
@@ -86,13 +86,6 @@ export default function DraftEditor(props: { publishedId?: string }) {
     if (publishedId === undefined) return draftIdFrom(location.search);
     return draftUUID.test(publishedId) ? publishedId.toLowerCase() : invalidAddress;
   });
-  const [draft, setDraft] = createStore({
-    item: null as Item | null,
-    baseline: emptyDraft(""),
-    values: emptyDraft(""),
-  });
-  const [load, setLoad] = createSignal<LoadState>({ phase: "loading" });
-  const [loadAttempt, setLoadAttempt] = createSignal(0);
   const [saving, setSaving] = createSignal(false);
   const [metadataSaved, setMetadataSaved] = createSignal(false);
   const [coverUploading, setCoverUploading] = createSignal(false);
@@ -100,10 +93,60 @@ export default function DraftEditor(props: { publishedId?: string }) {
   const [saveError, setSaveError] = createSignal("");
   const [conflict, setConflict] = createSignal<Conflict | null>(null);
   const [leaveRequest, setLeaveRequest] = createSignal<BeforeLeaveEventArgs>();
-  let loadedId: string | null | undefined;
+  let locallyCreated: Item | undefined;
   let canonicalPath: string | undefined;
   let reviewRequest: AbortController | undefined;
   let leaveDialog!: HTMLDialogElement;
+
+  type DraftLoad =
+    | { id: string; item: Item }
+    | { id: null; item: null; defaults: DraftFields }
+    | { id: ReturnType<typeof requestedId>; message: string; retry?: boolean };
+  const loaded = createMemo<DraftLoad | undefined>(
+    () => {
+      const id = requestedId();
+      if (id === invalidAddress) return { id, message: `This ${subject()} link is invalid.` };
+      if (id === null) {
+        // Use the active language when starting a new draft, then keep that draft's language.
+        return { id, item: null, defaults: emptyDraft(untrack(preferences.language)) };
+      }
+      if (locallyCreated?.id === id) return { id, item: locallyCreated };
+      const status = expectedStatus();
+      const name = subject();
+      return getItem(id, requestSignal()).then(
+        (item) =>
+          item.status === status
+            ? { id, item }
+            : {
+                id,
+                message:
+                  status === "published"
+                    ? "This article is a draft."
+                    : "This article is already published.",
+              },
+        (error: unknown) => ({ id, message: readError(error, name), retry: true }),
+      );
+    },
+    { loadingValue: undefined, ssrSource: "client" },
+  );
+  const current = createMemo(() => {
+    const result = loaded();
+    return result?.id === requestedId() ? result : undefined;
+  });
+  const [draft, setDraft] = createStore<{
+    item: Item | null;
+    baseline: DraftFields;
+    values: DraftFields;
+  }>(
+    () => {
+      const result = loaded();
+      if (result && "item" in result) {
+        const baseline = result.item ? draftFields(result.item) : result.defaults;
+        return { item: result.item, baseline, values: { ...baseline } };
+      }
+    },
+    { item: null as Item | null, baseline: emptyDraft(""), values: emptyDraft("") },
+  );
 
   const synthesisInputsChanged = createMemo(
     () =>
@@ -199,65 +242,25 @@ export default function DraftEditor(props: { publishedId?: string }) {
     const baseline = item ? draftFields(item) : emptyDraft(preferences.language());
     setDraft((state) => {
       state.item = item;
-      state.baseline = baseline;
-      state.values = values ?? { ...baseline };
+      Object.assign(state.baseline, baseline);
+      Object.assign(state.values, values ?? baseline);
     });
     setShowValidation(false);
     setSaveError("");
     setConflict(null);
   }
 
-  createEffect(
-    () => [requestedId(), loadAttempt()] as const,
-    ([id]) => {
-      if (id === loadedId) {
-        setLoad({ phase: "ready" });
-        return;
-      }
-      reviewRequest?.abort();
-      setCoverUploading(false);
-      setMetadataSaved(false);
-      audio.reset();
-      publication.clearMessage();
-      if (id === null) {
-        loadedId = null;
-        confirmDraft(null);
-        setLoad({ phase: "ready" });
-        return;
-      }
-      if (id === invalidAddress) {
-        setLoad({ phase: "error", message: `This ${subject()} link is invalid.`, retry: false });
-        return;
-      }
-
-      const controller = new AbortController();
-      setLoad({ phase: "loading" });
-      getItem(id, controller.signal).then(
-        (item) => {
-          if (controller.signal.aborted) return;
-          if (item.status !== expectedStatus()) {
-            setLoad({
-              phase: "error",
-              message: metadata()
-                ? "This article is a draft."
-                : "This article is already published.",
-              retry: false,
-            });
-            return;
-          }
-          loadedId = id;
-          confirmDraft(item);
-          setLoad({ phase: "ready" });
-        },
-        (error) => {
-          if (!controller.signal.aborted) {
-            setLoad({ phase: "error", message: readError(error, subject()), retry: true });
-          }
-        },
-      );
-      return () => controller.abort();
-    },
-  );
+  createEffect(requestedId, (id) => {
+    if (id === locallyCreated?.id) return;
+    reviewRequest?.abort();
+    setCoverUploading(false);
+    setMetadataSaved(false);
+    setShowValidation(false);
+    setSaveError("");
+    setConflict(null);
+    audio.reset();
+    publication.clearMessage();
+  });
   onCleanup(() => reviewRequest?.abort());
 
   async function save() {
@@ -325,7 +328,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
       return false;
     }
 
-    loadedId = saved.id;
+    if (!item) locallyCreated = saved;
     confirmDraft(saved);
     if (metadata()) setMetadataSaved(true);
     if (!item) {
@@ -334,6 +337,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
       navigate(canonicalPath, { replace: true, scroll: false });
       canonicalPath = undefined;
       await until(() => requestedId() === saved.id);
+      locallyCreated = undefined;
     }
     setSaving(false);
     return true;
@@ -439,6 +443,11 @@ export default function DraftEditor(props: { publishedId?: string }) {
     return latest ? fields().filter(({ id }) => draftFieldChanged(id, latest, draft.baseline)) : [];
   });
 
+  const loadFailure = () => {
+    const result = current();
+    return result && "message" in result && !isPending(loaded) ? result : undefined;
+  };
+
   return (
     <section class={styles.editor}>
       <Title>{heading()} · TaoTale</Title>
@@ -457,25 +466,20 @@ export default function DraftEditor(props: { publishedId?: string }) {
           </a>
         </Show>
       </header>
-      <Show when={load().phase === "loading"}>
+      <Show when={!current() || isPending(loaded)}>
         <p role="status" class={styles.message}>
           Loading {subject()}…
         </p>
       </Show>
-      <Show
-        when={(() => {
-          const state = load();
-          return state.phase === "error" ? state : undefined;
-        })()}
-      >
-        {(failed) => (
+      <Show when={loadFailure()}>
+        {(failure) => (
           <div class={styles.message}>
-            <p role="alert">{failed().message}</p>
-            <Show when={failed().retry}>
+            <p role="alert">{failure().message}</p>
+            <Show when={failure().retry}>
               <button
                 type="button"
                 class={controls.secondary}
-                onClick={() => setLoadAttempt((n) => n + 1)}
+                onClick={() => refreshRequest(loaded)}
               >
                 Retry
               </button>
@@ -483,7 +487,12 @@ export default function DraftEditor(props: { publishedId?: string }) {
           </div>
         )}
       </Show>
-      <Show when={load().phase === "ready"}>
+      <Show
+        when={(() => {
+          const result = current();
+          return result && "item" in result;
+        })()}
+      >
         <form
           class={styles.form}
           novalidate

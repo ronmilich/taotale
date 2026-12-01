@@ -1,26 +1,34 @@
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
+import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
 import {
   ApiError,
   createVocabulary,
   deleteVocabulary,
-  getVocabulary,
   patchVocabulary,
   type VocabularyDetail,
 } from "../../api/client";
 import controls from "../../components/Controls.module.css";
 import type { Language } from "../../preferences/storage";
-import type { useTopics } from "../topics/topics";
+import type { useTopics } from "../topics/TopicsProvider";
 import styles from "./Vocabulary.module.css";
 import { WordStatus } from "./WordBadges";
 import WordFields from "./WordFields";
-import { otherStatus, statusLabel, wordError, wordPatch, wordValues } from "./words";
+import {
+  otherStatus,
+  statusLabel,
+  wordError,
+  wordPatch,
+  wordValues,
+  type WordValues,
+} from "./words";
 
 type Mutation = "save" | "status" | "delete";
 
 export default function VocabularyWordEditor(props: {
   language: Language;
   id?: string;
-  refresh: number;
+  loaded?: VocabularyDetail | "missing" | "failed";
+  loading: boolean;
+  reload: () => void;
   disabled: boolean;
   topics: ReturnType<typeof useTopics>;
   close: () => void;
@@ -28,20 +36,35 @@ export default function VocabularyWordEditor(props: {
   busyChanged: (busy: boolean) => void;
   changed: (message: string) => void;
 }) {
-  const [entry, setEntry] = createSignal<VocabularyDetail>();
-  const [values, setValues] = createSignal(wordValues());
-  const [baseline, setBaseline] = createSignal(wordValues());
-  const [loading, setLoading] = createSignal(false);
-  const [loadError, setLoadError] = createSignal("");
-  const [missing, setMissing] = createSignal(false);
-  const [attempt, setAttempt] = createSignal(0);
+  const [editor, setEditor] = createSignal<{
+    entry?: VocabularyDetail;
+    values: WordValues;
+    baseline: WordValues;
+  }>((previous) => {
+    const loaded = props.loaded;
+    const entry = typeof loaded === "object" ? loaded : undefined;
+    if (!entry && previous) return previous;
+    if (previous && Object.keys(wordPatch(previous.values, previous.baseline)).length) {
+      return { ...previous, entry };
+    }
+    const fields = wordValues(entry);
+    return { entry, values: fields, baseline: fields };
+  });
+  const entry = () => editor().entry;
+  const values = () => editor().values;
+  const loadError = () => {
+    if (props.loading) return "";
+    if (props.loaded === "missing") return "This entry is no longer available.";
+    if (props.loaded === "failed") return "Could not load the vocabulary entry.";
+    return "";
+  };
   const [pending, setPending] = createSignal<Mutation>();
   const [error, setError] = createSignal("");
   const [duplicate, setDuplicate] = createSignal<string>();
-  const patch = createMemo(() => wordPatch(values(), baseline()));
+  const patch = createMemo(() => wordPatch(values(), editor().baseline));
   const dirty = () => Object.keys(patch()).length > 0;
-  const disabled = () => props.disabled || Boolean(pending()) || missing();
-  let readRequest: AbortController | undefined;
+  const disabled = () =>
+    props.disabled || Boolean(pending()) || props.loading || props.loaded === "missing";
   let heading!: HTMLHeadingElement;
   let mounted = true;
   onSettled(() => {
@@ -53,45 +76,11 @@ export default function VocabularyWordEditor(props: {
 
   function confirm(saved: VocabularyDetail) {
     const fields = wordValues(saved);
-    setEntry(saved);
-    setValues(fields);
-    setBaseline(fields);
+    setEditor({ entry: saved, values: fields, baseline: fields });
   }
-
-  createEffect(
-    () => [props.id, props.refresh, attempt()] as const,
-    ([id]) => {
-      if (!id) return;
-      const controller = new AbortController();
-      readRequest = controller;
-      setLoading(true);
-      setLoadError("");
-      getVocabulary(id, AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)])).then(
-        (word) => {
-          if (controller.signal.aborted) return;
-          setMissing(false);
-          if (dirty()) setEntry(word);
-          else confirm(word);
-          setLoading(false);
-        },
-        (cause) => {
-          if (controller.signal.aborted) return;
-          const gone = cause instanceof ApiError && cause.status === 404;
-          setMissing(gone);
-          setLoadError(
-            gone ? "This entry is no longer available." : "Could not load the vocabulary entry.",
-          );
-          setLoading(false);
-        },
-      );
-      return () => controller.abort();
-    },
-  );
 
   async function mutate<T>(kind: Mutation, work: () => Promise<T>) {
     if (disabled()) return;
-    readRequest?.abort();
-    setLoading(false);
     setPending(kind);
     props.busyChanged(true);
     setDuplicate(undefined);
@@ -151,7 +140,7 @@ export default function VocabularyWordEditor(props: {
       patchVocabulary(current.id, { status: otherStatus(current.status) }),
     );
     if (!saved) return;
-    setEntry(saved);
+    if (mounted) setEditor((current) => ({ ...current, entry: saved }));
     props.changed(`“${saved.word}” is now ${statusLabel[saved.status]}.`);
   }
 
@@ -181,7 +170,7 @@ export default function VocabularyWordEditor(props: {
           Close details
         </button>
       </div>
-      <Show when={loading() && !entry()}>
+      <Show when={props.id && !entry() && !loadError()}>
         <p role="status">Loading word…</p>
       </Show>
       <Show when={loadError()}>
@@ -189,11 +178,7 @@ export default function VocabularyWordEditor(props: {
           <p role="alert" class={styles.error}>
             {loadError()}
           </p>
-          <button
-            type="button"
-            class={controls.secondary}
-            onClick={() => setAttempt((number) => number + 1)}
-          >
+          <button type="button" class={controls.secondary} onClick={() => props.reload()}>
             Retry word
           </button>
         </div>
@@ -229,7 +214,9 @@ export default function VocabularyWordEditor(props: {
             values={values()}
             topics={props.topics}
             disabled={disabled()}
-            change={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
+            change={(key, value) =>
+              setEditor((current) => ({ ...current, values: { ...current.values, [key]: value } }))
+            }
           />
           <div class={styles.controls}>
             <button

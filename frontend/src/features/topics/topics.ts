@@ -1,5 +1,4 @@
-import { createSignal, onSettled } from "solid-js";
-import { apiGet, type Topic } from "../../api/client";
+import type { Topic } from "../../api/client";
 
 export const topicPresets = {
   iris: ["#ECE7FA", "#554095", "#3E345C", "#E4D8FF"],
@@ -19,37 +18,4 @@ export function palette([
   darkText,
 ]: readonly string[]): Topic["colors"] {
   return { light: { background, text }, dark: { background: darkBackground, text: darkText } };
-}
-
-export function useTopics() {
-  const [items, setItems] = createSignal<Topic[]>();
-  const [failed, setFailed] = createSignal(false);
-  let request: AbortController | undefined;
-  async function reload() {
-    request?.abort();
-    const controller = new AbortController();
-    request = controller;
-    setFailed(false);
-    try {
-      const result = await apiGet(
-        "/topics",
-        AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
-      );
-      if (!controller.signal.aborted) setItems(result.items);
-    } catch {
-      if (!controller.signal.aborted) setFailed(true);
-    }
-  }
-  onSettled(() => {
-    void reload();
-    return () => request?.abort();
-  });
-  function save(topic: Topic) {
-    setItems((current) =>
-      [...(current ?? []).filter((entry) => entry.id !== topic.id), topic].sort((a, b) =>
-        a.name.localeCompare(b.name),
-      ),
-    );
-  }
-  return { items, failed, reload, save };
 }

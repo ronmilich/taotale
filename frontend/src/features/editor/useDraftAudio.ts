@@ -1,4 +1,11 @@
-import { createEffect, createMemo, createSignal, onCleanup, type Accessor } from "solid-js";
+import {
+  createDeferred,
+  createMemo,
+  createSignal,
+  onCleanup,
+  refresh,
+  type Accessor,
+} from "solid-js";
 import {
   ApiError,
   draftAudioURLs,
@@ -16,6 +23,7 @@ import {
   type Voice,
   type WorkingRevision,
 } from "../../api/client";
+import { refreshRequest, requestSignal } from "../../api/reactive";
 import { usePreferences } from "../../preferences/Preferences";
 import { speechRates, type SpeechRate } from "../../preferences/storage";
 import type { DraftFields } from "./draft";
@@ -64,6 +72,91 @@ function savedTarget(item: Item | WorkingRevision): SavedTarget {
     : { kind: "draft", itemId: item.id, version: item.version };
 }
 
+type PollReading = {
+  job: Job;
+  observation?: Observation;
+  message?: string;
+};
+
+function waitForPoll(delay: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(finish, delay);
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    }
+    signal.addEventListener("abort", finish, { once: true });
+  });
+}
+
+async function* observeJob(
+  job: Job,
+  disposed: AbortSignal,
+  observation?: Observation,
+): AsyncGenerator<PollReading> {
+  const signal = AbortSignal.any([disposed, AbortSignal.timeout(pollLimit)]);
+  while (!signal.aborted) {
+    try {
+      const result =
+        job.kind === "draft"
+          ? await getDraftGeneration(job.itemId, job.id, signal)
+          : job.kind === "revision"
+            ? await getRevision(job.itemId, job.revisionId, signal)
+            : await getPreview(job.id, signal);
+      if (signal.aborted) break;
+      if (
+        "audioStatus" in result &&
+        (job.kind !== "revision" ||
+          result.version !== job.version ||
+          result.audioGenerationId !== job.id)
+      ) {
+        yield { job, observation: { job, status: "OUTDATED" } };
+        return;
+      }
+
+      const status = "audioStatus" in result ? result.audioStatus : result.status;
+      const lifecycle = "jobStatus" in result ? result.jobStatus : status;
+      const expiresAt = "expiresAt" in result ? result.expiresAt : undefined;
+      const active = lifecycle === "PENDING" || lifecycle === "PROCESSING";
+      observation = {
+        job,
+        status,
+        assetId: result.audioAssetId,
+        error: result.errorCode,
+        expiresAt,
+        active,
+      };
+      yield { job, observation };
+      if (!active) {
+        if (expiresAt) {
+          await waitForPoll(Math.max(0, Date.parse(expiresAt) - Date.now()), disposed);
+          if (!disposed.aborted) yield { job, observation: { job, status: "EXPIRED" } };
+        }
+        return;
+      }
+    } catch (error) {
+      if (signal.aborted) break;
+      if (error instanceof ApiError && error.status < 500) {
+        yield {
+          job,
+          observation: { job, status: error.code === "PREVIEW_NOT_FOUND" ? "EXPIRED" : "FAILED" },
+        };
+        return;
+      }
+      yield { job, observation, message: "Connection lost. Checking audio status…" };
+    }
+    await waitForPoll(pollInterval, signal);
+  }
+
+  if (!disposed.aborted)
+    yield { job, observation, message: "Status checking paused. Check audio status to continue." };
+}
+
 export function useDraftAudio(options: {
   enabled: Accessor<boolean>;
   item: Accessor<Item | WorkingRevision | null>;
@@ -74,16 +167,29 @@ export function useDraftAudio(options: {
   review?: () => void;
 }) {
   const preferences = usePreferences();
-  const [catalog, setCatalog] = createSignal<{
-    language: PreviewInput["languageCode"];
-    items: Voice[];
-  }>();
-  const [voiceError, setVoiceError] = createSignal("");
-  const [voiceAttempt, setVoiceAttempt] = createSignal(0);
   const language = () => (options.enabled() ? options.values().languageCode : "");
+  const catalog = createDeferred<
+    { code: PreviewInput["languageCode"]; items?: Voice[]; error?: string } | undefined
+  >(
+    () => {
+      const code = language();
+      if (!code) return;
+      return listVoices(code, requestSignal()).then(
+        ({ items }) => ({ code, items: items.filter((voice) => voice.languageCode === code) }),
+        (error: unknown) => ({
+          code,
+          error:
+            error instanceof ApiError && error.code === "TTS_UNAVAILABLE"
+              ? "Speech synthesis is unavailable. Check the provider configuration and try again."
+              : "Could not load speech voices.",
+        }),
+      );
+    },
+    { loadingValue: undefined, ssrSource: "client" },
+  );
   const voices = createMemo(() => {
     const available = catalog();
-    return available?.language === language() ? available.items : undefined;
+    return available?.code === language() ? available?.items : undefined;
   });
   const selection = createMemo(() => {
     const values = options.values();
@@ -111,34 +217,6 @@ export function useDraftAudio(options: {
     };
   });
 
-  createEffect(
-    () => [language(), voiceAttempt()] as const,
-    ([code]) => {
-      setVoiceError("");
-      if (!code) return;
-      const controller = new AbortController();
-      listVoices(code, controller.signal).then(
-        ({ items }) => {
-          if (controller.signal.aborted) return;
-          setCatalog({
-            language: code,
-            items: items.filter((voice) => voice.languageCode === code),
-          });
-        },
-        (error) => {
-          if (controller.signal.aborted) return;
-          setCatalog(undefined);
-          setVoiceError(
-            error instanceof ApiError && error.code === "TTS_UNAVAILABLE"
-              ? "Speech synthesis is unavailable. Check the provider configuration and try again."
-              : "Could not load speech voices.",
-          );
-        },
-      );
-      return () => controller.abort();
-    },
-  );
-
   function changeSpeech(voiceId: string, rate: SpeechRate) {
     const code = language();
     const voice = voices()?.find((entry) => entry.voiceId === voiceId);
@@ -159,9 +237,7 @@ export function useDraftAudio(options: {
   const [attempt, setAttempt] = createSignal<Attempt>();
   const [submitting, setSubmitting] = createSignal(false);
   const [actionError, setActionError] = createSignal("");
-  const [pollError, setPollError] = createSignal("");
-  const [pollAgain, setPollAgain] = createSignal(0);
-  const [observation, setObservation] = createSignal<Observation>();
+  const [released, setReleased] = createSignal<Job>();
   let request: AbortController | undefined;
 
   const job = createMemo<Job | undefined>(() => {
@@ -181,9 +257,24 @@ export function useDraftAudio(options: {
       return local;
     return item.audioGenerationId ? { ...target, id: item.audioGenerationId } : undefined;
   });
+  const poll = createDeferred<PollReading | undefined>(
+    (previous) => {
+      const current = job();
+      if (current)
+        return observeJob(
+          current,
+          requestSignal(),
+          previous?.job === current ? previous.observation : undefined,
+        );
+    },
+    { loadingValue: undefined, ssrSource: "client" },
+  );
   const observed = createMemo(() => {
-    const latest = observation();
-    return latest?.job === job() ? latest : undefined;
+    const current = job();
+    if (current && released() === current)
+      return { job: current, status: "EXPIRED" } as Observation;
+    const reading = poll();
+    return reading?.job === current ? reading?.observation : undefined;
   });
   const fallbackStatus = createMemo(() => {
     const item = options.item();
@@ -230,88 +321,6 @@ export function useDraftAudio(options: {
         return draftAudioURLs(current.itemId, asset);
     }
   });
-
-  createEffect(
-    () => [job(), pollAgain()] as const,
-    ([current]) => {
-      setPollError("");
-      if (!current) return;
-      const controller = new AbortController();
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const stop = setTimeout(() => {
-        controller.abort();
-        if (timer) clearTimeout(timer);
-        setPollError("Status checking paused. Check audio status to continue.");
-      }, pollLimit);
-
-      async function poll() {
-        if (controller.signal.aborted || !current) return;
-        try {
-          const result =
-            current.kind === "draft"
-              ? await getDraftGeneration(current.itemId, current.id, controller.signal)
-              : current.kind === "revision"
-                ? await getRevision(current.itemId, current.revisionId, controller.signal)
-                : await getPreview(current.id, controller.signal);
-          if (controller.signal.aborted) return;
-          if (
-            "audioStatus" in result &&
-            (current.kind !== "revision" ||
-              result.version !== current.version ||
-              result.audioGenerationId !== current.id)
-          ) {
-            clearTimeout(stop);
-            setObservation({ job: current, status: "OUTDATED" });
-            return;
-          }
-          const status = "audioStatus" in result ? result.audioStatus : result.status;
-          const lifecycle = "jobStatus" in result ? result.jobStatus : status;
-          const expiresAt = "expiresAt" in result ? result.expiresAt : undefined;
-          const isActive = lifecycle === "PENDING" || lifecycle === "PROCESSING";
-          setObservation({
-            job: current,
-            status,
-            assetId: result.audioAssetId,
-            error: result.errorCode,
-            expiresAt,
-            active: isActive,
-          });
-          setPollError("");
-          if (isActive) {
-            timer = setTimeout(() => void poll(), pollInterval);
-          } else {
-            clearTimeout(stop);
-            if (expiresAt)
-              timer = setTimeout(
-                () => {
-                  setObservation({ job: current, status: "EXPIRED" });
-                },
-                Math.max(0, Date.parse(expiresAt) - Date.now()),
-              );
-          }
-        } catch (error) {
-          if (controller.signal.aborted) return;
-          if (error instanceof ApiError && error.status < 500) {
-            clearTimeout(stop);
-            setObservation({
-              job: current,
-              status: error.code === "PREVIEW_NOT_FOUND" ? "EXPIRED" : "FAILED",
-            });
-            setPollError("");
-          } else {
-            setPollError("Connection lost. Checking audio status…");
-            timer = setTimeout(() => void poll(), pollInterval);
-          }
-        }
-      }
-      void poll();
-      return () => {
-        clearTimeout(stop);
-        if (timer) clearTimeout(timer);
-        controller.abort();
-      };
-    },
-  );
 
   const canGenerate = createMemo(() => {
     const source = options.values().sourceText;
@@ -416,25 +425,33 @@ export function useDraftAudio(options: {
 
   function releasePreview() {
     const current = job();
-    if (current?.kind === "preview") setObservation({ job: current, status: "EXPIRED" });
+    if (current?.kind === "preview") setReleased(current);
   }
 
   return {
     voices,
-    voiceError,
+    voiceError: () => {
+      const available = catalog();
+      return available?.code === language() ? available?.error : undefined;
+    },
     selection,
     inputs,
-    retryVoices: () => setVoiceAttempt((count) => count + 1),
+    retryVoices: () => refreshRequest(catalog),
     changeSpeech,
     status,
     assetId,
     media,
     submitting,
     actionError,
-    pollError,
+    pollError: () => {
+      const reading = poll();
+      return reading?.job === job() ? reading?.message : undefined;
+    },
     active,
     errorCode: () => observed()?.error,
-    checkStatus: () => setPollAgain((count) => count + 1),
+    checkStatus: () => {
+      void refresh(poll).catch(() => {});
+    },
     needsRecovery: () => Boolean(attempt()),
     canGenerate,
     generate,

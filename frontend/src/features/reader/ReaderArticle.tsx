@@ -3,23 +3,28 @@ import { Title } from "@solidjs/meta";
 import {
   For,
   Show,
+  createDeferred,
   createEffect,
   createMemo,
   createSignal,
   createUniqueId,
+  flush,
+  isPending,
   onSettled,
 } from "solid-js";
 import {
   draftAudioURLs,
+  getItemVocabulary,
   type Item,
   type ItemVocabulary,
   type VocabularyAnnotation,
 } from "../../api/client";
+import { refreshRequest, requestSignal } from "../../api/reactive";
 import controls from "../../components/Controls.module.css";
 import { usePreferences } from "../../preferences/Preferences";
-import type { Language, VocabularyDisplay } from "../../preferences/storage";
+import type { Language } from "../../preferences/storage";
 import TopicChip from "../topics/TopicChip";
-import { useTopics } from "../topics/topics";
+import { useTopics } from "../topics/TopicsProvider";
 import { annotateRuns, sameAnnotations, verifiedAnnotations } from "./annotations";
 import styles from "./ReaderArticle.module.css";
 import ReaderActions from "./ReaderActions";
@@ -68,26 +73,43 @@ export default function ReaderArticle(props: {
     top: number;
     above: boolean;
   }>();
-  const [vocabulary, setVocabulary] = createSignal<{
-    view?: ItemVocabulary;
-    display: VocabularyDisplay;
-  }>();
+  const vocabulary = createDeferred<
+    | {
+        view?: ItemVocabulary;
+        failed?: boolean;
+      }
+    | undefined
+  >(
+    (previous) => {
+      const item = props.item;
+      if (!item || (!item.automaticVocabularyMatching && !vocabularyOpen())) return previous;
+      return getItemVocabulary(item.id, requestSignal(15_000)).then(
+        (view) => ({ view }),
+        () => ({ view: previous?.view, failed: true }),
+      );
+    },
+    { loadingValue: undefined, ssrSource: "client" },
+  );
+  const [projection, setProjection] = createSignal(vocabulary);
+  const reloadVocabulary = () => refreshRequest(vocabulary);
+  const display = () => preferences.reader().vocabularyDisplay;
   let transcript!: HTMLDivElement;
   let paper!: HTMLDivElement;
   const runs = createMemo(() => transcriptRuns(props.source, props.item?.transcript));
   const textRuns = createMemo(() => runs() ?? [{ text: props.source }]);
-  const view = createMemo(() => vocabulary()?.view);
+  const view = () => projection()?.view;
   const proposed = createMemo(() => verifiedAnnotations(props.source, view()));
   const [annotations, setAnnotations] = createSignal<VocabularyAnnotation[]>([], {
     equals: sameAnnotations,
   });
   const parts = createMemo(() => annotateRuns(textRuns(), annotations()));
   const decorated = createMemo(() => {
-    const current = vocabulary();
+    const current = view();
+    const filter = display();
     const words = new Map<string, ItemVocabulary["items"][number]>();
-    if (current?.view?.sourceText === props.source) {
-      for (const word of current.view.items) {
-        if (current.display === "both" || word.status.toLowerCase() === current.display) {
+    if (current?.sourceText === props.source) {
+      for (const word of current.items) {
+        if (filter === "both" || word.status.toLowerCase() === filter) {
           words.set(word.id, word);
         }
       }
@@ -178,14 +200,13 @@ export default function ReaderArticle(props: {
       return;
     }
     setVocabularyOpen(true);
-    queueMicrotask(() => {
-      const panel = document.getElementById(panelId);
-      if (!panel || panel.hidden) return;
-      panel.focus({ preventScroll: true });
-      if (getComputedStyle(panel).position === "static") {
-        panel.scrollIntoView({ block: "nearest" });
-      }
-    });
+    flush();
+    const panel = document.getElementById(panelId);
+    if (!panel || panel.hidden) return;
+    panel.focus({ preventScroll: true });
+    if (getComputedStyle(panel).position === "static") {
+      panel.scrollIntoView({ block: "nearest" });
+    }
   }
   onSettled(() => {
     const listeners = new AbortController();
@@ -460,7 +481,25 @@ export default function ReaderArticle(props: {
               collection={collection()}
               closeCollection={() => setCollection(undefined)}
               topics={topics}
-              highlights={(view, display) => setVocabulary({ view, display })}
+              view={view()}
+              loading={isPending(vocabulary)}
+              failed={projection()?.failed === true}
+              reload={reloadVocabulary}
+              confirmStatus={(id, status) =>
+                setProjection((current) =>
+                  current?.view
+                    ? {
+                        ...current,
+                        view: {
+                          ...current.view,
+                          items: current.view.items.map((entry) =>
+                            entry.id === id ? { ...entry, status } : entry,
+                          ),
+                        },
+                      }
+                    : current,
+                )
+              }
             />
           )}
         </Show>

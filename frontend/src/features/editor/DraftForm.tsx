@@ -2,7 +2,7 @@ import { For, Show, createMemo, type ParentProps } from "solid-js";
 import type { LearningLanguage } from "../../api/client";
 import controls from "../../components/Controls.module.css";
 import TopicPicker from "../topics/TopicPicker";
-import type { useTopics } from "../topics/topics";
+import type { useTopics } from "../topics/TopicsProvider";
 import {
   applyTextareaEdit,
   difficulties,

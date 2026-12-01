@@ -1,6 +1,6 @@
 import { For, Show, createUniqueId } from "solid-js";
 import TopicChoices from "../topics/TopicChoices";
-import type { useTopics } from "../topics/topics";
+import type { useTopics } from "../topics/TopicsProvider";
 import { metadata, readingLabel, topicLimit, type WordValues } from "./words";
 import styles from "./Vocabulary.module.css";
 

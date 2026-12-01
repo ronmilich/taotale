@@ -3,7 +3,7 @@ import { Show, createUniqueId } from "solid-js";
 import controls from "../../components/Controls.module.css";
 import TopicChoices from "./TopicChoices";
 import styles from "./Topics.module.css";
-import type { useTopics } from "./topics";
+import type { useTopics } from "./TopicsProvider";
 
 export default function TopicDropdown(props: {
   label: string;

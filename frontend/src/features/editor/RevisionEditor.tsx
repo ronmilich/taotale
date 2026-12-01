@@ -1,6 +1,14 @@
 import { Title } from "@solidjs/meta";
 import { useBeforeLeave, useNavigate, type BeforeLeaveEventArgs } from "@solidjs/router";
-import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import {
+  Errored,
+  Loading,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+} from "solid-js";
 import {
   ApiError,
   discardRevision,
@@ -11,6 +19,7 @@ import {
   publishRevision,
   type WorkingRevision,
 } from "../../api/client";
+import { refreshRequest, requestSignal } from "../../api/reactive";
 import controls from "../../components/Controls.module.css";
 import { clearPlaybackResume } from "../reader/playback";
 import AudioPanel from "./AudioPanel";
@@ -30,15 +39,52 @@ function speech(revision: Speech): Speech {
 }
 
 export default function RevisionEditor(props: { itemId: string }) {
+  const readerURL = () => `/items/${encodeURIComponent(props.itemId)}`;
+  const opened = createMemo(() => openRevision(props.itemId, requestSignal()), {
+    ssrSource: "client",
+  });
+  return (
+    <section class={styles.editor}>
+      <Title>Edit Text &amp; Voice · TaoTale</Title>
+      <header class={styles.header}>
+        <h1>Edit Text &amp; Voice</h1>
+        <div class={styles.actions}>
+          <a class={controls.secondary} href={`${readerURL()}/edit`}>
+            Back to Edit Article
+          </a>
+          <a class={controls.secondary} href={readerURL()}>
+            Back to Reader
+          </a>
+        </div>
+      </header>
+      <Errored
+        fallback={(error) => (
+          <>
+            <p role="alert">
+              {error instanceof ApiError ? error.message : "Could not open the working revision."}
+            </p>
+            <button type="button" class={controls.secondary} onClick={() => refreshRequest(opened)}>
+              Retry
+            </button>
+          </>
+        )}
+      >
+        <Loading fallback={<p role="status">Opening working revision…</p>}>
+          <Show when={opened()} keyed>
+            {(entry) => <RevisionForm itemId={props.itemId} initial={entry} />}
+          </Show>
+        </Loading>
+      </Errored>
+    </section>
+  );
+}
+
+function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
   const navigate = useNavigate();
   const readerURL = () => `/items/${encodeURIComponent(props.itemId)}`;
-  const [revision, setRevision] = createSignal<WorkingRevision | null>(null);
-  const [values, setValues] = createSignal<Speech>(
-    speech({ sourceText: "", voiceId: null, speakingRate: null }),
-  );
-  const [loadAttempt, setLoadAttempt] = createSignal(0);
+  const [revision, setRevision] = createSignal(() => props.initial);
+  const [values, setValues] = createSignal(() => speech(props.initial));
   const [busy, setBusy] = createSignal(false);
-  const [loadError, setLoadError] = createSignal("");
   const [message, setMessage] = createSignal("");
   const [saved, setSaved] = createSignal(false);
   const [needsReview, setNeedsReview] = createSignal(false);
@@ -92,23 +138,6 @@ export default function RevisionEditor(props: { itemId: string }) {
     setLatest(undefined);
     setMessage("");
   }
-
-  createEffect(loadAttempt, () => {
-    const controller = new AbortController();
-    setLoadError("");
-    openRevision(props.itemId, controller.signal).then(
-      (rev) => {
-        if (!controller.signal.aborted) confirm(rev);
-      },
-      (error) => {
-        if (!controller.signal.aborted)
-          setLoadError(
-            error instanceof ApiError ? error.message : "Could not open the working revision.",
-          );
-      },
-    );
-    return () => controller.abort();
-  });
 
   function mutationError(error: unknown, fallback: string) {
     if (error instanceof ApiError) {
@@ -268,157 +297,127 @@ export default function RevisionEditor(props: { itemId: string }) {
   }
 
   return (
-    <section class={styles.editor}>
-      <Title>Edit Text &amp; Voice · TaoTale</Title>
-      <header class={styles.header}>
-        <h1>Edit Text &amp; Voice</h1>
-        <div class={styles.actions}>
-          <a class={controls.secondary} href={`${readerURL()}/edit`}>
-            Back to Edit Article
-          </a>
-          <a class={controls.secondary} href={readerURL()}>
-            Back to Reader
-          </a>
-        </div>
-      </header>
-      <Show
-        when={revision()}
-        fallback={
-          <div class={styles.message}>
-            <Show when={loadError()} fallback={<p role="status">Opening working revision…</p>}>
-              <p role="alert">{loadError()}</p>
-              <button
-                type="button"
-                class={controls.secondary}
-                onClick={() => setLoadAttempt((n) => n + 1)}
-              >
-                Retry
-              </button>
+    <>
+      <form
+        class={styles.form}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <section class={styles.paper}>
+          <p class={styles.hint}>
+            Readers hear the published recording until you publish this revision.
+          </p>
+          <div class={styles.field}>
+            <label for="revision-source">Source text</label>
+            <textarea
+              id="revision-source"
+              class={styles.source}
+              value={values().sourceText}
+              disabled={busy() || Boolean(uncertainAsset())}
+              aria-invalid={sourceError() ? "true" : undefined}
+              aria-describedby="revision-source-length"
+              onInput={(event) => {
+                const sourceText = event.currentTarget.value;
+                setValues((current) => ({ ...current, sourceText }));
+                setSaved(false);
+              }}
+            />
+            <p id="revision-source-length" class={styles.count}>
+              {values().sourceText.length} / {textLimits.sourceText}
+            </p>
+            <Show when={sourceError()}>
+              <p class={styles.fieldError} role="alert">
+                {sourceError()}
+              </p>
             </Show>
           </div>
-        }
-      >
-        <form
-          class={styles.form}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <section class={styles.paper}>
-            <p class={styles.hint}>
-              Readers hear the published recording until you publish this revision.
-            </p>
-            <div class={styles.field}>
-              <label for="revision-source">Source text</label>
-              <textarea
-                id="revision-source"
-                class={styles.source}
-                value={values().sourceText}
-                disabled={busy() || Boolean(uncertainAsset())}
-                aria-invalid={sourceError() ? "true" : undefined}
-                aria-describedby="revision-source-length"
-                onInput={(event) => {
-                  const sourceText = event.currentTarget.value;
-                  setValues((current) => ({ ...current, sourceText }));
-                  setSaved(false);
-                }}
-              />
-              <p id="revision-source-length" class={styles.count}>
-                {values().sourceText.length} / {textLimits.sourceText}
-              </p>
-              <Show when={sourceError()}>
-                <p class={styles.fieldError} role="alert">
-                  {sourceError()}
-                </p>
-              </Show>
-            </div>
+        </section>
+        <AudioPanel audio={audio} saved changed={dirty()} disabled={blocked()} />
+        <Show when={message()}>
+          <p class={styles.alert} role="alert">
+            {message()}
+          </p>
+        </Show>
+        <Show when={needsReview()}>
+          <section class={styles.review}>
+            <h2>Review the latest revision</h2>
+            <Show
+              when={latest()}
+              fallback={
+                <button
+                  type="button"
+                  class={controls.secondary}
+                  disabled={busy()}
+                  onClick={() => void review()}
+                >
+                  Load latest version
+                </button>
+              }
+            >
+              {(current) => (
+                <>
+                  <p>
+                    <strong>Latest saved text</strong>
+                  </p>
+                  <p>{current().sourceText}</p>
+                  <p>
+                    Voice {current().voiceId ?? "Default"} · Speaking rate{" "}
+                    {current().speakingRate ?? 1}×
+                  </p>
+                  <div class={styles.actions}>
+                    <button
+                      type="button"
+                      class={controls.secondary}
+                      onClick={() => applyReview(false)}
+                    >
+                      Use Latest Version
+                    </button>
+                    <button
+                      type="button"
+                      class={controls.primary}
+                      onClick={() => applyReview(true)}
+                    >
+                      Keep My Edits
+                    </button>
+                  </div>
+                </>
+              )}
+            </Show>
           </section>
-          <AudioPanel audio={audio} saved changed={dirty()} disabled={blocked()} />
-          <Show when={message()}>
-            <p class={styles.alert} role="alert">
-              {message()}
-            </p>
-          </Show>
-          <Show when={needsReview()}>
-            <section class={styles.review}>
-              <h2>Review the latest revision</h2>
-              <Show
-                when={latest()}
-                fallback={
-                  <button
-                    type="button"
-                    class={controls.secondary}
-                    disabled={busy()}
-                    onClick={() => void review()}
-                  >
-                    Load latest version
-                  </button>
-                }
-              >
-                {(current) => (
-                  <>
-                    <p>
-                      <strong>Latest saved text</strong>
-                    </p>
-                    <p>{current().sourceText}</p>
-                    <p>
-                      Voice {current().voiceId ?? "Default"} · Speaking rate{" "}
-                      {current().speakingRate ?? 1}×
-                    </p>
-                    <div class={styles.actions}>
-                      <button
-                        type="button"
-                        class={controls.secondary}
-                        onClick={() => applyReview(false)}
-                      >
-                        Use Latest Version
-                      </button>
-                      <button
-                        type="button"
-                        class={controls.primary}
-                        onClick={() => applyReview(true)}
-                      >
-                        Keep My Edits
-                      </button>
-                    </div>
-                  </>
-                )}
-              </Show>
-            </section>
-          </Show>
-          <footer class={styles.footer}>
-            <p role="status" class={styles.saveStatus}>
-              {saved() && !dirty() ? "Revision saved" : ""}
-            </p>
-            <div class={styles.footerActions}>
-              <button
-                type="button"
-                class={controls.secondary}
-                disabled={blocked() || audio.submitting()}
-                onClick={() => setDiscarding(true)}
-              >
-                Discard Revision
-              </button>
-              <button
-                type="submit"
-                class={controls.secondary}
-                disabled={blocked() || audio.submitting() || !dirty() || Boolean(sourceError())}
-              >
-                Save Revision
-              </button>
-              <button
-                type="button"
-                class={controls.primary}
-                disabled={uncertainAsset() ? busy() : !canPublish()}
-                onClick={() => void publish()}
-              >
-                {uncertainAsset() ? "Check Publication" : "Publish Revision"}
-              </button>
-            </div>
-          </footer>
-        </form>
-      </Show>
+        </Show>
+        <footer class={styles.footer}>
+          <p role="status" class={styles.saveStatus}>
+            {saved() && !dirty() ? "Revision saved" : ""}
+          </p>
+          <div class={styles.footerActions}>
+            <button
+              type="button"
+              class={controls.secondary}
+              disabled={blocked() || audio.submitting()}
+              onClick={() => setDiscarding(true)}
+            >
+              Discard Revision
+            </button>
+            <button
+              type="submit"
+              class={controls.secondary}
+              disabled={blocked() || audio.submitting() || !dirty() || Boolean(sourceError())}
+            >
+              Save Revision
+            </button>
+            <button
+              type="button"
+              class={controls.primary}
+              disabled={uncertainAsset() ? busy() : !canPublish()}
+              onClick={() => void publish()}
+            >
+              {uncertainAsset() ? "Check Publication" : "Publish Revision"}
+            </button>
+          </div>
+        </footer>
+      </form>
       <dialog
         ref={leaveDialog}
         class={styles.dialog}
@@ -484,6 +483,6 @@ export default function RevisionEditor(props: { itemId: string }) {
           </button>
         </div>
       </dialog>
-    </section>
+    </>
   );
 }

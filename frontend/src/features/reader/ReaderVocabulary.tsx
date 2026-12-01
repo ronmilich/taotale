@@ -1,17 +1,17 @@
 import { LibraryBig, RefreshCw, Search, X } from "@lucide/solid";
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal } from "solid-js";
 import {
-  getItemVocabulary,
   patchVocabulary,
   syncItemVocabulary,
   type Item,
   type ItemVocabulary,
   type ItemVocabularyEntry,
+  type VocabularyStatus,
 } from "../../api/client";
 import controls from "../../components/Controls.module.css";
 import { usePreferences } from "../../preferences/Preferences";
-import { vocabularyDisplays, type VocabularyDisplay } from "../../preferences/storage";
-import type { useTopics } from "../topics/topics";
+import { vocabularyDisplays } from "../../preferences/storage";
+import type { useTopics } from "../topics/TopicsProvider";
 import styles from "../vocabulary/Vocabulary.module.css";
 import { otherStatus, statusLabel, useVocabularyChanges } from "../vocabulary/words";
 import CollectVocabulary from "./CollectVocabulary";
@@ -26,24 +26,23 @@ export default function ReaderVocabulary(props: {
   collection?: TranscriptSelection;
   closeCollection: () => void;
   topics: ReturnType<typeof useTopics>;
-  highlights: (view: ItemVocabulary | undefined, display: VocabularyDisplay) => void;
+  view?: ItemVocabulary;
+  loading: boolean;
+  failed: boolean;
+  reload: () => void;
+  confirmStatus: (id: string, status: VocabularyStatus) => void;
 }) {
   const preferences = usePreferences();
   const [search, setSearch] = createSignal("");
-  const [refresh, setRefresh] = createSignal(0);
-  const [view, setView] = createSignal<ItemVocabulary>();
-  const [loading, setLoading] = createSignal(false);
-  const [failed, setFailed] = createSignal(false);
   const [pending, setPending] = createSignal<string>();
   const [syncing, setSyncing] = createSignal(false);
   const display = () => preferences.reader().vocabularyDisplay;
   const broadcast = useVocabularyChanges((language) => {
-    if (language === props.item.languageCode) setRefresh((number) => number + 1);
+    if (language === props.item.languageCode) props.reload();
   });
   const supportsMatching = () => props.item.automaticVocabularyMatching === true;
-  const shouldLoad = createMemo(() => props.open || supportsMatching());
   const rows = createMemo(() =>
-    view()?.items.filter(
+    props.view?.items.filter(
       (entry) => entry.reference.manualLinked || (supportsMatching() && entry.reference.autoLinked),
     ),
   );
@@ -57,41 +56,8 @@ export default function ReaderVocabulary(props: {
     );
   });
 
-  createEffect(
-    () => [shouldLoad(), props.item.id, refresh()] as const,
-    ([enabled, itemId]) => {
-      if (!enabled) return;
-      const controller = new AbortController();
-      setLoading(true);
-      setFailed(false);
-      getItemVocabulary(
-        itemId,
-        AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
-      ).then(
-        (projection) => {
-          if (controller.signal.aborted) return;
-          setView(projection);
-          setLoading(false);
-        },
-        () => {
-          if (controller.signal.aborted) return;
-          setFailed(true);
-          setLoading(false);
-        },
-      );
-      return () => controller.abort();
-    },
-  );
-
-  createEffect(
-    () => [view(), display()] as const,
-    ([projection, filter]) => {
-      props.highlights(projection, filter);
-    },
-  );
-
   function changed() {
-    setRefresh((number) => number + 1);
+    props.reload();
     broadcast(props.item.languageCode);
   }
 
@@ -100,13 +66,7 @@ export default function ReaderVocabulary(props: {
     setPending(entry.id);
     try {
       const saved = await patchVocabulary(entry.id, { status: otherStatus(entry.status) });
-      setView(
-        (current) =>
-          current && {
-            ...current,
-            items: current.items.map((row) => (row.id === entry.id ? { ...row, ...saved } : row)),
-          },
-      );
+      props.confirmStatus(entry.id, saved.status);
       changed();
     } catch {
       // Keep the last confirmed status available for retry.
@@ -200,24 +160,20 @@ export default function ReaderVocabulary(props: {
             </For>
           </div>
           <div class={readerStyles.vocabularyContent}>
-            <Show when={loading() && !rows()}>
+            <Show when={props.loading && !rows()}>
               <p role="status">Loading linked words…</p>
             </Show>
-            <Show when={failed()}>
+            <Show when={props.failed}>
               <div class={styles.entryActions}>
                 <p role="alert" class={styles.error}>
                   Could not load linked words.
                 </p>
-                <button
-                  type="button"
-                  class={controls.secondary}
-                  onClick={() => setRefresh((number) => number + 1)}
-                >
+                <button type="button" class={controls.secondary} onClick={() => props.reload()}>
                   Retry words
                 </button>
               </div>
             </Show>
-            <Show when={!visible()?.length && rows() && !loading()}>
+            <Show when={!visible()?.length && rows() && !props.loading}>
               <p class={styles.muted}>
                 {rows()?.length
                   ? search().trim()

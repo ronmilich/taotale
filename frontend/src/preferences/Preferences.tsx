@@ -9,6 +9,7 @@ import {
   type ParentProps,
 } from "solid-js";
 import { apiGet, type LearningLanguage } from "../api/client";
+import { refreshRequest, requestSignal } from "../api/reactive";
 import {
   applyTheme,
   darkMedia,
@@ -52,9 +53,15 @@ export function PreferenceProvider(props: ParentProps) {
     "zh-CN": readSpeechPreference("zh-CN"),
     "ko-KR": readSpeechPreference("ko-KR"),
   });
-  const [languages, setLanguages] = createSignal<LearningLanguage[]>();
-  const [languageError, setLanguageError] = createSignal(false);
-  const [languageAttempt, setLanguageAttempt] = createSignal(0);
+  const catalog = createMemo(
+    () =>
+      apiGet("/languages", requestSignal()).then(
+        ({ items }) => items,
+        () => null,
+      ),
+    { loadingValue: undefined, ssrSource: "client" },
+  );
+  const languages = () => catalog() ?? undefined;
   const language = createMemo(() => {
     const preferred = preferredLanguage();
     const available = languages();
@@ -66,18 +73,6 @@ export function PreferenceProvider(props: ParentProps) {
   });
 
   createEffect(theme, (mode) => applyTheme(mode));
-  createEffect(languageAttempt, () => {
-    const controller = new AbortController();
-    apiGet("/languages", controller.signal).then(
-      (result) => {
-        if (!controller.signal.aborted) setLanguages(result.items);
-      },
-      () => {
-        if (!controller.signal.aborted) setLanguageError(true);
-      },
-    );
-    return () => controller.abort();
-  });
   onSettled(() => {
     const media = window.matchMedia?.(darkMedia);
     const onSystemChange = () => applyTheme(theme());
@@ -99,11 +94,8 @@ export function PreferenceProvider(props: ParentProps) {
       savePreference("language", code);
     },
     languages,
-    languageError,
-    retryLanguages() {
-      setLanguageError(false);
-      setLanguageAttempt((attempt) => attempt + 1);
-    },
+    languageError: () => catalog() === null,
+    retryLanguages: () => refreshRequest(catalog),
     playbackSpeed,
     changePlaybackSpeed(speed) {
       setPlaybackSpeed(speed);

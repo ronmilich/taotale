@@ -1,7 +1,7 @@
 import { For, Show, createUniqueId } from "solid-js";
 import controls from "../../components/Controls.module.css";
 import TopicDropdown from "../topics/TopicDropdown";
-import type { useTopics } from "../topics/topics";
+import type { useTopics } from "../topics/TopicsProvider";
 import { sorts } from "./query";
 import styles from "./Vocabulary.module.css";
 import { readingLabel, statusLabel, statuses, topicLimit } from "./words";

@@ -3,7 +3,7 @@ import controls from "../../components/Controls.module.css";
 import TopicChoices from "./TopicChoices";
 import TopicEditor from "./TopicEditor";
 import styles from "./Topics.module.css";
-import type { useTopics } from "./topics";
+import type { useTopics } from "./TopicsProvider";
 
 export default function TopicPicker(props: {
   topics: ReturnType<typeof useTopics>;
