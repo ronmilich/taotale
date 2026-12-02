@@ -38,7 +38,7 @@ test("creates, reloads, and continues a draft with exact source text", async ({
 
   await source.fill("𠀀".repeat(751));
   await expect(source).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText("1502 / 1500 UTF-16 units")).toBeVisible();
+  await expect(page.getByText("1,502 / 1,500")).toBeVisible();
   await save.click();
   await expect(page).toHaveURL(/\/create$/);
   expect(writes).toEqual([]);
@@ -47,14 +47,23 @@ test("creates, reloads, and continues a draft with exact source text", async ({
   await title.fill("First draft");
   await source.fill(exactSource);
   await page.getByLabel("Description").fill("A short description");
-  await page.getByLabel("Notes").fill("Draft notes");
+  const notes = page.getByLabel("Notes", { exact: true });
+  const notesToggle = page.locator("summary").filter({ hasText: "Private notes" });
+  await expect(notes).toBeHidden();
+  await notesToggle.click();
+  await notes.fill("Draft notes");
+  await notesToggle.click();
+  await expect(notes).toBeHidden();
+  await notesToggle.click();
+  await expect(notes).toHaveValue("Draft notes");
+  await expect(save).toBeInViewport();
   await page.getByLabel("Difficulty").selectOption("intermediate");
   const historyLength = await page.evaluate(() => history.length);
   await save.click();
   await expect(page).toHaveURL(/\/create\?draftId=[0-9a-f-]{36}$/);
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
   await expect(page.getByRole("heading", { name: "Edit draft" })).toBeVisible();
-  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
   const draftId = new URL(page.url()).searchParams.get("draftId");
   await page.reload();
@@ -64,10 +73,13 @@ test("creates, reloads, and continues a draft with exact source text", async ({
   await expect(page.getByLabel("Item language")).toHaveValue("Korean");
   await expect(page.getByLabel("Item language")).toHaveAttribute("readonly", "");
   await expect(page.getByLabel("Description")).toHaveValue("A short description");
-  await expect(page.getByLabel("Notes")).toHaveValue("Draft notes");
+  await expect(notesToggle).toContainText("Notes added");
+  await expect(notes).toBeHidden();
+  await notesToggle.click();
+  await expect(notes).toHaveValue("Draft notes");
   await expect(page.getByLabel("Difficulty")).toHaveValue("intermediate");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const textPanel = await page.getByRole("region", { name: "Article text" }).boundingBox();
+  const textPanel = await page.getByRole("region", { name: "Article content" }).boundingBox();
   const detailsPanel = await page.getByRole("region", { name: "Article details" }).boundingBox();
   if (!textPanel || !detailsPanel) throw new Error("The editor panels are missing.");
   if (page.viewportSize()!.width > 940) {
@@ -78,7 +90,7 @@ test("creates, reloads, and continues a draft with exact source text", async ({
 
   await source.fill(exactSource + "\n마지막 줄.");
   await save.click();
-  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   const saved = await request.get(`/api/v1/items/${draftId}`);
   expect(saved.ok()).toBe(true);
   expect(await saved.json()).toMatchObject({
@@ -204,7 +216,7 @@ test("reviews version conflicts and preserves exact existing line endings on edi
   });
 
   await save.click();
-  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   expect(await (await request.get(apiPath)).json()).toMatchObject({
     title: "My title",
     description: "Other description",

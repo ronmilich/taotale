@@ -1,4 +1,5 @@
-import { Show, createSignal } from "solid-js";
+import { Plus, Search } from "@lucide/solid";
+import { Show, createEffect, createMemo, createSignal } from "solid-js";
 import TopicChoices from "./TopicChoices";
 import TopicEditor from "./TopicEditor";
 import styles from "./Topics.module.css";
@@ -10,9 +11,25 @@ export default function TopicPicker(props: {
   change: (ids: string[]) => void;
 }) {
   const [creating, setCreating] = createSignal(false);
+  const [query, setQuery] = createSignal("");
+  const searchable = () => (props.topics.items()?.length ?? 0) > 12;
+  const choices = createMemo(() => {
+    const text = searchable() ? query().trim().toLowerCase() : "";
+    return props.topics.items()?.filter((topic) => topic.name.toLowerCase().includes(text));
+  });
+  let dialog!: HTMLDialogElement;
+  createEffect(creating, (open) => {
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  });
   return (
-    <fieldset class={["ui-fieldset ui-fieldset--outlined", styles.picker]}>
-      <legend class="ui-label">Topics</legend>
+    <section class={styles.picker} aria-labelledby="draft-topics">
+      <div class={styles.pickerHeader}>
+        <h3 class="ui-label" id="draft-topics">
+          Topics
+        </h3>
+        <p>{props.selected.length} / 10 selected</p>
+      </div>
       <Show when={props.topics.failed()}>
         <p role="alert">Could not load topics.</p>
         <button type="button" class="ui-button" onClick={() => void props.topics.reload()}>
@@ -22,35 +39,57 @@ export default function TopicPicker(props: {
       <Show when={!props.topics.items() && !props.topics.failed()}>
         <p role="status">Loading topics…</p>
       </Show>
+      <Show when={searchable()}>
+        <div class={["ui-search", styles.pickerSearch]}>
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search topics"
+            placeholder="Search topics"
+            value={query()}
+            onInput={(event) => setQuery(event.currentTarget.value)}
+          />
+        </div>
+        <Show when={!choices()?.length}>
+          <p role="status">No matching topics.</p>
+        </Show>
+      </Show>
       <TopicChoices
-        topics={props.topics.items()}
+        topics={choices()}
         selected={props.selected}
         change={props.change}
         limit={10}
+        chips
       />
-      <p>{props.selected.length} of 10 selected</p>
-      <Show
-        when={creating()}
-        fallback={
-          <button
-            type="button"
-            class="ui-button"
-            disabled={!props.topics.items() || props.selected.length >= 10}
-            onClick={() => setCreating(true)}
-          >
-            Create topic
-          </button>
-        }
+      <button
+        type="button"
+        class="ui-button ui-button--text ui-button--compact"
+        disabled={!props.topics.items() || props.selected.length >= 10}
+        onClick={() => setCreating(true)}
       >
-        <TopicEditor
-          cancel={() => setCreating(false)}
-          saved={(topic) => {
-            props.topics.save(topic);
-            if (props.selected.length < 10) props.change([...props.selected, topic.id]);
-            setCreating(false);
-          }}
-        />
-      </Show>
-    </fieldset>
+        <Plus size={15} aria-hidden="true" /> Create topic
+      </button>
+      <dialog
+        class="ui-dialog"
+        ref={dialog}
+        aria-label="Create topic"
+        onCancel={(event) => {
+          event.preventDefault();
+          setCreating(false);
+        }}
+      >
+        <Show when={creating()}>
+          <TopicEditor
+            cancel={() => setCreating(false)}
+            saved={(topic) => {
+              props.topics.save(topic);
+              if (props.selected.length < 10) props.change([...props.selected, topic.id]);
+              setQuery("");
+              setCreating(false);
+            }}
+          />
+        </Show>
+      </dialog>
+    </section>
   );
 }

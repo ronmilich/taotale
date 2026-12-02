@@ -79,6 +79,7 @@ test("edits and reviews published metadata while preserving the pinned recording
 
   const title = `Reviewed article ${crypto.randomUUID()}`;
   await titleField.fill(title);
+  await page.locator("summary").filter({ hasText: "Private notes" }).click();
   await page.getByLabel("Notes", { exact: true }).fill("Notes from the metadata editor");
   await page.getByLabel("Difficulty", { exact: true }).selectOption("advanced");
   await page.getByRole("checkbox", { name: topic.name, exact: true }).check();
@@ -107,7 +108,7 @@ test("edits and reviews published metadata while preserving the pinned recording
   const updatedDescription = `${description}\nReviewed in the metadata editor`;
   await descriptionField.fill(updatedDescription);
   await save.click();
-  await expect(page.getByText("Changes saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
   expect(patches).toHaveLength(2);
   expect(patches[1]).toEqual({

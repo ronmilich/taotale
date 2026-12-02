@@ -18,7 +18,7 @@ test("recovers an admitted generation with the same key and body and plays pinne
   expect(seeded.status()).toBe(201);
   const { id } = (await seeded.json()) as Item;
   const audio = await draftEditor(page, id);
-  const generate = audio.getByRole("button", { name: "Generate Audio" });
+  const generate = audio.getByRole("button", { name: /^(Generate|Regenerate) Audio$/ });
   await audio.getByLabel("Speaking rate").selectOption("0.75");
   await expect(generate).toBeDisabled();
   await page.getByRole("button", { name: "Save Draft", exact: true }).click();

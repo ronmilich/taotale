@@ -5,7 +5,7 @@ function selectCover(
   input: Locator,
   options: { width?: number; size?: number; invalid?: boolean } = {},
 ) {
-  return input.evaluate((input: HTMLInputElement, { width = 1, size, invalid }) => {
+  return input.evaluate((target, { width = 1, size, invalid }) => {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = 1;
@@ -14,8 +14,12 @@ function selectCover(
     if (!invalid) bytes.set(png);
     const transfer = new DataTransfer();
     transfer.items.add(new File([bytes], "cover.png", { type: "image/png" }));
-    input.files = transfer.files;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
+    if (target instanceof HTMLInputElement) {
+      target.files = transfer.files;
+      target.dispatchEvent(new Event("change", { bubbles: true }));
+    } else {
+      target.dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer: transfer }));
+    }
   }, options);
 }
 
@@ -30,7 +34,9 @@ test("checks cover limits, preserves a failed replacement, and displays the save
   const fileInput = page.getByLabel("Cover image", { exact: true });
   const preview = page.getByRole("img", { name: "Cover preview" });
   const save = page.getByRole("button", { name: "Save Draft", exact: true });
-  await selectCover(fileInput, { size: 5_242_880 });
+  const upload = page.getByRole("button", { name: /^Upload cover/ });
+  await expect(upload).toHaveCSS("min-height", "116px");
+  await selectCover(upload, { size: 1_000_000 });
   await expect(preview).toBeVisible();
   const original = (await preview.getAttribute("src"))!;
   await save.click();
@@ -46,10 +52,16 @@ test("checks cover limits, preserves a failed replacement, and displays the save
     if (request.method() === "POST" && request.url().endsWith("/api/v1/storage/images"))
       uploadAttempts++;
   });
-  await selectCover(fileInput, { size: 5_242_881 });
+  await selectCover(fileInput, { size: 1_000_001 });
   await expect(page.getByRole("alert")).toHaveText(
-    "Cover images must be 5 MiB (5,242,880 bytes) or smaller.",
+    "Cover images must be 1 MB (1,000,000 bytes) or smaller.",
   );
+  const oversized = await request.post("/api/v1/storage/images", {
+    headers: { "Content-Type": "image/png" },
+    data: Buffer.alloc(1_000_001),
+  });
+  expect(oversized.status()).toBe(413);
+  expect((await oversized.json()).error.code).toBe("IMAGE_TOO_LARGE");
   await selectCover(fileInput, { invalid: true });
   await expect(page.getByRole("alert")).toHaveText("Choose a JPEG, PNG or WebP image.");
   await selectCover(fileInput, { width: 4097 });
@@ -72,7 +84,7 @@ test("checks cover limits, preserves a failed replacement, and displays the save
   const replacement = (await preview.getAttribute("src"))!;
   expect(await savedCover()).toBe(original.split("/").at(-1));
   await save.click();
-  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   expect(await savedCover()).toBe(replacement.split("/").at(-1));
 
   await page.goto(`/library?languageCode=zh-CN&q=${encodeURIComponent(title)}`);
@@ -88,9 +100,9 @@ test("checks cover limits, preserves a failed replacement, and displays the save
   await expect(thumbnail).toHaveAttribute("hidden", "");
   await article.getByRole("link", { name: "Continue Editing" }).click();
   await page.getByRole("button", { name: "Remove cover" }).click();
-  await expect(page.getByText("No cover selected")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Upload cover/ })).toBeVisible();
   await save.click();
-  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   expect(await savedCover()).toBeNull();
 });
 

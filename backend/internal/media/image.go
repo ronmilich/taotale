@@ -14,7 +14,7 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
-const MaxCoverBytes = 5 * 1024 * 1024
+const MaxCoverBytes = 1_000_000
 const maxCoverDimension = 4096
 
 var (

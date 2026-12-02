@@ -17,7 +17,7 @@ test("revises a published article while its original recording stays available",
   await expect(page).toHaveURL(/draftId=/);
   await source.fill(originalSource);
   await page.getByRole("button", { name: "Save Draft", exact: true }).click();
-  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   const generate = page.getByRole("button", { name: "Generate Audio", exact: true });
   await expect(generate).toBeEnabled();
   await generate.click();

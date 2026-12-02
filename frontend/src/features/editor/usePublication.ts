@@ -36,21 +36,31 @@ export function usePublication(options: {
   const [message, setMessage] = createSignal("");
   const locked = () => pending() || Boolean(uncertain());
   const reason = createMemo(() => {
-    if (pending()) return "Publishing…";
+    if (pending()) return "Publishing article…";
     if (uncertain()) return "Recover the previous publication to confirm its outcome.";
     if (options.saving()) return "Waiting for your draft to finish saving.";
     if (options.coverUploading()) return "Waiting for the cover to finish uploading.";
     if (options.conflict()) return "Review the latest draft before publishing.";
     if (!options.values().title.trim() || !options.values().sourceText.trim())
       return "Add a title and source text before publishing.";
-    if (options.invalid()) return "Correct the highlighted fields before publishing.";
+    if (options.invalid()) return "Review the highlighted fields.";
     if (options.item() && options.synthesisChanged())
       return "Save your text, voice, and rate changes before publishing.";
     if (audio.needsRecovery() || audio.submitting())
       return "Confirm the audio request before publishing.";
-    if (audio.active()) return "Waiting for audio generation to finish.";
-    if (!audio.assetId() || (!options.item() && !audio.claimablePreview()))
-      return "Generate matching audio before publishing.";
+    if (audio.active()) return "Generating article audio…";
+    if (!audio.assetId() || (!options.item() && !audio.claimablePreview())) {
+      switch (audio.status()) {
+        case "OUTDATED":
+          return "Regenerate audio to match your changes.";
+        case "FAILED":
+          return "Audio generation failed. Retry to continue.";
+        case "EXPIRED":
+          return "The audio preview expired. Generate a new preview.";
+        default:
+          return "Generate audio to continue.";
+      }
+    }
     return "";
   });
 

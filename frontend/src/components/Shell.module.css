@@ -178,6 +178,11 @@
   padding-inline: var(--reader-gutter);
 }
 
+.main:has(> [data-article-editor]) {
+  max-width: none;
+  padding: 0;
+}
+
 .skip {
   position: absolute;
   z-index: 2;

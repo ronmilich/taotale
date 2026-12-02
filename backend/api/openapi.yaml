@@ -1103,7 +1103,7 @@ paths:
                 properties:
                   id: {type: string, format: uuid}
                   contentType: {type: string, enum: [image/jpeg, image/png, image/webp]}
-                  sizeBytes: {type: integer, minimum: 1, maximum: 5242880}
+                  sizeBytes: {type: integer, minimum: 1, maximum: 1000000}
                   width: {type: integer, minimum: 1, maximum: 4096}
                   height: {type: integer, minimum: 1, maximum: 4096}
                   expiresAt: {type: string, format: date-time}

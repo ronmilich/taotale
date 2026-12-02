@@ -5,6 +5,7 @@ import {
   type BeforeLeaveEventArgs,
 } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
+import { ArrowLeft, CircleCheck, CircleDot, LoaderCircle, Send } from "@lucide/solid";
 import {
   For,
   Show,
@@ -86,7 +87,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
     return draftUUID.test(publishedId) ? publishedId.toLowerCase() : invalidAddress;
   });
   const [saving, setSaving] = createSignal(false);
-  const [metadataSaved, setMetadataSaved] = createSignal(false);
+  const [savedThisSession, setSavedThisSession] = createSignal(false);
   const [coverUploading, setCoverUploading] = createSignal(false);
   const [showValidation, setShowValidation] = createSignal(false);
   const [saveError, setSaveError] = createSignal("");
@@ -253,7 +254,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
     if (id === locallyCreated?.id) return;
     reviewRequest?.abort();
     setCoverUploading(false);
-    setMetadataSaved(false);
+    setSavedThisSession(false);
     setShowValidation(false);
     setSaveError("");
     setConflict(null);
@@ -329,7 +330,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
 
     if (!item) locallyCreated = saved;
     confirmDraft(saved);
-    if (metadata()) setMetadataSaved(true);
+    setSavedThisSession(true);
     if (!item) {
       audio.reset();
       canonicalPath = `/create?draftId=${encodeURIComponent(saved.id)}`;
@@ -429,6 +430,15 @@ export default function DraftEditor(props: { publishedId?: string }) {
 
   const heading = () =>
     metadata() ? "Edit article" : requestedId() === null ? "New article" : "Edit draft";
+  const persistence = () => {
+    if (saving()) return { label: "Saving…", tone: "neutral" };
+    if (!draft.item) return { label: "Unsaved", tone: "accent" };
+    if (dirty()) return { label: "Unsaved changes", tone: "warning" };
+    if (savedThisSession()) return { label: "Saved", tone: "success" };
+    return metadata()
+      ? { label: "Published", tone: "success" }
+      : { label: "Draft", tone: "neutral" };
+  };
   const readerURL = () => `/items/${encodeURIComponent(props.publishedId ?? "")}`;
   const saveLabel = () => (metadata() ? "Save Changes" : "Save Draft");
   const savingLabel = () => (metadata() ? "Saving changes…" : "Saving draft…");
@@ -446,211 +456,251 @@ export default function DraftEditor(props: { publishedId?: string }) {
     const result = current();
     return result && "message" in result && !isPending(loaded) ? result : undefined;
   };
+  const hasEditor = () => {
+    const result = current();
+    return result && "item" in result;
+  };
 
   return (
-    <section class={styles.editor}>
+    <section class={styles.workspace} data-article-editor="">
       <Title>{heading()} · TaoTale</Title>
-      <header class={styles.header}>
-        <h1>{heading()}</h1>
-        <Show
-          when={metadata() && requestedId() !== invalidAddress}
-          fallback={
-            <a href="/library" class="ui-button">
-              Back to Library
-            </a>
-          }
-        >
-          <a href={readerURL()} class="ui-button">
-            Back to Reader
-          </a>
-        </Show>
-      </header>
-      <Show when={!current() || isPending(loaded)}>
-        <p role="status" class={styles.message}>
-          Loading {subject()}…
-        </p>
-      </Show>
-      <Show when={loadFailure()}>
-        {(failure) => (
-          <div class={styles.message}>
-            <p role="alert">{failure().message}</p>
-            <Show when={failure().retry}>
-              <button type="button" class="ui-button" onClick={() => refreshRequest(loaded)}>
-                Retry
-              </button>
-            </Show>
-          </div>
-        )}
-      </Show>
-      <Show
-        when={(() => {
-          const result = current();
-          return result && "item" in result;
-        })()}
-      >
-        <form
-          class={styles.form}
-          novalidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <DraftForm
-            values={draft.values}
-            errors={shownErrors()}
-            languages={preferences.languages()}
-            languageError={preferences.languageError()}
-            retryLanguages={preferences.retryLanguages}
-            saved={Boolean(draft.item)}
-            revisionHref={metadata() ? `${readerURL()}/edit?mode=revision` : undefined}
-            topics={topics}
-            saving={saving() || publication.locked()}
-            cover={
-              <CoverPicker
-                imageId={draft.values.coverImageId}
-                uploading={coverUploading()}
-                setUploading={setCoverUploading}
-                change={(id) => setField("coverImageId", id)}
-              />
-            }
-            audio={
-              <AudioPanel
-                audio={audio}
-                saved={Boolean(draft.item)}
-                changed={synthesisInputsChanged()}
-                disabled={saving() || Boolean(conflict()) || publication.locked()}
-              />
-            }
-            update={setField}
-          />
-          <Show when={saveError()}>
-            <p role="alert" class={styles.alert}>
-              {saveError()}
-            </p>
-          </Show>
-          <Show when={publication.message()}>
-            <p role="alert" class={styles.alert}>
-              {publication.message()}
-            </p>
-          </Show>
-          <Show when={conflict()}>
-            <section class={styles.review} aria-labelledby="draft-review">
-              <h2 id="draft-review">Review the latest {subject()}</h2>
-              <p role="alert">
-                This {subject()} changed since you opened it. Your edits are still here.
-              </p>
-              <Show
-                when={canReview()}
-                fallback={
-                  <div class={styles.reviewActions}>
-                    <Show
-                      when={(() => {
-                        const review = conflict();
-                        return review?.phase === "error" ? review.message : undefined;
-                      })()}
-                    >
-                      {(message) => <p role="alert">{message()}</p>}
+      <div class={styles.scrollArea} role="region" aria-label="Article editor" tabindex={0}>
+        <div class={styles.content}>
+          <header class={styles.header}>
+            <div>
+              <div class={styles.headerTitle}>
+                <h1>{heading()}</h1>
+                <Show when={hasEditor()}>
+                  <span
+                    class={["ui-badge", styles.stateBadge]}
+                    data-tone={persistence().tone}
+                    role="status"
+                  >
+                    <Show when={saving()}>
+                      <LoaderCircle class={styles.spinner} size={13} aria-hidden="true" />
                     </Show>
-                    <button
-                      type="button"
-                      class="ui-button"
-                      disabled={conflict()?.phase === "loading"}
-                      onClick={() => void reviewLatest()}
+                    {persistence().label}
+                  </span>
+                </Show>
+              </div>
+              <Show when={requestedId() === null && !metadata()}>
+                <p class={styles.subtitle}>Create reading material for your language library.</p>
+              </Show>
+            </div>
+            <Show
+              when={metadata() && requestedId() !== invalidAddress}
+              fallback={
+                <a href="/library" class="ui-button">
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  Back to Library
+                </a>
+              }
+            >
+              <a href={readerURL()} class="ui-button">
+                <ArrowLeft size={16} aria-hidden="true" />
+                Back to Reader
+              </a>
+            </Show>
+          </header>
+          <Show when={!current() || isPending(loaded)}>
+            <p role="status" class={styles.message}>
+              Loading {subject()}…
+            </p>
+          </Show>
+          <Show when={loadFailure()}>
+            {(failure) => (
+              <div class={styles.message}>
+                <p role="alert">{failure().message}</p>
+                <Show when={failure().retry}>
+                  <button type="button" class="ui-button" onClick={() => refreshRequest(loaded)}>
+                    Retry
+                  </button>
+                </Show>
+              </div>
+            )}
+          </Show>
+          <Show when={hasEditor()}>
+            <form
+              id="article-editor-form"
+              class={styles.form}
+              novalidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
+              <DraftForm
+                values={draft.values}
+                errors={shownErrors()}
+                languages={preferences.languages()}
+                languageError={preferences.languageError()}
+                retryLanguages={preferences.retryLanguages}
+                saved={Boolean(draft.item)}
+                revisionHref={metadata() ? `${readerURL()}/edit?mode=revision` : undefined}
+                topics={topics}
+                saving={saving() || publication.locked()}
+                cover={
+                  <CoverPicker
+                    imageId={draft.values.coverImageId}
+                    disabled={saving() || publication.locked()}
+                    uploading={coverUploading()}
+                    setUploading={setCoverUploading}
+                    change={(id) => setField("coverImageId", id)}
+                  />
+                }
+                audio={
+                  <AudioPanel
+                    audio={audio}
+                    saved={Boolean(draft.item)}
+                    changed={synthesisInputsChanged()}
+                    disabled={saving() || Boolean(conflict()) || publication.locked()}
+                  />
+                }
+                update={setField}
+              />
+              <Show when={saveError()}>
+                <p role="alert" class={styles.alert}>
+                  {saveError()}
+                </p>
+              </Show>
+              <Show when={publication.message()}>
+                <p role="alert" class={styles.alert}>
+                  {publication.message()}
+                </p>
+              </Show>
+              <Show when={conflict()}>
+                <section class={styles.review} aria-labelledby="draft-review">
+                  <h2 id="draft-review">Review the latest {subject()}</h2>
+                  <p role="alert">
+                    This {subject()} changed since you opened it. Your edits are still here.
+                  </p>
+                  <Show
+                    when={canReview()}
+                    fallback={
+                      <div class={styles.reviewActions}>
+                        <Show
+                          when={(() => {
+                            const review = conflict();
+                            return review?.phase === "error" ? review.message : undefined;
+                          })()}
+                        >
+                          {(message) => <p role="alert">{message()}</p>}
+                        </Show>
+                        <button
+                          type="button"
+                          class="ui-button"
+                          disabled={conflict()?.phase === "loading"}
+                          onClick={() => void reviewLatest()}
+                        >
+                          {conflict()?.phase === "loading"
+                            ? "Loading latest version…"
+                            : "Load latest version"}
+                        </button>
+                      </div>
+                    }
+                  >
+                    <Show
+                      when={changedFields().length}
+                      fallback={<p>The editable fields match the version you opened.</p>}
                     >
-                      {conflict()?.phase === "loading"
-                        ? "Loading latest version…"
-                        : "Load latest version"}
-                    </button>
-                  </div>
+                      <For each={changedFields()}>
+                        {({ id, label }) => (
+                          <div class={styles.comparison}>
+                            <h3>{label}</h3>
+                            <dl>
+                              <div>
+                                <dt>Latest saved</dt>
+                                <dd>{fieldText(id, reviewValues()?.[id], topics.items())}</dd>
+                              </div>
+                              <div>
+                                <dt>{metadata() ? "Your edits" : "Your draft"}</dt>
+                                <dd>{fieldText(id, draft.values[id], topics.items())}</dd>
+                              </div>
+                            </dl>
+                          </div>
+                        )}
+                      </For>
+                    </Show>
+                    <p>
+                      Keeping your edits applies them to the latest version. Review and save when
+                      ready.
+                    </p>
+                    <div class={styles.actions}>
+                      <button
+                        type="button"
+                        class="ui-button"
+                        disabled={coverUploading()}
+                        onClick={() => applyReview(false)}
+                      >
+                        Use latest version
+                      </button>
+                      <button
+                        type="button"
+                        class="ui-button ui-button--primary"
+                        disabled={coverUploading()}
+                        onClick={() => applyReview(true)}
+                      >
+                        Keep my edits
+                      </button>
+                    </div>
+                  </Show>
+                </section>
+              </Show>
+            </form>
+          </Show>
+        </div>
+      </div>
+      <Show when={hasEditor()}>
+        <footer class={styles.actionBar}>
+          <div class={styles.actionBarInner}>
+            <div class={styles.readiness} aria-live="polite" aria-atomic="true">
+              <Show
+                when={!metadata()}
+                fallback={
+                  <p>
+                    <strong>
+                      {conflict()
+                        ? "Review required"
+                        : dirty()
+                          ? "Save your changes"
+                          : "Article metadata"}
+                    </strong>
+                  </p>
                 }
               >
-                <Show
-                  when={changedFields().length}
-                  fallback={<p>The editable fields match the version you opened.</p>}
+                <div
+                  class={styles.readinessTitle}
+                  data-ready={!publication.reason() ? "true" : undefined}
                 >
-                  <For each={changedFields()}>
-                    {({ id, label }) => (
-                      <div class={styles.comparison}>
-                        <h3>{label}</h3>
-                        <dl>
-                          <div>
-                            <dt>Latest saved</dt>
-                            <dd>{fieldText(id, reviewValues()?.[id], topics.items())}</dd>
-                          </div>
-                          <div>
-                            <dt>{metadata() ? "Your edits" : "Your draft"}</dt>
-                            <dd>{fieldText(id, draft.values[id], topics.items())}</dd>
-                          </div>
-                        </dl>
-                      </div>
-                    )}
-                  </For>
-                </Show>
-                <p>
-                  Keeping your edits applies them to the latest version. Review and save when ready.
-                </p>
-                <div class={styles.actions}>
-                  <button
-                    type="button"
-                    class="ui-button"
-                    disabled={coverUploading()}
-                    onClick={() => applyReview(false)}
+                  <Show
+                    when={!publication.reason()}
+                    fallback={<CircleDot size={16} aria-hidden="true" />}
                   >
-                    Use latest version
-                  </button>
-                  <button
-                    type="button"
-                    class="ui-button ui-button--primary"
-                    disabled={coverUploading()}
-                    onClick={() => applyReview(true)}
-                  >
-                    Keep my edits
-                  </button>
+                    <CircleCheck size={16} aria-hidden="true" />
+                  </Show>
+                  <strong>
+                    {publication.pending()
+                      ? "Publishing article…"
+                      : publication.reason()
+                        ? "Not ready to publish"
+                        : "Ready to publish"}
+                  </strong>
                 </div>
+                <p id="publish-reason" class={styles.hint}>
+                  {publication.pending()
+                    ? ""
+                    : publication.reason() || "Article content and audio are ready."}
+                </p>
               </Show>
-            </section>
-          </Show>
-          <footer class={styles.footer}>
-            <div aria-live="polite" class={styles.saveStatus}>
-              {saving()
-                ? savingLabel()
-                : dirty()
-                  ? "Unsaved changes"
-                  : metadata()
-                    ? metadataSaved()
-                      ? "Changes saved"
-                      : ""
-                    : draft.item
-                      ? "Draft saved"
-                      : ""}
               <Show when={synthesisInputsChanged() && draft.item?.audioStatus === "READY"}>
                 <p>Saving these text changes will make the current audio outdated.</p>
               </Show>
             </div>
             <div class={styles.footerActions}>
-              <Show when={!metadata()}>
-                <Show when={publication.reason()}>
-                  <p id="publish-reason" class={styles.hint}>
-                    {publication.reason()}
-                  </p>
-                </Show>
-                <button
-                  type="button"
-                  class="ui-button"
-                  disabled={
-                    publication.pending() ||
-                    (Boolean(publication.reason()) && !publication.uncertain())
-                  }
-                  aria-describedby={publication.reason() ? "publish-reason" : undefined}
-                  onClick={() => void publication.submit()}
-                >
-                  {publication.uncertain() ? "Recover publication" : "Publish to Library"}
-                </button>
-              </Show>
               <button
                 type="submit"
-                class="ui-button ui-button--primary"
+                form="article-editor-form"
+                class={["ui-button", { "ui-button--primary": metadata() }]}
                 disabled={
                   saving() ||
                   coverUploading() ||
@@ -662,9 +712,24 @@ export default function DraftEditor(props: { publishedId?: string }) {
               >
                 {saveLabel()}
               </button>
+              <Show when={!metadata()}>
+                <button
+                  type="button"
+                  class="ui-button ui-button--primary"
+                  disabled={
+                    publication.pending() ||
+                    (Boolean(publication.reason()) && !publication.uncertain())
+                  }
+                  aria-describedby={publication.reason() ? "publish-reason" : undefined}
+                  onClick={() => void publication.submit()}
+                >
+                  <Send size={15} aria-hidden="true" />
+                  {publication.uncertain() ? "Recover publication" : "Publish to Library"}
+                </button>
+              </Show>
             </div>
-          </footer>
-        </form>
+          </div>
+        </footer>
       </Show>
       <dialog
         class={["ui-dialog", styles.dialog]}

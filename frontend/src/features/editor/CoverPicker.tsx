@@ -1,8 +1,9 @@
+import { ImagePlus, RefreshCw, X } from "@lucide/solid";
 import { Show, createSignal, onCleanup } from "solid-js";
 import { ApiError, coverURL, uploadCover } from "../../api/client";
 import styles from "./DraftEditor.module.css";
 
-const maxCoverBytes = 5 * 1024 * 1024;
+const maxCoverBytes = 1_000_000;
 const maxCoverDimension = 4096;
 const formats = "Choose a JPEG, PNG or WebP image.";
 
@@ -29,6 +30,7 @@ async function coverDimensions(file: File, contentType: string) {
 
 export default function CoverPicker(props: {
   imageId: string | null;
+  disabled: boolean;
   uploading: boolean;
   setUploading: (uploading: boolean) => void;
   change: (id: string | null) => void;
@@ -36,15 +38,18 @@ export default function CoverPicker(props: {
   const [error, setError] = createSignal("");
   const [retryFile, setRetryFile] = createSignal<File>();
   const [failedImage, setFailedImage] = createSignal<string>();
+  const [dragging, setDragging] = createSignal(false);
+  const busy = () => props.disabled || props.uploading;
+  let picker!: HTMLInputElement;
   let upload: AbortController | undefined;
   onCleanup(() => upload?.abort());
 
   async function select(file: File) {
-    if (upload) return;
+    if (upload || props.disabled) return;
     setError("");
     setRetryFile(undefined);
     if (file.size > maxCoverBytes) {
-      setError("Cover images must be 5 MiB (5,242,880 bytes) or smaller.");
+      setError("Cover images must be 1 MB (1,000,000 bytes) or smaller.");
       return;
     }
 
@@ -86,23 +91,14 @@ export default function CoverPicker(props: {
       <label class="ui-label ui-label--strong" for="draft-coverImageId">
         Cover image
       </label>
-      <div class={styles.coverPreview}>
-        <Show
-          when={props.imageId === failedImage() ? undefined : props.imageId}
-          keyed
-          fallback={<span>{props.imageId ? "Cover unavailable" : "No cover selected"}</span>}
-        >
-          {(id) => (
-            <img src={coverURL(id)} alt="Cover preview" onError={() => setFailedImage(id)} />
-          )}
-        </Show>
-      </div>
       <input
-        class="ui-input ui-input--roomy"
+        ref={picker}
+        class={styles.coverInput}
         id="draft-coverImageId"
         type="file"
+        tabindex={-1}
         accept="image/jpeg,image/png,image/webp"
-        disabled={props.uploading}
+        disabled={busy()}
         aria-invalid={error() ? "true" : undefined}
         aria-describedby={error() ? "cover-limits cover-error" : "cover-limits"}
         onChange={(event) => {
@@ -112,8 +108,60 @@ export default function CoverPicker(props: {
           if (file) void select(file);
         }}
       />
+      <div
+        class={styles.coverDrop}
+        data-dragging={dragging() ? "true" : undefined}
+        onDragOver={(event) => {
+          if (!event.dataTransfer?.types.includes("Files")) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = busy() ? "none" : "copy";
+          if (!busy()) setDragging(true);
+        }}
+        onDragLeave={(event) => {
+          if (
+            !(
+              event.relatedTarget instanceof Node &&
+              event.currentTarget.contains(event.relatedTarget)
+            )
+          )
+            setDragging(false);
+        }}
+        onDrop={(event) => {
+          if (!event.dataTransfer?.types.includes("Files")) return;
+          event.preventDefault();
+          setDragging(false);
+          if (busy()) return;
+          const files = event.dataTransfer.files;
+          if (files.length === 1) void select(files[0]);
+          else setError("Drop one cover image at a time.");
+        }}
+      >
+        <Show
+          when={props.imageId === failedImage() ? undefined : props.imageId}
+          keyed
+          fallback={
+            <button
+              type="button"
+              class={["ui-button ui-button--quiet", styles.coverUpload]}
+              disabled={busy()}
+              aria-describedby="cover-limits"
+              onClick={() => picker.click()}
+            >
+              <ImagePlus size={23} aria-hidden="true" />
+              <span>{props.imageId ? "Replace unavailable cover" : "Upload cover"}</span>
+              <small>or drag and drop</small>
+            </button>
+          }
+        >
+          {(id) => (
+            <div class={styles.coverPreview}>
+              <img src={coverURL(id)} alt="Cover preview" onError={() => setFailedImage(id)} />
+            </div>
+          )}
+        </Show>
+      </div>
       <p id="cover-limits" class={styles.hint}>
-        JPEG, PNG or WebP. Up to 5 MiB and 4096 × 4096 pixels.
+        JPEG, PNG or WebP · Max 1 MB
       </p>
       <Show when={props.uploading}>
         <p role="status">Checking and uploading cover…</p>
@@ -126,22 +174,38 @@ export default function CoverPicker(props: {
       <div class={styles.coverActions}>
         <Show when={retryFile()} keyed>
           {(file) => (
-            <button type="button" class="ui-button" onClick={() => void select(file)}>
+            <button
+              type="button"
+              class="ui-button ui-button--compact"
+              disabled={busy()}
+              onClick={() => void select(file)}
+            >
               Retry cover upload
             </button>
           )}
         </Show>
         <Show when={props.imageId}>
+          <Show when={props.imageId !== failedImage()}>
+            <button
+              type="button"
+              class="ui-button ui-button--compact"
+              disabled={busy()}
+              onClick={() => picker.click()}
+            >
+              <RefreshCw size={14} aria-hidden="true" /> Replace cover
+            </button>
+          </Show>
           <button
             type="button"
-            class="ui-button"
-            disabled={props.uploading}
+            class="ui-button ui-button--text ui-button--danger ui-button--compact"
+            disabled={busy()}
             onClick={() => {
               setError("");
               setRetryFile(undefined);
               props.change(null);
             }}
           >
+            <X size={15} aria-hidden="true" />
             Remove cover
           </button>
         </Show>

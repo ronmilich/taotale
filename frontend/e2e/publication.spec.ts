@@ -17,7 +17,7 @@ test("publishes a saved draft with its reviewed audio and replaces the editor in
   await page.getByRole("button", { name: "Save Draft", exact: true }).click();
   await expect(page).toHaveURL(/\/create\?draftId=/);
   const id = new URL(page.url()).searchParams.get("draftId");
-  await expect(publish).toHaveAccessibleDescription("Generate matching audio before publishing.");
+  await expect(publish).toHaveAccessibleDescription("Generate audio to continue.");
   await page.getByRole("button", { name: "Generate Audio" }).click();
   await expect(publish).toBeEnabled();
   const player = page.locator("audio");

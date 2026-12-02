@@ -148,12 +148,19 @@ test("creates, assigns, renames, recolors and deletes a topic shared across lang
   await page.getByLabel("Topic name").fill(name);
   await page.getByRole("radio", { name: "Sage" }).check();
   await page.getByRole("button", { name: "Save topic" }).click();
-  await expect(page.getByRole("checkbox", { name, exact: true })).toBeChecked();
+  const topic = page.getByRole("checkbox", { name, exact: true });
+  await expect(topic).toBeChecked();
+  const chip = page.getByText(name, { exact: true });
+  const sage = test.info().project.name === "tablet" ? "rgb(41, 76, 63)" : "rgb(225, 240, 233)";
+  await expect(chip).toHaveCSS("background-color", sage);
+  await topic.uncheck();
+  await expect(chip).toHaveCSS("background-color", sage);
+  await topic.check();
   await page.getByRole("button", { name: "Save Draft", exact: true }).click();
   await expect(page).toHaveURL(/draftId=/);
   const chineseID = new URL(page.url()).searchParams.get("draftId");
 
-  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Vocabulary", exact: true }).click();
   await page.getByRole("button", { name: "Topics", exact: true }).click();
   await expect(page.getByRole("checkbox", { name, exact: true })).toBeVisible();

@@ -74,5 +74,5 @@ func registerImages(router *gin.Engine, store *persistence.Library) {
 }
 
 func coverTooLarge(c *gin.Context) {
-	fail(c, http.StatusRequestEntityTooLarge, "IMAGE_TOO_LARGE", "Cover images must be 5 MiB (5,242,880 bytes) or smaller.")
+	fail(c, http.StatusRequestEntityTooLarge, "IMAGE_TOO_LARGE", "Cover images must be 1 MB (1,000,000 bytes) or smaller.")
 }

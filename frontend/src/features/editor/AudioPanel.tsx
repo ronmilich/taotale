@@ -1,3 +1,4 @@
+import { AudioLines, LoaderCircle, RefreshCw, Volume2 } from "@lucide/solid";
 import { For, Show } from "solid-js";
 import AudioPlayer from "../../components/AudioPlayer";
 import type { SpeechRate } from "../../preferences/storage";
@@ -13,10 +14,45 @@ export default function AudioPanel(props: {
   const selectedVoice = () => props.audio.selection()?.voice.voiceId ?? "";
   const selectedRate = () => props.audio.selection()?.rate;
   const unavailableVoice = () => props.audio.voices()?.length && !selectedVoice();
+  const status = () => props.audio.status();
+  const working = () => props.audio.submitting() || props.audio.active();
+  const tone = () => {
+    switch (status()) {
+      case "READY":
+        return "success";
+      case "FAILED":
+        return "danger";
+      case "OUTDATED":
+      case "EXPIRED":
+        return "warning";
+      default:
+        return "neutral";
+    }
+  };
+  const regenerate = () => status() === "READY" || status() === "OUTDATED";
+  const generationLabel = () => {
+    if (regenerate()) return "Regenerate Audio";
+    if (status() === "FAILED") return "Retry Audio";
+    if (status() === "EXPIRED") return "Generate New Preview";
+    return props.saved ? "Generate Audio" : "Generate Preview";
+  };
 
   return (
-    <section class={styles.paper} aria-labelledby="draft-audio">
-      <h2 id="draft-audio">Audio</h2>
+    <section class={[styles.paper, styles.audio]} aria-labelledby="draft-audio">
+      <div class={styles.panelHeader}>
+        <h2 class={styles.panelTitle} id="draft-audio">
+          <span class={styles.audioIcon}>
+            <Volume2 size={18} aria-hidden="true" />
+          </span>{" "}
+          Audio
+        </h2>
+        <p role="status" class={["ui-badge", styles.stateBadge]} data-tone={tone()}>
+          <Show when={working()}>
+            <LoaderCircle class={styles.spinner} size={13} aria-hidden="true" />
+          </Show>
+          {props.audio.submitting() ? "Submitting…" : audioStatusLabel[status()]}
+        </p>
+      </div>
       <div class={styles.speechFields}>
         <div class="ui-field ui-field--spaced">
           <label class="ui-label ui-label--strong" for="draft-voiceId">
@@ -83,18 +119,30 @@ export default function AudioPanel(props: {
       <Show when={unavailableVoice()}>
         <p class={styles.hint}>Choose an available voice to replace the saved voice.</p>
       </Show>
+      <Show when={props.audio.media()?.src} keyed>
+        {(src) => <AudioPlayer src={src} download={props.audio.media()!.download} />}
+      </Show>
       <div class={styles.audioActions}>
         <button
           type="button"
-          class="ui-button ui-button--primary"
+          class={["ui-button", styles.audioGenerate]}
           disabled={!props.audio.canGenerate()}
           onClick={() => props.audio.generate()}
         >
-          {props.saved ? "Generate Audio" : "Generate Preview"}
+          <Show when={regenerate()} fallback={<AudioLines size={16} aria-hidden="true" />}>
+            <RefreshCw size={16} aria-hidden="true" />
+          </Show>
+          {generationLabel()}
         </button>
-        <p role="status" class={styles.audioStatus}>
-          {props.audio.submitting() ? "Submitting…" : audioStatusLabel[props.audio.status()]}
-        </p>
+        <Show when={status() === "READY"}>
+          <p class={styles.hint}>Audio matches current source text.</p>
+        </Show>
+        <Show when={status() === "NOT_GENERATED" && props.audio.inputs()?.sourceText.trim() === ""}>
+          <p class={styles.hint}>Enter source text to generate audio.</p>
+        </Show>
+        <Show when={!props.saved && status() === "OUTDATED"}>
+          <p class={styles.hint}>Regenerate the preview to match your changes.</p>
+        </Show>
       </div>
       <Show when={!props.saved}>
         <p class={styles.hint}>Temporary previews expire after 24 hours.</p>
@@ -136,9 +184,6 @@ export default function AudioPanel(props: {
             Check audio status
           </button>
         </div>
-      </Show>
-      <Show when={props.audio.media()?.src} keyed>
-        {(src) => <AudioPlayer src={src} download={props.audio.media()!.download} />}
       </Show>
     </section>
   );
