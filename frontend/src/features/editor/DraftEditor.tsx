@@ -27,7 +27,6 @@ import {
   type Topic,
 } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
-import controls from "../../components/Controls.module.css";
 import { usePreferences } from "../../preferences/Preferences";
 import { useTopics } from "../topics/TopicsProvider";
 import AudioPanel from "./AudioPanel";
@@ -456,12 +455,12 @@ export default function DraftEditor(props: { publishedId?: string }) {
         <Show
           when={metadata() && requestedId() !== invalidAddress}
           fallback={
-            <a href="/library" class={controls.secondary}>
+            <a href="/library" class="ui-button">
               Back to Library
             </a>
           }
         >
-          <a href={readerURL()} class={controls.secondary}>
+          <a href={readerURL()} class="ui-button">
             Back to Reader
           </a>
         </Show>
@@ -476,11 +475,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
           <div class={styles.message}>
             <p role="alert">{failure().message}</p>
             <Show when={failure().retry}>
-              <button
-                type="button"
-                class={controls.secondary}
-                onClick={() => refreshRequest(loaded)}
-              >
+              <button type="button" class="ui-button" onClick={() => refreshRequest(loaded)}>
                 Retry
               </button>
             </Show>
@@ -559,7 +554,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
                     </Show>
                     <button
                       type="button"
-                      class={controls.secondary}
+                      class="ui-button"
                       disabled={conflict()?.phase === "loading"}
                       onClick={() => void reviewLatest()}
                     >
@@ -598,7 +593,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
                 <div class={styles.actions}>
                   <button
                     type="button"
-                    class={controls.secondary}
+                    class="ui-button"
                     disabled={coverUploading()}
                     onClick={() => applyReview(false)}
                   >
@@ -606,7 +601,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
                   </button>
                   <button
                     type="button"
-                    class={controls.primary}
+                    class="ui-button ui-button--primary"
                     disabled={coverUploading()}
                     onClick={() => applyReview(true)}
                   >
@@ -642,7 +637,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
                 </Show>
                 <button
                   type="button"
-                  class={controls.secondary}
+                  class="ui-button"
                   disabled={
                     publication.pending() ||
                     (Boolean(publication.reason()) && !publication.uncertain())
@@ -655,7 +650,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
               </Show>
               <button
                 type="submit"
-                class={controls.primary}
+                class="ui-button ui-button--primary"
                 disabled={
                   saving() ||
                   coverUploading() ||
@@ -672,7 +667,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
         </form>
       </Show>
       <dialog
-        class={styles.dialog}
+        class={["ui-dialog", styles.dialog]}
         ref={leaveDialog}
         aria-labelledby="draft-leave-heading"
         aria-describedby="draft-leave-description"
@@ -688,24 +683,19 @@ export default function DraftEditor(props: { publishedId?: string }) {
         <div class={styles.actions}>
           <button
             type="button"
-            class={controls.secondary}
+            class="ui-button"
             autofocus
             disabled={saving()}
             onClick={() => setLeaveRequest(undefined)}
           >
             Stay
           </button>
-          <button
-            type="button"
-            class={controls.secondary}
-            disabled={saving()}
-            onClick={discardAndLeave}
-          >
+          <button type="button" class="ui-button" disabled={saving()} onClick={discardAndLeave}>
             Leave Without Saving
           </button>
           <button
             type="button"
-            class={controls.primary}
+            class="ui-button ui-button--primary"
             disabled={saving() || coverUploading() || audio.submitting() || Boolean(conflict())}
             onClick={() => void saveAndLeave()}
           >

@@ -1,7 +1,6 @@
 import { Search } from "@lucide/solid";
 import { For, Show, createUniqueId } from "solid-js";
 import type { VocabularyStats, VocabularyStatus } from "../../api/client";
-import controls from "../../components/Controls.module.css";
 import TopicDropdown from "../topics/TopicDropdown";
 import type { useTopics } from "../topics/TopicsProvider";
 import { sorts } from "./query";
@@ -23,6 +22,7 @@ export function VocabularyStatusFilters(props: {
           {(status) => (
             <button
               type="button"
+              class="ui-button ui-button--quiet"
               aria-pressed={status === (props.status ?? "") ? "true" : "false"}
               onClick={() => props.change(status)}
             >
@@ -58,7 +58,7 @@ export default function VocabularyFilters(props: {
   const selectedTopics = () => props.filters.get("topics")?.split(",") ?? [];
   return (
     <div class={styles.filters}>
-      <div class={styles.search}>
+      <div class={["ui-search", styles.search]}>
         <Search size={17} aria-hidden="true" />
         <input
           aria-label="Search vocabulary"
@@ -79,6 +79,7 @@ export default function VocabularyFilters(props: {
         change={(ids) => props.change("topics", ids.join(","))}
       />
       <select
+        class="ui-select"
         id={`${id}-sort`}
         aria-label="Sort by"
         value={props.filters.get("sort") ?? ""}
@@ -96,7 +97,7 @@ export default function VocabularyFilters(props: {
         </For>
       </select>
       <Show when={props.filters.size || props.search}>
-        <button type="button" class={controls.secondary} onClick={() => props.clear()}>
+        <button type="button" class="ui-button" onClick={() => props.clear()}>
           Clear filters
         </button>
       </Show>

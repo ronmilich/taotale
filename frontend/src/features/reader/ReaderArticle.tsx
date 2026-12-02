@@ -26,7 +26,6 @@ import {
   type VocabularyStatus,
 } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
-import controls from "../../components/Controls.module.css";
 import { usePreferences } from "../../preferences/Preferences";
 import type { Language } from "../../preferences/storage";
 import TopicChip from "../topics/TopicChip";
@@ -360,7 +359,10 @@ export default function ReaderArticle(props: {
                   <button
                     ref={vocabularyButton}
                     type="button"
-                    class={styles.icon}
+                    class={[
+                      "ui-button ui-button--quiet ui-button--toggle ui-button--icon",
+                      styles.icon,
+                    ]}
                     aria-label="Article vocabulary"
                     title="Article vocabulary"
                     aria-expanded={vocabularyOpen() ? "true" : "false"}
@@ -468,7 +470,7 @@ export default function ReaderArticle(props: {
                 >
                   <button
                     type="button"
-                    class={styles.selectionAction}
+                    class={["ui-button ui-button--compact", styles.selectionAction]}
                     aria-label="Add word to vocabulary"
                     onPointerDown={(event) => {
                       if (event.button === 0) event.preventDefault();
@@ -537,7 +539,7 @@ export default function ReaderArticle(props: {
                   <p role="status">Audio unavailable. You can keep reading.</p>
                   <button
                     type="button"
-                    class={controls.secondary}
+                    class="ui-button"
                     disabled={props.loading}
                     onClick={() => props.retry?.()}
                   >

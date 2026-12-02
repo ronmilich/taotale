@@ -1,7 +1,6 @@
 import { useBeforeLeave, type BeforeLeaveEventArgs } from "@solidjs/router";
 import { Show, createEffect, createSignal } from "solid-js";
 import { ApiError, getItem, patchItem, type Item } from "../../api/client";
-import controls from "../../components/Controls.module.css";
 import { useFavorite } from "../library/useFavorite";
 import styles from "./ReaderArticle.module.css";
 
@@ -11,7 +10,7 @@ export default function ReaderActions(props: { item: Item; download?: string }) 
   return (
     <>
       <a
-        class={styles.icon}
+        class={["ui-button ui-button--quiet ui-button--toggle ui-button--icon", styles.icon]}
         href={`/items/${encodeURIComponent(props.item.id)}/edit`}
         aria-label="Edit article"
         title="Edit article"
@@ -20,7 +19,7 @@ export default function ReaderActions(props: { item: Item; download?: string }) 
       </a>
       <button
         type="button"
-        class={styles.icon}
+        class={["ui-button ui-button--quiet ui-button--toggle ui-button--icon", styles.icon]}
         aria-label={favorite() ? "Remove from Favorites" : "Favorite"}
         title={favorite() ? "Remove from Favorites" : "Favorite"}
         aria-pressed={favorite() ? "true" : "false"}
@@ -33,7 +32,7 @@ export default function ReaderActions(props: { item: Item; download?: string }) 
       <Show when={props.download}>
         {(href) => (
           <a
-            class={styles.icon}
+            class={["ui-button ui-button--quiet ui-button--toggle ui-button--icon", styles.icon]}
             href={href()}
             download
             aria-label="Download Audio"
@@ -153,7 +152,7 @@ function ReaderNotes(props: { item: Item }) {
     <>
       <button
         type="button"
-        class={styles.icon}
+        class={["ui-button ui-button--quiet ui-button--toggle ui-button--icon", styles.icon]}
         aria-label="Notes"
         title="Notes"
         aria-expanded={visible() ? "true" : "false"}
@@ -176,7 +175,7 @@ function ReaderNotes(props: { item: Item }) {
               <p class={styles.noteText}>{current().notes || "No notes yet."}</p>
               <button
                 type="button"
-                class={controls.secondary}
+                class="ui-button"
                 onClick={() => {
                   setConfirmation("");
                   setDraft(current().notes ?? "");
@@ -193,8 +192,11 @@ function ReaderNotes(props: { item: Item }) {
               void saveNotes();
             }}
           >
-            <label for="reader-notes-input">Notes</label>
+            <label class="ui-label" for="reader-notes-input">
+              Notes
+            </label>
             <textarea
+              class="ui-input"
               id="reader-notes-input"
               rows={4}
               value={draft() ?? ""}
@@ -204,23 +206,18 @@ function ReaderNotes(props: { item: Item }) {
             <div class={styles.actions}>
               <button
                 type="submit"
-                class={controls.primary}
+                class="ui-button ui-button--primary"
                 disabled={!dirty() || saving() || conflict()}
               >
                 {saving() ? "Working…" : "Save Notes"}
               </button>
-              <button
-                type="button"
-                class={controls.secondary}
-                disabled={saving()}
-                onClick={cancelEdit}
-              >
+              <button type="button" class="ui-button" disabled={saving()} onClick={cancelEdit}>
                 Cancel
               </button>
               <Show when={conflict()}>
                 <button
                   type="button"
-                  class={controls.secondary}
+                  class="ui-button"
                   disabled={saving()}
                   onClick={() => void loadLatest()}
                 >
@@ -235,7 +232,7 @@ function ReaderNotes(props: { item: Item }) {
       </section>
       <dialog
         ref={dialog}
-        class={styles.notesDialog}
+        class={["ui-dialog", styles.notesDialog]}
         aria-labelledby="reader-leave-title"
         onCancel={(event) => {
           event.preventDefault();
@@ -246,7 +243,7 @@ function ReaderNotes(props: { item: Item }) {
         <div class={styles.actions}>
           <button
             type="button"
-            class={controls.secondary}
+            class="ui-button"
             autofocus
             disabled={saving()}
             onClick={() => setLeave(undefined)}
@@ -255,7 +252,7 @@ function ReaderNotes(props: { item: Item }) {
           </button>
           <button
             type="button"
-            class={controls.secondary}
+            class="ui-button"
             disabled={saving()}
             onClick={() => leave()?.retry(true)}
           >
@@ -263,7 +260,7 @@ function ReaderNotes(props: { item: Item }) {
           </button>
           <button
             type="button"
-            class={controls.primary}
+            class="ui-button ui-button--primary"
             disabled={saving() || conflict()}
             onClick={() => void saveAndLeave()}
           >

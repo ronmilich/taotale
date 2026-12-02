@@ -2,7 +2,6 @@ import { Plus } from "@lucide/solid";
 import { Errored, For, Loading, Show, createDeferred, createSignal } from "solid-js";
 import { listItems, type VocabularyDetail } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
-import controls from "../../components/Controls.module.css";
 import { searchLimit } from "../listQuery";
 import styles from "./Vocabulary.module.css";
 
@@ -23,7 +22,7 @@ export default function VocabularyReferences(props: {
         </h3>
         <button
           type="button"
-          class={styles.textAction}
+          class="ui-button ui-button--text ui-button--compact"
           aria-expanded={open() ? "true" : "false"}
           disabled={props.disabled}
           onClick={() => setOpen(!open())}
@@ -73,8 +72,9 @@ function ArticlePicker(props: {
   const candidates = () =>
     results().items.filter((item) => !props.entry.references.some((ref) => ref.itemId === item.id));
   return (
-    <div class={[styles.field, styles.articlePicker]}>
+    <div class={["ui-field", styles.articlePicker]}>
       <input
+        class="ui-input"
         type="search"
         aria-label="Search texts by title"
         placeholder="Search texts by title"
@@ -91,11 +91,7 @@ function ArticlePicker(props: {
             <p role="alert" class={styles.error}>
               Could not load texts.
             </p>
-            <button
-              type="button"
-              class={controls.secondary}
-              onClick={() => refreshRequest(results)}
-            >
+            <button type="button" class="ui-button" onClick={() => refreshRequest(results)}>
               Retry
             </button>
           </div>
@@ -112,7 +108,7 @@ function ArticlePicker(props: {
                   <li>
                     <button
                       type="button"
-                      class={styles.textAction}
+                      class="ui-button ui-button--text ui-button--compact"
                       disabled={props.disabled}
                       onClick={() => void props.link(item.id)}
                     >
@@ -127,7 +123,7 @@ function ArticlePicker(props: {
             <div class={styles.controls}>
               <button
                 type="button"
-                class={controls.secondary}
+                class="ui-button"
                 disabled={results().page <= 1}
                 onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))}
               >
@@ -135,7 +131,7 @@ function ArticlePicker(props: {
               </button>
               <button
                 type="button"
-                class={controls.secondary}
+                class="ui-button"
                 disabled={results().page * results().pageSize >= results().total}
                 onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))}
               >

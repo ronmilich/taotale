@@ -14,22 +14,3 @@
 .content:empty {
   display: none;
 }
-.panel {
-  padding: var(--space-24);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-.field {
-  display: grid;
-  gap: var(--space-8);
-  max-width: 300px;
-}
-.field label {
-  font-weight: 600;
-}
-.field p {
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-}

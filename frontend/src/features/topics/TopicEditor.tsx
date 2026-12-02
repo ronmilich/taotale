@@ -1,6 +1,5 @@
 import { For, Show, createSignal, createUniqueId } from "solid-js";
 import { ApiError, createTopic, patchTopic, type Topic } from "../../api/client";
-import controls from "../../components/Controls.module.css";
 import TopicChip from "./TopicChip";
 import styles from "./Topics.module.css";
 import { palette, topicPresets, type TopicPreset } from "./topics";
@@ -59,10 +58,13 @@ export default function TopicEditor(props: {
   }
 
   return (
-    <fieldset class={styles.editor} disabled={saving()}>
-      <legend>{props.topic ? "Edit topic" : "New topic"}</legend>
-      <label for={id}>Topic name</label>
+    <fieldset class={["ui-fieldset ui-fieldset--outlined", styles.editor]} disabled={saving()}>
+      <legend class="ui-label">{props.topic ? "Edit topic" : "New topic"}</legend>
+      <label class="ui-label" for={id}>
+        Topic name
+      </label>
       <input
+        class="ui-input"
         id={id}
         value={name()}
         onInput={(event) => setName(event.currentTarget.value)}
@@ -73,8 +75,8 @@ export default function TopicEditor(props: {
           }
         }}
       />
-      <fieldset class={styles.swatches}>
-        <legend>Topic color</legend>
+      <fieldset class={["ui-fieldset", styles.swatches]}>
+        <legend class="ui-label">Topic color</legend>
         <For each={presets}>
           {(preset) => (
             <label>
@@ -94,10 +96,10 @@ export default function TopicEditor(props: {
       </fieldset>
       <Show when={message()}>{(error) => <p role="alert">{error()}</p>}</Show>
       <div class={styles.buttons}>
-        <button type="button" class={controls.primary} onClick={() => void submit()}>
+        <button type="button" class="ui-button ui-button--primary" onClick={() => void submit()}>
           {saving() ? "Saving topic…" : "Save topic"}
         </button>
-        <button type="button" class={controls.secondary} onClick={() => props.cancel()}>
+        <button type="button" class="ui-button" onClick={() => props.cancel()}>
           Cancel
         </button>
       </div>

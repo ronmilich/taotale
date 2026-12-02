@@ -1,6 +1,5 @@
 import { Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from "@lucide/solid";
 import { For, Show, createSignal, onSettled } from "solid-js";
-import controls from "../../components/Controls.module.css";
 import { usePreferences } from "../../preferences/Preferences";
 import { playbackSpeeds, validatePreference } from "../../preferences/storage";
 import { bindPlayback, formatTime, type Transcript } from "./playback";
@@ -76,7 +75,7 @@ export default function ReaderPlayer(props: {
       />
       <button
         type="button"
-        class={styles.icon}
+        class={["ui-button ui-button--quiet ui-button--toggle ui-button--icon", styles.icon]}
         aria-label="Back 5 seconds"
         title="Back 5 seconds"
         disabled={!ready()}
@@ -87,7 +86,7 @@ export default function ReaderPlayer(props: {
       </button>
       <button
         type="button"
-        class={[controls.primary, styles.play]}
+        class={["ui-button ui-button--primary", styles.play]}
         aria-label={playing() ? "Pause" : "Play"}
         title={playing() ? "Pause" : "Play"}
         disabled={!ready()}
@@ -99,7 +98,7 @@ export default function ReaderPlayer(props: {
       </button>
       <button
         type="button"
-        class={styles.icon}
+        class={["ui-button ui-button--quiet ui-button--toggle ui-button--icon", styles.icon]}
         aria-label="Forward 5 seconds"
         title="Forward 5 seconds"
         disabled={!ready()}
@@ -125,6 +124,7 @@ export default function ReaderPlayer(props: {
         <span class={styles.time}>{formatTime(duration())}</span>
       </div>
       <select
+        class="ui-select"
         aria-label="Playback speed"
         value={speed()}
         onChange={(event) => {
@@ -143,7 +143,7 @@ export default function ReaderPlayer(props: {
       </select>
       <button
         type="button"
-        class={styles.icon}
+        class={["ui-button ui-button--quiet ui-button--toggle ui-button--icon", styles.icon]}
         aria-label={muted() ? "Unmute" : "Mute"}
         title={muted() ? "Unmute" : "Mute"}
         onClick={() => {

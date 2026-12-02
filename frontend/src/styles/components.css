@@ -1,0 +1,312 @@
+/* Feature styles define placement and can override these primitive defaults. */
+@layer components {
+  :where(a) {
+    color: var(--color-primary);
+  }
+
+  :where(button, input, select, textarea) {
+    font: inherit;
+  }
+
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 3px;
+  }
+
+  .ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-button-gap, var(--space-8));
+    min-block-size: var(--ui-button-size, 42px);
+    padding: var(--ui-button-padding, var(--space-8) var(--space-16));
+    border: var(--ui-button-border-width, 1px) solid var(--ui-button-border, var(--color-border));
+    border-radius: var(--ui-button-radius, var(--radius-control));
+    background: var(--ui-button-background, var(--color-surface));
+    color: var(--ui-button-color, var(--color-text));
+    font-size: var(--ui-button-font-size, 0.9rem);
+    font-weight: var(--ui-button-weight, 650);
+    line-height: var(--ui-button-line-height, 1.3);
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      transform 150ms ease;
+  }
+
+  .ui-button:hover:not(:disabled) {
+    background: var(--ui-button-hover, var(--color-hover-surface));
+    color: var(--ui-button-hover-color, var(--ui-button-color, var(--color-text)));
+  }
+
+  .ui-button:disabled {
+    opacity: var(--ui-button-disabled-opacity, 0.6);
+    cursor: not-allowed;
+  }
+
+  .ui-button--primary {
+    --ui-button-border: transparent;
+    --ui-button-background: var(--color-primary);
+    --ui-button-color: var(--color-on-primary);
+    --ui-button-hover: var(--color-primary-hover);
+  }
+
+  .ui-button--primary:active:not(:disabled) {
+    background: var(--color-primary-pressed);
+  }
+
+  .ui-button--quiet {
+    --ui-button-border: transparent;
+    --ui-button-background: transparent;
+    --ui-button-color: var(--color-text-muted);
+    --ui-button-hover-color: var(--color-text);
+  }
+
+  .ui-button--text {
+    --ui-button-border: transparent;
+    --ui-button-background: transparent;
+    --ui-button-color: var(--color-primary);
+  }
+
+  .ui-button--danger {
+    --ui-button-color: var(--color-danger);
+    --ui-button-hover-color: var(--color-danger);
+  }
+
+  .ui-button--compact {
+    --ui-button-size: 36px;
+    --ui-button-padding: var(--space-4) var(--space-8);
+    --ui-button-gap: var(--space-4);
+    --ui-button-font-size: 0.875rem;
+  }
+
+  .ui-button--icon {
+    flex: none;
+    inline-size: var(--ui-button-width, var(--ui-button-size, 42px));
+    padding: 0;
+  }
+
+  .ui-button--toggle:is([aria-pressed="true"], [aria-expanded="true"], [aria-current="page"]) {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui-button {
+      transition: none;
+    }
+  }
+
+  .ui-field {
+    display: grid;
+    min-width: 0;
+    gap: var(--ui-field-gap, var(--space-4));
+  }
+
+  .ui-field--spaced {
+    --ui-field-gap: var(--space-8);
+  }
+
+  .ui-label {
+    font-weight: 600;
+  }
+
+  .ui-label--strong {
+    font-weight: 650;
+  }
+
+  .ui-label--muted {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
+
+  .ui-label--section {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 650;
+    letter-spacing: 0.065em;
+    text-transform: uppercase;
+  }
+
+  .ui-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .ui-fieldset--outlined {
+    padding: var(--ui-fieldset-padding, var(--space-8) var(--space-12));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+  }
+
+  .ui-input,
+  .ui-select {
+    min-width: 0;
+    min-block-size: var(--ui-input-size, 42px);
+    max-width: 100%;
+    padding: var(--ui-input-padding, var(--space-8) var(--space-12));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background-color: var(--ui-input-background, var(--color-surface));
+    color: var(--color-text);
+  }
+
+  .ui-input {
+    width: 100%;
+  }
+
+  .ui-input::placeholder,
+  .ui-search > input::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  textarea.ui-input {
+    resize: vertical;
+  }
+
+  .ui-input[readonly] {
+    background-color: var(--ui-input-background, var(--color-surface-soft));
+  }
+
+  :is(.ui-input, .ui-select):hover:not(:disabled, [readonly]) {
+    border-color: var(--color-interactive-border);
+  }
+
+  :is(.ui-input, .ui-select)[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+
+  :is(.ui-input, .ui-select):focus-visible {
+    outline-color: var(--ui-input-focus, var(--color-focus-ring));
+    outline-offset: 2px;
+  }
+
+  :is(.ui-input, .ui-select):disabled {
+    opacity: 0.65;
+  }
+
+  .ui-input--roomy {
+    --ui-input-size: 44px;
+  }
+
+  .ui-select {
+    --ui-input-padding: 6px var(--space-12);
+  }
+
+  .ui-select--full {
+    width: 100%;
+  }
+
+  .ui-select:not([multiple], [size]) {
+    appearance: none;
+    padding-inline-end: var(--space-32);
+    background-image: var(--select-caret);
+    background-position: right var(--space-12) center;
+    background-repeat: no-repeat;
+    background-size: 16px 16px;
+  }
+
+  @media (forced-colors: active) {
+    .ui-select:not([multiple], [size]) {
+      appearance: auto;
+      background-image: none;
+    }
+  }
+
+  :where(input[type="checkbox"], input[type="radio"]) {
+    accent-color: var(--color-primary);
+  }
+
+  .ui-search {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: var(--ui-search-gap, var(--space-8));
+    padding-inline: var(--ui-search-padding, var(--space-12));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+  }
+
+  .ui-search:hover {
+    border-color: var(--color-interactive-border);
+  }
+
+  .ui-search:focus-within {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .ui-search > svg {
+    flex: none;
+    pointer-events: none;
+  }
+
+  .ui-search > input {
+    width: 100%;
+    min-width: 0;
+    min-block-size: var(--ui-search-size, 40px);
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+  }
+
+  .ui-dropdown,
+  .ui-dialog {
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-card);
+  }
+
+  .ui-dropdown {
+    position-area: bottom span-right;
+    position-try-fallbacks:
+      flip-inline,
+      flip-block,
+      flip-inline flip-block;
+    max-width: calc(100vw - var(--space-24));
+    max-height: min(22rem, 65vh);
+    margin: var(--space-4);
+    padding: var(--space-12);
+    overflow: auto;
+    border-radius: var(--radius-card);
+  }
+
+  .ui-dropdown--menu {
+    position-area: bottom span-left;
+    padding: var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+  }
+
+  .ui-dropdown--menu:popover-open {
+    display: grid;
+  }
+
+  .ui-dialog {
+    max-width: min(100% - 2 * var(--gutter), 560px);
+    max-height: calc(100% - 2 * var(--gutter));
+    padding: var(--space-16);
+    overflow: auto;
+    border-radius: var(--radius-card);
+  }
+
+  .ui-dialog::backdrop {
+    background: rgb(20 16 36 / 55%);
+  }
+
+  .ui-badge {
+    display: inline-block;
+    padding: var(--ui-badge-padding, 2px var(--space-8));
+    border-radius: var(--radius-chip);
+    background: var(--ui-badge-background, var(--color-primary-soft));
+    color: var(--ui-badge-color, var(--color-primary));
+  }
+}

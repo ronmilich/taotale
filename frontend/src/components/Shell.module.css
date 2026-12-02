@@ -79,23 +79,10 @@
   color: var(--color-primary);
 }
 
-.collapse,
-.theme button {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
 .collapse {
-  display: grid;
-  flex: none;
-  place-items: center;
+  --ui-button-size: 36px;
   width: min(44px, 100%);
-  height: 36px;
   margin-inline-start: auto;
-  padding: 0;
-  border-radius: var(--radius-control);
-  color: var(--color-text-muted);
 }
 
 .language {
@@ -105,11 +92,9 @@
 }
 
 .languageLabel {
-  color: var(--color-text-muted);
   font-size: 0.675rem;
   font-weight: 700;
   letter-spacing: 0.075em;
-  text-transform: uppercase;
 }
 
 .languageControl {
@@ -134,9 +119,8 @@
 }
 
 .languageControl select {
-  width: 100%;
+  --ui-input-background: var(--color-bg);
   padding-inline-start: 38px;
-  background-color: var(--color-bg);
   font-size: 0.8125rem;
   font-weight: 600;
 }
@@ -155,30 +139,14 @@
 
 .nav a,
 .theme button {
+  --ui-button-size: 44px;
+  --ui-button-padding: var(--space-8) var(--space-12);
+  --ui-button-gap: var(--space-12);
+  --ui-button-font-size: 0.875rem;
+  --ui-button-weight: 600;
   display: flex;
   flex: none;
-  align-items: center;
-  min-height: 44px;
-  gap: var(--space-12);
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-control);
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.3;
-  text-decoration: none;
-}
-
-.nav a[aria-current="page"] {
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-}
-
-.nav a:hover:not([aria-current="page"]),
-.theme button:hover,
-.collapse:hover {
-  color: var(--color-text);
-  background: var(--color-hover-surface);
+  justify-content: flex-start;
 }
 
 .settings {

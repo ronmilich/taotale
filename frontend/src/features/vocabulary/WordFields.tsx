@@ -21,12 +21,18 @@ export default function WordFields(props: {
 
   return (
     <fieldset
-      class={[styles.fields, { [styles.panelFields]: props.searchableTopics }]}
+      class={["ui-fieldset", styles.fields, { [styles.panelFields]: props.searchableTopics }]}
       disabled={props.disabled}
     >
-      <div class={styles.field}>
-        <label for={`${id}-word`}>Word or phrase</label>
+      <div class="ui-field">
+        <label
+          class={["ui-label", { "ui-label--muted": props.searchableTopics }]}
+          for={`${id}-word`}
+        >
+          Word or phrase
+        </label>
         <textarea
+          class="ui-input"
           id={`${id}-word`}
           lang={props.language}
           rows={Math.min(4, props.values.word.split("\n").length)}
@@ -41,14 +47,18 @@ export default function WordFields(props: {
           {({ name, label }) => (
             <>
               <Show when={name === "note"}>{props.statusField}</Show>
-              <div class={styles.field}>
-                <label for={`${id}-${name}`}>
+              <div class="ui-field">
+                <label
+                  class={["ui-label", { "ui-label--muted": props.searchableTopics }]}
+                  for={`${id}-${name}`}
+                >
                   {name === "reading" ? readingLabel(props.language) : label}
                 </label>
                 <Show
                   when={name === "note" || name === "meaning"}
                   fallback={
                     <input
+                      class="ui-input"
                       id={`${id}-${name}`}
                       value={props.values[name]}
                       onInput={(event) => props.change(name, event.currentTarget.value)}
@@ -56,6 +66,7 @@ export default function WordFields(props: {
                   }
                 >
                   <textarea
+                    class="ui-input"
                     id={`${id}-${name}`}
                     rows={2}
                     value={props.values[name]}
@@ -70,11 +81,11 @@ export default function WordFields(props: {
       <Show
         when={props.searchableTopics}
         fallback={
-          <fieldset class={styles.topicFields}>
-            <legend>Topics</legend>
+          <fieldset class="ui-fieldset ui-fieldset--outlined">
+            <legend class="ui-label">Topics</legend>
             <Show when={props.topics.failed()}>
               <p role="alert">Could not load Topics.</p>
-              <button type="button" onClick={() => void props.topics.reload()}>
+              <button type="button" class="ui-button" onClick={() => void props.topics.reload()}>
                 Retry topics
               </button>
             </Show>
@@ -90,7 +101,7 @@ export default function WordFields(props: {
           </fieldset>
         }
       >
-        <div class={styles.field}>
+        <div class="ui-field">
           <WordTopics ids={props.values.topicIds} topics={props.topics.items()} />
           <div>
             <TopicDropdown

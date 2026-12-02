@@ -25,7 +25,6 @@ import {
   type LearningLanguage,
 } from "../api/client";
 import { refreshRequest, requestSignal } from "../api/reactive";
-import controls from "../components/Controls.module.css";
 import LibraryItemCard from "../features/library/LibraryItemCard";
 import LibraryFilters from "../features/library/LibraryFilters";
 import { readFilters, readPage, searchLimit } from "../features/library/filters";
@@ -198,7 +197,7 @@ export default function Library() {
   const failure = (retry: () => void) => (
     <div class={styles.state}>
       <p role="alert">Could not load the Library. Your saved articles are still there.</p>
-      <button type="button" class={controls.secondary} onClick={retry}>
+      <button type="button" class="ui-button" onClick={retry}>
         Retry
       </button>
     </div>
@@ -233,7 +232,7 @@ export default function Library() {
             <h1 id="library-title">Library</h1>
             <p>Your collection of reading and listening materials.</p>
           </div>
-          <a class={[controls.primary, styles.newArticle]} href="/create">
+          <a class={["ui-button ui-button--primary", styles.newArticle]} href="/create">
             <Plus size={18} aria-hidden="true" />
             New article
           </a>
@@ -264,6 +263,7 @@ export default function Library() {
                       <div class={styles.viewToggle} role="group" aria-label="Library view">
                         <button
                           type="button"
+                          class="ui-button ui-button--quiet ui-button--compact ui-button--toggle"
                           aria-pressed={preferences.libraryView() === "grid" ? "true" : "false"}
                           onClick={() => preferences.changeLibraryView("grid")}
                         >
@@ -272,6 +272,7 @@ export default function Library() {
                         </button>
                         <button
                           type="button"
+                          class="ui-button ui-button--quiet ui-button--compact ui-button--toggle"
                           aria-pressed={preferences.libraryView() === "list" ? "true" : "false"}
                           onClick={() => preferences.changeLibraryView("list")}
                         >
@@ -295,7 +296,7 @@ export default function Library() {
                               fallback={
                                 <>
                                   <h2>No saved articles in this language</h2>
-                                  <a class={controls.primary} href="/create">
+                                  <a class="ui-button ui-button--primary" href="/create">
                                     Create New Item
                                   </a>
                                 </>
@@ -332,7 +333,7 @@ export default function Library() {
                       <nav class={styles.paging} aria-label="Library pages">
                         <Show when={result().page > 1}>
                           <a
-                            class={controls.secondary}
+                            class="ui-button"
                             href={pageURL(language()!, filters(), result().page - 1)}
                           >
                             Previous
@@ -343,7 +344,7 @@ export default function Library() {
                         </span>
                         <Show when={result().page < maxPage(result())}>
                           <a
-                            class={controls.secondary}
+                            class="ui-button"
                             href={pageURL(language()!, filters(), result().page + 1)}
                           >
                             Next

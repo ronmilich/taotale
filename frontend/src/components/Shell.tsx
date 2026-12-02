@@ -83,7 +83,7 @@ export default function Shell(props: ParentProps) {
             <button
               type="button"
               ref={sidebarToggle}
-              class={styles.collapse}
+              class={["ui-button ui-button--quiet ui-button--icon", styles.collapse]}
               aria-controls="site-sidebar"
               aria-expanded={collapsed() ? "false" : "true"}
               aria-label={collapsed() ? "Expand sidebar" : "Collapse sidebar"}
@@ -96,7 +96,7 @@ export default function Shell(props: ParentProps) {
             </button>
           </div>
           <div class={styles.language}>
-            <label class={styles.languageLabel} for="shell-language">
+            <label class={["ui-label--section", styles.languageLabel]} for="shell-language">
               Reading language
             </label>
             <div class={styles.languageControl}>
@@ -104,6 +104,7 @@ export default function Shell(props: ParentProps) {
                 <img src={languages[preferences.language()].flag} alt="" />
               </span>
               <select
+                class="ui-select ui-select--full"
                 id="shell-language"
                 aria-label="Reading language"
                 title={languages[preferences.language()].name}
@@ -150,6 +151,7 @@ export default function Shell(props: ParentProps) {
           </div>
           <nav class={styles.nav} aria-label="Main navigation">
             <a
+              class="ui-button ui-button--quiet ui-button--toggle"
               href="/library"
               aria-current={libraryCurrent() ? "page" : undefined}
               aria-label="Library"
@@ -159,6 +161,7 @@ export default function Shell(props: ParentProps) {
               <span class={styles.label}>Library</span>
             </a>
             <a
+              class="ui-button ui-button--quiet ui-button--toggle"
               href="/vocabulary"
               aria-current={location.pathname === "/vocabulary" ? "page" : undefined}
               aria-label="Vocabulary"
@@ -168,7 +171,7 @@ export default function Shell(props: ParentProps) {
               <span class={styles.label}>Vocabulary</span>
             </a>
             <a
-              class={styles.settings}
+              class={["ui-button ui-button--quiet ui-button--toggle", styles.settings]}
               href="/settings"
               aria-current={location.pathname === "/settings" ? "page" : undefined}
               aria-label="Settings"
@@ -181,6 +184,7 @@ export default function Shell(props: ParentProps) {
           <div class={styles.theme}>
             <button
               type="button"
+              class="ui-button ui-button--quiet"
               aria-label={themeLabel()}
               title={themeLabel()}
               onClick={() => preferences.changeTheme(nextTheme())}

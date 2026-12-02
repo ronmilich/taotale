@@ -41,9 +41,12 @@ test("persists appearance and initializes the theme before app scripts run", asy
   await expect(root).toHaveAttribute("data-theme", "dark");
   await page.getByRole("link", { name: "Library" }).click();
   await expect(page.getByRole("region", { name: "Library filters" })).toBeVisible();
+  const newArticle = page.getByRole("link", { name: "New article" });
+  await expect(newArticle).toHaveCSS("color", "rgb(33, 22, 51)");
   const sidebar = page.getByRole("complementary", { name: "TaoTale sidebar" });
   await sidebar.getByRole("button", { name: "Light mode" }).click();
   await expect(root).toHaveAttribute("data-theme", "light");
+  await expect(newArticle).toHaveCSS("color", "rgb(255, 255, 255)");
   await sidebar.getByRole("button", { name: "Dark mode" }).click();
   await expect(root).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

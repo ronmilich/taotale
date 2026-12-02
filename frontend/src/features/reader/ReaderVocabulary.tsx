@@ -7,7 +7,6 @@ import {
   type ItemVocabularyEntry,
   type VocabularyStatus,
 } from "../../api/client";
-import controls from "../../components/Controls.module.css";
 import { usePreferences } from "../../preferences/Preferences";
 import { vocabularyDisplays } from "../../preferences/storage";
 import type { useTopics } from "../topics/TopicsProvider";
@@ -105,7 +104,10 @@ export default function ReaderVocabulary(props: {
               <Show when={supportsMatching()}>
                 <button
                   type="button"
-                  class={readerStyles.icon}
+                  class={[
+                    "ui-button ui-button--quiet ui-button--toggle ui-button--icon",
+                    readerStyles.icon,
+                  ]}
                   aria-label="Sync vocabulary"
                   title="Sync vocabulary"
                   aria-busy={syncing() ? "true" : undefined}
@@ -116,7 +118,10 @@ export default function ReaderVocabulary(props: {
                 </button>
               </Show>
               <a
-                class={readerStyles.icon}
+                class={[
+                  "ui-button ui-button--quiet ui-button--toggle ui-button--icon",
+                  readerStyles.icon,
+                ]}
                 href={`/vocabulary?languageCode=${props.item.languageCode}`}
                 aria-label="Open Vocabulary"
                 title="Open Vocabulary"
@@ -125,7 +130,10 @@ export default function ReaderVocabulary(props: {
               </a>
               <button
                 type="button"
-                class={readerStyles.icon}
+                class={[
+                  "ui-button ui-button--quiet ui-button--toggle ui-button--icon",
+                  readerStyles.icon,
+                ]}
                 aria-label="Close article vocabulary"
                 title="Close article vocabulary"
                 onClick={() => props.close()}
@@ -134,7 +142,7 @@ export default function ReaderVocabulary(props: {
               </button>
             </div>
           </header>
-          <label class={readerStyles.wordSearch}>
+          <label class={["ui-search", readerStyles.wordSearch]}>
             <Search size={16} aria-hidden="true" />
             <input
               type="search"
@@ -149,6 +157,7 @@ export default function ReaderVocabulary(props: {
               {(filter) => (
                 <button
                   type="button"
+                  class="ui-button ui-button--quiet ui-button--toggle"
                   aria-pressed={filter === display() ? "true" : "false"}
                   onClick={() => preferences.changeReader({ vocabularyDisplay: filter })}
                 >
@@ -171,7 +180,7 @@ export default function ReaderVocabulary(props: {
                 <p role="alert" class={styles.error}>
                   Could not load linked words.
                 </p>
-                <button type="button" class={controls.secondary} onClick={() => props.reload()}>
+                <button type="button" class="ui-button" onClick={() => props.reload()}>
                   Retry words
                 </button>
               </div>
@@ -194,7 +203,7 @@ export default function ReaderVocabulary(props: {
                     </span>
                     <button
                       type="button"
-                      class={readerStyles.wordStatus}
+                      class={["ui-button ui-button--quiet", readerStyles.wordStatus]}
                       data-status={entry().status}
                       disabled={syncing() || Boolean(props.pendingId)}
                       aria-busy={props.pendingId === entry().id ? "true" : undefined}

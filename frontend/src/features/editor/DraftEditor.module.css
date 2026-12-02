@@ -25,13 +25,6 @@
   justify-self: start;
 }
 
-.fields {
-  min-width: 0;
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
-
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
@@ -71,8 +64,7 @@
 
 .paper,
 .details,
-.review,
-.dialog {
+.review {
   min-width: 0;
   padding: clamp(16px, 2.5vw, 28px);
   border: 1px solid var(--color-border);
@@ -87,16 +79,6 @@
 .review {
   display: grid;
   gap: var(--space-20);
-}
-
-.field {
-  display: grid;
-  gap: var(--space-8);
-  min-width: 0;
-}
-
-.field label {
-  font-weight: 650;
 }
 
 .coverPreview {
@@ -141,39 +123,11 @@
   justify-self: start;
 }
 
-.field :is(input, textarea, select) {
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-}
-
-.field :is(input, textarea)[readonly] {
-  background: var(--color-surface-soft);
-}
-
-.field textarea {
-  resize: vertical;
-}
-
-.field textarea.source {
-  padding: var(--space-16);
-  background: var(--color-surface-raised);
+.source {
+  --ui-input-background: var(--color-surface-raised);
+  --ui-input-padding: var(--space-16);
   font-size: 1.0625rem;
   line-height: 1.75;
-}
-
-.field :is(input, textarea, select):focus-visible {
-  outline: 2px solid var(--color-periwinkle);
-  outline-offset: 2px;
-}
-
-.field :is(input, textarea, select)[aria-invalid="true"] {
-  border-color: var(--color-danger);
 }
 
 .count,
@@ -248,17 +202,9 @@
   justify-content: flex-end;
 }
 
-.editor button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .dialog {
-  max-width: min(100% - 2 * var(--gutter), 560px);
-}
-
-.dialog::backdrop {
-  background: rgb(20 16 36 / 55%);
+  padding: clamp(16px, 2.5vw, 28px);
+  border-radius: var(--radius-paper);
 }
 
 .dialog > p {

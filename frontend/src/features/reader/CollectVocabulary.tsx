@@ -7,7 +7,6 @@ import {
   type Item,
 } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
-import controls from "../../components/Controls.module.css";
 import type { useTopics } from "../topics/TopicsProvider";
 import WordFields from "../vocabulary/WordFields";
 import { WordStatus } from "../vocabulary/WordBadges";
@@ -81,12 +80,7 @@ export default function CollectVocabulary(props: {
   }
 
   const cancel = () => (
-    <button
-      type="button"
-      class={controls.secondary}
-      disabled={busy()}
-      onClick={() => props.close()}
-    >
+    <button type="button" class="ui-button" disabled={busy()} onClick={() => props.close()}>
       Cancel
     </button>
   );
@@ -94,7 +88,7 @@ export default function CollectVocabulary(props: {
   return (
     <dialog
       ref={dialog}
-      class={styles.dialog}
+      class={["ui-dialog", styles.dialog]}
       aria-labelledby="reader-collect-title"
       onCancel={(event) => {
         event.preventDefault();
@@ -118,7 +112,7 @@ export default function CollectVocabulary(props: {
               </p>
               <div class={styles.controls}>
                 {cancel()}
-                <button type="button" class={controls.secondary} onClick={retry}>
+                <button type="button" class="ui-button" onClick={retry}>
                   Retry lookup
                 </button>
               </div>
@@ -171,7 +165,11 @@ export default function CollectVocabulary(props: {
             </Show>
             <div class={styles.controls}>
               {cancel()}
-              <button type="submit" class={controls.primary} disabled={busy() || isPending(entry)}>
+              <button
+                type="submit"
+                class="ui-button ui-button--primary"
+                disabled={busy() || isPending(entry)}
+              >
                 {busy() ? "Saving…" : entry() ? "Link to Article" : "Save Word"}
               </button>
             </div>

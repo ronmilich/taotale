@@ -1,5 +1,4 @@
 import { Show, createSignal } from "solid-js";
-import controls from "./Controls.module.css";
 import styles from "./AudioPlayer.module.css";
 
 export default function AudioPlayer(props: { src: string; download: string }) {
@@ -16,7 +15,7 @@ export default function AudioPlayer(props: { src: string; download: string }) {
       <Show
         when={failed()}
         fallback={
-          <a class={controls.secondary} href={props.download} download>
+          <a class="ui-button" href={props.download} download>
             Download Audio
           </a>
         }

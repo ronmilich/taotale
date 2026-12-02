@@ -1,6 +1,7 @@
 import { Title } from "@solidjs/meta";
 import { Loading } from "solid-js";
 import "./styles/global.css";
+import "./styles/components.css";
 import Shell from "./components/Shell";
 import { TopicsProvider } from "./features/topics/TopicsProvider";
 import { PreferenceProvider } from "./preferences/Preferences";

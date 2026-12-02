@@ -1,6 +1,5 @@
 import { For, Show, createMemo, type ParentProps } from "solid-js";
 import type { LearningLanguage } from "../../api/client";
-import controls from "../../components/Controls.module.css";
 import TopicPicker from "../topics/TopicPicker";
 import type { useTopics } from "../topics/TopicsProvider";
 import {
@@ -40,17 +39,27 @@ export function DraftForm(props: DraftFormProps) {
   });
 
   return (
-    <fieldset class={styles.fields} disabled={props.saving}>
+    <fieldset class="ui-fieldset" disabled={props.saving}>
       <div class={styles.columns}>
         <div class={styles.writing}>
           <section class={styles.paper} aria-label="Article text">
-            <div class={styles.field}>
-              <label for="draft-languageCode">Item language</label>
+            <div class="ui-field ui-field--spaced">
+              <label class="ui-label ui-label--strong" for="draft-languageCode">
+                Item language
+              </label>
               <Show
                 when={!props.saved}
-                fallback={<input id="draft-languageCode" value={languageName()} readonly />}
+                fallback={
+                  <input
+                    class="ui-input ui-input--roomy"
+                    id="draft-languageCode"
+                    value={languageName()}
+                    readonly
+                  />
+                }
               >
                 <select
+                  class="ui-select ui-select--full ui-input--roomy"
                   id="draft-languageCode"
                   value={props.values.languageCode}
                   disabled={!props.languages?.length}
@@ -91,7 +100,7 @@ export function DraftForm(props: DraftFormProps) {
                 <Show when={props.languageError}>
                   <button
                     type="button"
-                    class={`${controls.secondary} ${styles.fieldAction}`}
+                    class={`ui-button ${styles.fieldAction}`}
                     onClick={() => props.retryLanguages()}
                   >
                     Retry languages
@@ -121,17 +130,23 @@ export function DraftForm(props: DraftFormProps) {
             {(href) => (
               <section class={styles.paper} aria-label="Published recording">
                 <div class={styles.speechFields}>
-                  <div class={styles.field}>
-                    <label for="draft-voiceId">Voice</label>
+                  <div class="ui-field ui-field--spaced">
+                    <label class="ui-label ui-label--strong" for="draft-voiceId">
+                      Voice
+                    </label>
                     <input
+                      class="ui-input ui-input--roomy"
                       id="draft-voiceId"
                       value={props.values.voiceId ?? "Unavailable"}
                       readonly
                     />
                   </div>
-                  <div class={styles.field}>
-                    <label for="draft-speakingRate">Speaking rate</label>
+                  <div class="ui-field ui-field--spaced">
+                    <label class="ui-label ui-label--strong" for="draft-speakingRate">
+                      Speaking rate
+                    </label>
                     <input
+                      class="ui-input ui-input--roomy"
                       id="draft-speakingRate"
                       value={
                         props.values.speakingRate ? `${props.values.speakingRate}×` : "Unavailable"
@@ -140,7 +155,7 @@ export function DraftForm(props: DraftFormProps) {
                     />
                   </div>
                 </div>
-                <a class={[controls.secondary, styles.fieldAction]} href={href()}>
+                <a class={["ui-button", styles.fieldAction]} href={href()}>
                   Edit Text &amp; Voice
                 </a>
               </section>
@@ -155,9 +170,12 @@ export function DraftForm(props: DraftFormProps) {
             selected={props.values.topicIds}
             change={(ids) => props.update("topicIds", ids)}
           />
-          <div class={styles.field}>
-            <label for="draft-difficulty">Difficulty</label>
+          <div class="ui-field ui-field--spaced">
+            <label class="ui-label ui-label--strong" for="draft-difficulty">
+              Difficulty
+            </label>
             <select
+              class="ui-select ui-select--full ui-input--roomy"
               id="draft-difficulty"
               value={props.values.difficulty}
               onChange={(event) =>
@@ -236,9 +254,11 @@ function DraftText(props: {
   }
 
   return (
-    <div class={styles.field}>
+    <div class="ui-field ui-field--spaced">
       <div class={styles.fieldHead}>
-        <label for={id()}>{props.label}</label>
+        <label class="ui-label ui-label--strong" for={id()}>
+          {props.label}
+        </label>
         <Show when={!props.readOnly}>
           <span
             id={countId()}
@@ -253,6 +273,7 @@ function DraftText(props: {
         when={props.rows}
         fallback={
           <input
+            class="ui-input ui-input--roomy"
             id={id()}
             type="text"
             value={props.value}
@@ -264,7 +285,7 @@ function DraftText(props: {
       >
         <textarea
           id={id()}
-          class={isSource() ? styles.source : undefined}
+          class={["ui-input ui-input--roomy", { [styles.source]: isSource() }]}
           rows={props.rows}
           lang={props.lang || undefined}
           readonly={props.readOnly}

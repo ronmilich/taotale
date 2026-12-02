@@ -1,7 +1,6 @@
 import { Errored, For, Loading, Show, createMemo } from "solid-js";
 import { listVoices, type LearningLanguage } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
-import controls from "../../components/Controls.module.css";
 import { usePreferences } from "../../preferences/Preferences";
 import { speechRates, type SpeechRate } from "../../preferences/storage";
 import styles from "./Settings.module.css";
@@ -41,13 +40,13 @@ export default function SpeechDefaults(props: { language: LearningLanguage }) {
   }
 
   return (
-    <fieldset class={styles.speech}>
-      <legend>{props.language.displayName}</legend>
+    <fieldset class={["ui-fieldset ui-fieldset--outlined", styles.speech]}>
+      <legend class="ui-label">{props.language.displayName}</legend>
       <Errored
         fallback={
           <>
             <p role="alert">Speech voices are unavailable.</p>
-            <button type="button" class={controls.secondary} onClick={() => refreshRequest(voices)}>
+            <button type="button" class="ui-button" onClick={() => refreshRequest(voices)}>
               Retry voices
             </button>
           </>
@@ -56,9 +55,10 @@ export default function SpeechDefaults(props: { language: LearningLanguage }) {
         <Loading fallback={<p role="status">Loading voices…</p>}>
           <Show when={voices().length} fallback={<p role="status">No voices available.</p>}>
             <div class={styles.fields}>
-              <label>
+              <label class="ui-field ui-label">
                 Default voice
                 <select
+                  class="ui-select"
                   value={selection().voice?.voiceId ?? ""}
                   onChange={(event) => chooseVoice(event.currentTarget.value)}
                 >
@@ -74,9 +74,10 @@ export default function SpeechDefaults(props: { language: LearningLanguage }) {
                   </For>
                 </select>
               </label>
-              <label>
+              <label class="ui-field ui-label">
                 Default speaking rate
                 <select
+                  class="ui-select"
                   value={String(selection().rate ?? "")}
                   onChange={(event) => {
                     const { voice, rates } = selection();

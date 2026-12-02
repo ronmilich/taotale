@@ -1,6 +1,5 @@
 import { Show, createSignal, onCleanup } from "solid-js";
 import { ApiError, coverURL, uploadCover } from "../../api/client";
-import controls from "../../components/Controls.module.css";
 import styles from "./DraftEditor.module.css";
 
 const maxCoverBytes = 5 * 1024 * 1024;
@@ -83,8 +82,10 @@ export default function CoverPicker(props: {
   }
 
   return (
-    <div class={styles.field}>
-      <label for="draft-coverImageId">Cover image</label>
+    <div class="ui-field ui-field--spaced">
+      <label class="ui-label ui-label--strong" for="draft-coverImageId">
+        Cover image
+      </label>
       <div class={styles.coverPreview}>
         <Show
           when={props.imageId === failedImage() ? undefined : props.imageId}
@@ -97,6 +98,7 @@ export default function CoverPicker(props: {
         </Show>
       </div>
       <input
+        class="ui-input ui-input--roomy"
         id="draft-coverImageId"
         type="file"
         accept="image/jpeg,image/png,image/webp"
@@ -124,7 +126,7 @@ export default function CoverPicker(props: {
       <div class={styles.coverActions}>
         <Show when={retryFile()} keyed>
           {(file) => (
-            <button type="button" class={controls.secondary} onClick={() => void select(file)}>
+            <button type="button" class="ui-button" onClick={() => void select(file)}>
               Retry cover upload
             </button>
           )}
@@ -132,7 +134,7 @@ export default function CoverPicker(props: {
         <Show when={props.imageId}>
           <button
             type="button"
-            class={controls.secondary}
+            class="ui-button"
             disabled={props.uploading}
             onClick={() => {
               setError("");

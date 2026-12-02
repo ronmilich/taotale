@@ -1,7 +1,6 @@
 import { Errored, For, Loading, Show, createMemo, isPending } from "solid-js";
 import { apiGet } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
-import controls from "../../components/Controls.module.css";
 import styles from "./Settings.module.css";
 
 export default function SystemStatus() {
@@ -13,7 +12,7 @@ export default function SystemStatus() {
   const heading = (label: string, disabled?: () => boolean) => (
     <div class={styles.heading}>
       <h2 id="system-status-title">System status</h2>
-      <button type="button" class={controls.secondary} disabled={disabled?.()} onClick={reload}>
+      <button type="button" class="ui-button" disabled={disabled?.()} onClick={reload}>
         {label}
       </button>
     </div>

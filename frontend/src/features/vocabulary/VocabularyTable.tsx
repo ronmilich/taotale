@@ -81,7 +81,7 @@ export default function VocabularyTable(props: {
                 <th scope="row">
                   <button
                     type="button"
-                    class={[styles.wordLink, styles.word]}
+                    class={["ui-button ui-button--text", styles.wordLink, styles.word]}
                     lang={word().languageCode}
                     aria-expanded={props.activeId === word().id ? "true" : "false"}
                     disabled={props.disabled}

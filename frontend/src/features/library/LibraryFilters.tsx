@@ -82,7 +82,7 @@ export default function LibraryFilters(props: {
   return (
     <section class={styles.filters} aria-label="Library filters">
       <div class={styles.filterRow}>
-        <div class={styles.searchField}>
+        <div class={["ui-search", styles.searchField]}>
           <Search size={17} aria-hidden="true" />
           <input
             type="search"
@@ -108,6 +108,7 @@ export default function LibraryFilters(props: {
         <For each={selectFilters}>
           {({ name, label, options }) => (
             <select
+              class="ui-select"
               aria-label={label}
               onChange={(event) => props.change(name, event.currentTarget.value)}
             >
@@ -136,6 +137,7 @@ export default function LibraryFilters(props: {
         <div class={styles.sortFilter}>
           <ArrowDownWideNarrow size={17} aria-hidden="true" />
           <select
+            class="ui-select"
             aria-label="Sort"
             onChange={(event) => props.change("sort", event.currentTarget.value)}
           >
@@ -159,7 +161,7 @@ export default function LibraryFilters(props: {
             {(chip) => (
               <button
                 type="button"
-                class={styles.filterChip}
+                class={["ui-button ui-button--text", styles.filterChip]}
                 aria-label={`Remove filter ${chip().label}`}
                 onClick={() => removeChip(chip())}
               >
@@ -168,7 +170,11 @@ export default function LibraryFilters(props: {
               </button>
             )}
           </For>
-          <button type="button" class={styles.clearFilters} onClick={() => props.clear()}>
+          <button
+            type="button"
+            class={["ui-button ui-button--text", styles.clearFilters]}
+            onClick={() => props.clear()}
+          >
             Clear all
           </button>
         </div>

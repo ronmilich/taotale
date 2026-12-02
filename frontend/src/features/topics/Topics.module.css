@@ -1,23 +1,18 @@
 .chip {
-  display: inline-block;
-  padding: var(--space-4) var(--space-8);
-  border-radius: var(--radius-chip);
-  background: var(--topic-light-background);
-  color: var(--topic-light-text);
+  --ui-badge-padding: var(--space-4) var(--space-8);
+  --ui-badge-background: var(--topic-light-background);
+  --ui-badge-color: var(--topic-light-text);
   overflow-wrap: anywhere;
 }
 
 :global([data-theme="dark"]) .chip {
-  background: var(--topic-dark-background);
-  color: var(--topic-dark-text);
+  --ui-badge-background: var(--topic-dark-background);
+  --ui-badge-color: var(--topic-dark-text);
 }
 
 .picker,
 .editor {
-  min-width: 0;
-  padding: var(--space-12);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+  --ui-fieldset-padding: var(--space-12);
 }
 
 .choices,
@@ -52,38 +47,15 @@
 }
 
 .swatches {
-  border: 0;
-  padding: 0;
   margin: var(--space-12) 0;
 }
 
 .dropdown {
-  position-area: bottom span-right;
-  position-try-fallbacks:
-    flip-inline,
-    flip-block,
-    flip-inline flip-block;
   width: min(24rem, calc(100vw - 2rem));
-  max-height: min(22rem, 65vh);
-  margin: var(--space-4);
-  padding: var(--space-12);
-  overflow: auto;
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
 }
 
 .dropdownSearch {
-  width: 100%;
-  min-height: 40px;
-  padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
+  --ui-input-size: 40px;
 }
 
 @media (max-width: 480px) {

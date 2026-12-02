@@ -155,7 +155,7 @@ test("creates, assigns, renames, recolors and deletes a topic shared across lang
 
   await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Vocabulary", exact: true }).click();
-  await page.getByRole("button", { name: "Filter by Topics" }).click();
+  await page.getByRole("button", { name: "Topics", exact: true }).click();
   await expect(page.getByRole("checkbox", { name, exact: true })).toBeVisible();
   expect(topicReads).toBe(1);
 

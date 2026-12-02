@@ -1,5 +1,4 @@
 import { Show, createSignal } from "solid-js";
-import controls from "../../components/Controls.module.css";
 import styles from "./Settings.module.css";
 
 const backup = String.raw`$backup = powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\backup-data.ps1 -Backup
@@ -23,7 +22,7 @@ function Commands(props: { label: string; value: string }) {
   }
   return (
     <>
-      <button type="button" class={controls.secondary} onClick={() => void copy()}>
+      <button type="button" class="ui-button" onClick={() => void copy()}>
         Copy {props.label} commands
       </button>
       <Show when={notice()}>
@@ -61,7 +60,7 @@ export default function LocalData() {
         credentials separately.
       </p>
       <details>
-        <summary>Back up the local installation</summary>
+        <summary class="ui-label">Back up the local installation</summary>
         <p>
           Run these commands in PowerShell from the TaoTale repository root. The script pauses the
           API and saves the database, media, and checksum manifest in Documents.
@@ -69,7 +68,7 @@ export default function LocalData() {
         <Commands label="backup" value={backup} />
       </details>
       <details>
-        <summary>Restore a backup into a fresh installation</summary>
+        <summary class="ui-label">Restore a backup into a fresh installation</summary>
         <p>
           Set <code>$backup</code> to the backup folder and run these commands from the TaoTale
           repository root with port 18081 free. The script verifies the restored data before

@@ -1,6 +1,5 @@
 import { ChevronDown } from "@lucide/solid";
 import { Show, createMemo, createSignal, createUniqueId } from "solid-js";
-import controls from "../../components/Controls.module.css";
 import TopicChoices from "./TopicChoices";
 import styles from "./Topics.module.css";
 import type { useTopics } from "./TopicsProvider";
@@ -21,19 +20,20 @@ export default function TopicDropdown(props: {
   });
   return (
     <>
-      <button class={controls.secondary} type="button" popovertarget={id}>
+      <button class="ui-button" type="button" popovertarget={id}>
         {props.label}
         {props.selected.length ? ` (${props.selected.length})` : ""}
         <ChevronDown size={16} aria-hidden="true" />
       </button>
-      <section id={id} class={styles.dropdown} popover="auto" aria-label={props.label}>
+      <section
+        id={id}
+        class={["ui-dropdown", styles.dropdown]}
+        popover="auto"
+        aria-label={props.label}
+      >
         <Show when={props.topics.failed()}>
           <p role="alert">Could not load Topics.</p>
-          <button
-            class={controls.secondary}
-            type="button"
-            onClick={() => void props.topics.reload()}
-          >
+          <button class="ui-button" type="button" onClick={() => void props.topics.reload()}>
             Retry topics
           </button>
         </Show>
@@ -42,7 +42,7 @@ export default function TopicDropdown(props: {
         </Show>
         <Show when={props.searchable && props.topics.items()?.length}>
           <input
-            class={styles.dropdownSearch}
+            class={["ui-input", styles.dropdownSearch]}
             type="search"
             aria-label="Search topics"
             placeholder="Search topics"

@@ -98,7 +98,7 @@ export default function LibraryItemCard(props: {
       </div>
       <div class={styles.cardMeta}>
         <div class={styles.metadata}>
-          <span class={draft() ? styles.draftBadge : styles.publishedBadge}>
+          <span class={["ui-badge", draft() ? styles.draftBadge : styles.publishedBadge]}>
             {draft() ? "Draft" : "Published"}
           </span>
           <span>{difficulty()}</span>
@@ -137,7 +137,10 @@ export default function LibraryItemCard(props: {
         <div class={styles.cardActions}>
           <button
             type="button"
-            class={[styles.iconAction, styles.star]}
+            class={[
+              "ui-button ui-button--quiet ui-button--compact ui-button--icon ui-button--toggle",
+              styles.star,
+            ]}
             aria-label={favorite() ? "Remove from Favorites" : "Favorite"}
             title={favorite() ? "Remove from Favorites" : "Favorite"}
             aria-pressed={favorite() ? "true" : "false"}
@@ -148,7 +151,7 @@ export default function LibraryItemCard(props: {
             <Star size={17} fill={favorite() ? "currentColor" : "none"} aria-hidden="true" />
           </button>
           <a
-            class={styles.read}
+            class={["ui-button ui-button--text ui-button--compact", styles.read]}
             href={href()}
             aria-label={draft() ? "Continue Editing" : "Read in Reader"}
           >
@@ -167,7 +170,7 @@ export default function LibraryItemCard(props: {
           </a>
           <button
             type="button"
-            class={styles.iconAction}
+            class="ui-button ui-button--quiet ui-button--compact ui-button--icon"
             popovertarget={menuId}
             aria-label={`More actions for ${title()}`}
             aria-busy={downloading() ? "true" : undefined}
@@ -178,23 +181,37 @@ export default function LibraryItemCard(props: {
           <section
             id={menuId}
             ref={menu}
-            class={styles.actionMenu}
+            class={["ui-dropdown ui-dropdown--menu", styles.actionMenu]}
             popover="auto"
             aria-label={`Actions for ${title()}`}
           >
             <Show when={!draft()}>
-              <a href={`${href()}/edit`} onClick={() => menu.hidePopover()}>
+              <a
+                class="ui-button ui-button--quiet ui-button--compact"
+                href={`${href()}/edit`}
+                onClick={() => menu.hidePopover()}
+              >
                 <Pencil size={16} aria-hidden="true" />
                 Edit article
               </a>
               <Show when={recording()}>
-                <button type="button" disabled={downloading()} onClick={() => void download()}>
+                <button
+                  type="button"
+                  class="ui-button ui-button--quiet ui-button--compact"
+                  disabled={downloading()}
+                  onClick={() => void download()}
+                >
                   <Download size={16} aria-hidden="true" />
                   {downloading() ? "Downloading audio…" : "Download Audio"}
                 </button>
               </Show>
             </Show>
-            <button type="button" class={styles.delete} disabled={pending()} onClick={remove}>
+            <button
+              type="button"
+              class="ui-button ui-button--quiet ui-button--compact ui-button--danger"
+              disabled={pending()}
+              onClick={remove}
+            >
               <Trash2 size={16} aria-hidden="true" />
               {draft() ? "Delete draft" : "Delete article"}
             </button>

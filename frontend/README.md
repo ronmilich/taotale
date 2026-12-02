@@ -2,6 +2,14 @@
 
 The SolidJS app uses Vite's existing client build, Solid Router's lazy file routes and app-owned CSS Modules. The Iris tokens and base styles live in `src/styles/global.css`.
 
+## Shared controls
+
+Use the `ui-*` classes in `src/styles/components.css` on native elements. Feature CSS Modules handle placement and can override the primitive's custom properties for sizing and spacing.
+
+- Use `ui-button` for a secondary action. Add `ui-button--primary`, `--quiet` or `--text` for emphasis, and combine with `--compact`, `--icon`, `--danger` or `--toggle` as needed. Each modifier uses the full `ui-button--` prefix.
+- Use `ui-field` to group a `ui-label` and a `ui-input` or `ui-select`. Add label variants for stronger or muted text and `ui-select--full` for a full-width select. Use `ui-search` on the wrapper for a search input with an icon.
+- Use `ui-dropdown` on a native popover and `ui-dialog` on a native dialog. Use `ui-badge` for status or category labels.
+
 ## Run and verify
 
 Start Compose from `infra/` for PostgreSQL and the Gin API on port 8080. In `frontend/`, run `pnpm install --frozen-lockfile` and `pnpm dev`. Open `http://127.0.0.1:3000`. The development server accepts Origins from that URL and `http://localhost:3000`. The API proxy preserves Host so Gin can validate the browser origin on writes.

@@ -30,7 +30,7 @@ export default function Reader(props: RouteProps<"/items/:id">) {
         <Errored
           fallback={
             <Page title="Article unavailable">
-              <button type="button" onClick={retry}>
+              <button type="button" class="ui-button" onClick={retry}>
                 Retry
               </button>
             </Page>

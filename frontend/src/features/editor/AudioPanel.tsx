@@ -1,6 +1,5 @@
 import { For, Show } from "solid-js";
 import AudioPlayer from "../../components/AudioPlayer";
-import controls from "../../components/Controls.module.css";
 import type { SpeechRate } from "../../preferences/storage";
 import styles from "./DraftEditor.module.css";
 import { audioStatusLabel, type useDraftAudio } from "./useDraftAudio";
@@ -19,9 +18,12 @@ export default function AudioPanel(props: {
     <section class={styles.paper} aria-labelledby="draft-audio">
       <h2 id="draft-audio">Audio</h2>
       <div class={styles.speechFields}>
-        <div class={styles.field}>
-          <label for="draft-voiceId">Voice</label>
+        <div class="ui-field ui-field--spaced">
+          <label class="ui-label ui-label--strong" for="draft-voiceId">
+            Voice
+          </label>
           <select
+            class="ui-select ui-select--full ui-input--roomy"
             id="draft-voiceId"
             value={selectedVoice()}
             disabled={props.disabled || !props.audio.voices()?.length}
@@ -41,9 +43,12 @@ export default function AudioPanel(props: {
             </For>
           </select>
         </div>
-        <div class={styles.field}>
-          <label for="draft-speakingRate">Speaking rate</label>
+        <div class="ui-field ui-field--spaced">
+          <label class="ui-label ui-label--strong" for="draft-speakingRate">
+            Speaking rate
+          </label>
           <select
+            class="ui-select ui-select--full ui-input--roomy"
             id="draft-speakingRate"
             value={String(selectedRate() ?? 1)}
             disabled={props.disabled || selectedRate() === undefined}
@@ -67,11 +72,7 @@ export default function AudioPanel(props: {
       <Show when={props.audio.voiceError()}>
         <div class={styles.audioMessage}>
           <p role="status">{props.audio.voiceError()}</p>
-          <button
-            type="button"
-            class={controls.secondary}
-            onClick={() => props.audio.retryVoices()}
-          >
+          <button type="button" class="ui-button" onClick={() => props.audio.retryVoices()}>
             Retry voices
           </button>
         </div>
@@ -85,7 +86,7 @@ export default function AudioPanel(props: {
       <div class={styles.audioActions}>
         <button
           type="button"
-          class={controls.primary}
+          class="ui-button ui-button--primary"
           disabled={!props.audio.canGenerate()}
           onClick={() => props.audio.generate()}
         >
@@ -121,7 +122,7 @@ export default function AudioPanel(props: {
       <Show when={props.audio.needsRecovery() && !props.audio.submitting()}>
         <button
           type="button"
-          class={`${controls.secondary} ${styles.fieldAction}`}
+          class={`ui-button ${styles.fieldAction}`}
           disabled={props.disabled}
           onClick={() => props.audio.recover()}
         >
@@ -131,11 +132,7 @@ export default function AudioPanel(props: {
       <Show when={props.audio.pollError()}>
         <div class={styles.audioMessage}>
           <p role="status">{props.audio.pollError()}</p>
-          <button
-            type="button"
-            class={controls.secondary}
-            onClick={() => props.audio.checkStatus()}
-          >
+          <button type="button" class="ui-button" onClick={() => props.audio.checkStatus()}>
             Check audio status
           </button>
         </div>

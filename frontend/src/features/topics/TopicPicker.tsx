@@ -1,5 +1,4 @@
 import { Show, createSignal } from "solid-js";
-import controls from "../../components/Controls.module.css";
 import TopicChoices from "./TopicChoices";
 import TopicEditor from "./TopicEditor";
 import styles from "./Topics.module.css";
@@ -12,11 +11,11 @@ export default function TopicPicker(props: {
 }) {
   const [creating, setCreating] = createSignal(false);
   return (
-    <fieldset class={styles.picker}>
-      <legend>Topics</legend>
+    <fieldset class={["ui-fieldset ui-fieldset--outlined", styles.picker]}>
+      <legend class="ui-label">Topics</legend>
       <Show when={props.topics.failed()}>
         <p role="alert">Could not load topics.</p>
-        <button type="button" onClick={() => void props.topics.reload()}>
+        <button type="button" class="ui-button" onClick={() => void props.topics.reload()}>
           Retry topics
         </button>
       </Show>
@@ -35,7 +34,7 @@ export default function TopicPicker(props: {
         fallback={
           <button
             type="button"
-            class={controls.secondary}
+            class="ui-button"
             disabled={!props.topics.items() || props.selected.length >= 10}
             onClick={() => setCreating(true)}
           >

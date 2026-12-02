@@ -6,7 +6,7 @@ import styles from "./Vocabulary.module.css";
 
 export function WordStatus(props: { status: VocabularyStatus }) {
   return (
-    <span class={styles.status} data-status={props.status}>
+    <span class={["ui-badge", styles.status]} data-status={props.status}>
       {statusLabel[props.status]}
     </span>
   );

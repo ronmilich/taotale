@@ -26,7 +26,6 @@ import {
   type VocabularyPage,
 } from "../api/client";
 import { refreshRequest, requestSignal } from "../api/reactive";
-import controls from "../components/Controls.module.css";
 import { readPage, searchLimit, single } from "../features/listQuery";
 import { useTopics } from "../features/topics/TopicsProvider";
 import { vocabularyFilters, vocabularyURL } from "../features/vocabulary/query";
@@ -418,7 +417,7 @@ export default function Vocabulary() {
       <p role="alert" class={styles.error}>
         {message}
       </p>
-      <button type="button" class={controls.secondary} onClick={retry}>
+      <button type="button" class="ui-button" onClick={retry}>
         Retry
       </button>
     </div>
@@ -440,14 +439,14 @@ export default function Vocabulary() {
       <header class={styles.header}>
         <div>
           <Show when={languageName()}>
-            <p class={styles.language}>{languageName()}</p>
+            <p class={["ui-label--section", styles.language]}>{languageName()}</p>
           </Show>
           <h1>Vocabulary</h1>
         </div>
         <button
           type="button"
           ref={addButton}
-          class={controls.primary}
+          class="ui-button ui-button--primary"
           disabled={!language() || busy()}
           onClick={() => requestOpen()}
         >
@@ -531,7 +530,7 @@ export default function Vocabulary() {
                         </span>
                         <button
                           type="button"
-                          class={controls.secondary}
+                          class="ui-button"
                           disabled={loading() || busy()}
                           onClick={() => void applyBulk("setStatus", "LEARNING")}
                         >
@@ -539,7 +538,7 @@ export default function Vocabulary() {
                         </button>
                         <button
                           type="button"
-                          class={controls.secondary}
+                          class="ui-button"
                           disabled={loading() || busy()}
                           onClick={() => void applyBulk("setStatus", "ACQUIRED")}
                         >
@@ -547,7 +546,7 @@ export default function Vocabulary() {
                         </button>
                         <button
                           type="button"
-                          class={controls.secondary}
+                          class="ui-button"
                           disabled={loading() || busy()}
                           onClick={() => void applyBulk("delete")}
                         >
@@ -606,7 +605,10 @@ export default function Vocabulary() {
                             <div class={styles.stepControls}>
                               <button
                                 type="button"
-                                class={styles.iconButton}
+                                class={[
+                                  "ui-button ui-button--compact ui-button--icon",
+                                  styles.iconButton,
+                                ]}
                                 aria-label="Previous page"
                                 disabled={loading() || result().page <= 1}
                                 onClick={() => goToPage(code(), result().page - 1)}
@@ -618,7 +620,10 @@ export default function Vocabulary() {
                               </span>
                               <button
                                 type="button"
-                                class={styles.iconButton}
+                                class={[
+                                  "ui-button ui-button--compact ui-button--icon",
+                                  styles.iconButton,
+                                ]}
                                 aria-label="Next page"
                                 disabled={loading() || result().page >= maxPage(result())}
                                 onClick={() => goToPage(code(), result().page + 1)}

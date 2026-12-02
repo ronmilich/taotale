@@ -9,7 +9,6 @@ import {
   type VocabularyDetail,
   type VocabularyStatus,
 } from "../../api/client";
-import controls from "../../components/Controls.module.css";
 import type { Language } from "../../preferences/storage";
 import type { useTopics } from "../topics/TopicsProvider";
 import styles from "./Vocabulary.module.css";
@@ -239,7 +238,7 @@ export default function VocabularyWordEditor(props: {
         </h2>
         <button
           type="button"
-          class={styles.iconButton}
+          class="ui-button ui-button--quiet ui-button--compact ui-button--icon"
           aria-label="Close details"
           disabled={Boolean(pending())}
           onClick={() => requestChange(props.close)}
@@ -258,7 +257,7 @@ export default function VocabularyWordEditor(props: {
             <p role="alert" class={styles.error}>
               {loadError()}
             </p>
-            <button type="button" class={controls.secondary} onClick={() => props.reload()}>
+            <button type="button" class="ui-button" onClick={() => props.reload()}>
               Retry word
             </button>
           </div>
@@ -272,7 +271,7 @@ export default function VocabularyWordEditor(props: {
           {(id) => (
             <button
               type="button"
-              class={controls.secondary}
+              class="ui-button"
               onClick={() => requestChange(() => props.open(id()))}
             >
               Open existing entry
@@ -297,9 +296,12 @@ export default function VocabularyWordEditor(props: {
                 disabled={disabled()}
                 searchableTopics
                 statusField={
-                  <div class={styles.field}>
-                    <label for="vocabulary-edit-status">Status</label>
+                  <div class="ui-field">
+                    <label class="ui-label ui-label--muted" for="vocabulary-edit-status">
+                      Status
+                    </label>
                     <select
+                      class="ui-select ui-select--full"
                       id="vocabulary-edit-status"
                       value={draftStatus()}
                       onChange={(event) =>
@@ -334,7 +336,7 @@ export default function VocabularyWordEditor(props: {
                     </Show>
                   </div>
                   <select
-                    class={styles.statusSelect}
+                    class={["ui-select", styles.statusSelect]}
                     aria-label="Learning status"
                     aria-busy={pending() === "status" ? "true" : "false"}
                     disabled={disabled()}
@@ -396,7 +398,7 @@ export default function VocabularyWordEditor(props: {
                     <>
                       <button
                         type="button"
-                        class={controls.primary}
+                        class="ui-button ui-button--primary"
                         disabled={disabled()}
                         onClick={() => beginEditing(current())}
                       >
@@ -404,7 +406,7 @@ export default function VocabularyWordEditor(props: {
                       </button>
                       <button
                         type="button"
-                        class={[styles.textAction, styles.error]}
+                        class="ui-button ui-button--text ui-button--danger ui-button--compact"
                         disabled={disabled()}
                         onClick={() => void remove(current())}
                       >
@@ -417,7 +419,7 @@ export default function VocabularyWordEditor(props: {
               <div class={styles.stepControls}>
                 <button
                   type="button"
-                  class={styles.iconButton}
+                  class={["ui-button ui-button--compact ui-button--icon", styles.iconButton]}
                   aria-label="Previous word"
                   disabled={!props.previous || props.disabled || Boolean(pending())}
                   onClick={() => props.step(-1)}
@@ -426,7 +428,7 @@ export default function VocabularyWordEditor(props: {
                 </button>
                 <button
                   type="button"
-                  class={styles.iconButton}
+                  class={["ui-button ui-button--compact ui-button--icon", styles.iconButton]}
                   aria-label="Next word"
                   disabled={!props.next || props.disabled || Boolean(pending())}
                   onClick={() => props.step(1)}
@@ -439,7 +441,7 @@ export default function VocabularyWordEditor(props: {
         >
           <button
             type="button"
-            class={controls.secondary}
+            class="ui-button"
             disabled={Boolean(pending())}
             onClick={() => requestChange(props.id ? showWord : props.close)}
           >
@@ -448,7 +450,7 @@ export default function VocabularyWordEditor(props: {
           <button
             type="submit"
             form={formId}
-            class={controls.primary}
+            class="ui-button ui-button--primary"
             disabled={disabled() || (mode() === "edit" && !dirty())}
           >
             {pending() === "save" ? "Saving word…" : props.id ? "Save changes" : "Save word"}
@@ -456,7 +458,7 @@ export default function VocabularyWordEditor(props: {
         </Show>
       </footer>
       <dialog
-        class={styles.dialog}
+        class={["ui-dialog", styles.dialog]}
         aria-labelledby="vocabulary-unsaved"
         ref={dialog}
         onCancel={(event) => {
@@ -467,20 +469,15 @@ export default function VocabularyWordEditor(props: {
         <h2 id="vocabulary-unsaved">Unsaved changes</h2>
         <p>Save your changes before leaving this form?</p>
         <div class={styles.controls}>
-          <button
-            type="button"
-            class={controls.secondary}
-            autofocus
-            onClick={() => setLeave(undefined)}
-          >
+          <button type="button" class="ui-button" autofocus onClick={() => setLeave(undefined)}>
             Stay
           </button>
-          <button type="button" class={controls.secondary} onClick={discard}>
+          <button type="button" class="ui-button" onClick={discard}>
             Discard changes
           </button>
           <button
             type="button"
-            class={controls.primary}
+            class="ui-button ui-button--primary"
             onClick={() => {
               const next = leave();
               setLeave(undefined);

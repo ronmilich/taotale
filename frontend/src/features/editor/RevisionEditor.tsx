@@ -20,7 +20,6 @@ import {
   type WorkingRevision,
 } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
-import controls from "../../components/Controls.module.css";
 import { clearPlaybackResume } from "../reader/playback";
 import AudioPanel from "./AudioPanel";
 import styles from "./DraftEditor.module.css";
@@ -49,10 +48,10 @@ export default function RevisionEditor(props: { itemId: string }) {
       <header class={styles.header}>
         <h1>Edit Text &amp; Voice</h1>
         <div class={styles.actions}>
-          <a class={controls.secondary} href={`${readerURL()}/edit`}>
+          <a class="ui-button" href={`${readerURL()}/edit`}>
             Back to Edit Article
           </a>
-          <a class={controls.secondary} href={readerURL()}>
+          <a class="ui-button" href={readerURL()}>
             Back to Reader
           </a>
         </div>
@@ -63,7 +62,7 @@ export default function RevisionEditor(props: { itemId: string }) {
             <p role="alert">
               {error instanceof ApiError ? error.message : "Could not open the working revision."}
             </p>
-            <button type="button" class={controls.secondary} onClick={() => refreshRequest(opened)}>
+            <button type="button" class="ui-button" onClick={() => refreshRequest(opened)}>
               Retry
             </button>
           </>
@@ -309,11 +308,13 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
           <p class={styles.hint}>
             Readers hear the published recording until you publish this revision.
           </p>
-          <div class={styles.field}>
-            <label for="revision-source">Source text</label>
+          <div class="ui-field ui-field--spaced">
+            <label class="ui-label ui-label--strong" for="revision-source">
+              Source text
+            </label>
             <textarea
               id="revision-source"
-              class={styles.source}
+              class={["ui-input ui-input--roomy", styles.source]}
               value={values().sourceText}
               disabled={busy() || Boolean(uncertainAsset())}
               aria-invalid={sourceError() ? "true" : undefined}
@@ -348,7 +349,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
               fallback={
                 <button
                   type="button"
-                  class={controls.secondary}
+                  class="ui-button"
                   disabled={busy()}
                   onClick={() => void review()}
                 >
@@ -367,16 +368,12 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
                     {current().speakingRate ?? 1}×
                   </p>
                   <div class={styles.actions}>
-                    <button
-                      type="button"
-                      class={controls.secondary}
-                      onClick={() => applyReview(false)}
-                    >
+                    <button type="button" class="ui-button" onClick={() => applyReview(false)}>
                       Use Latest Version
                     </button>
                     <button
                       type="button"
-                      class={controls.primary}
+                      class="ui-button ui-button--primary"
                       onClick={() => applyReview(true)}
                     >
                       Keep My Edits
@@ -394,7 +391,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
           <div class={styles.footerActions}>
             <button
               type="button"
-              class={controls.secondary}
+              class="ui-button"
               disabled={blocked() || audio.submitting()}
               onClick={() => setDiscarding(true)}
             >
@@ -402,14 +399,14 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
             </button>
             <button
               type="submit"
-              class={controls.secondary}
+              class="ui-button"
               disabled={blocked() || audio.submitting() || !dirty() || Boolean(sourceError())}
             >
               Save Revision
             </button>
             <button
               type="button"
-              class={controls.primary}
+              class="ui-button ui-button--primary"
               disabled={uncertainAsset() ? busy() : !canPublish()}
               onClick={() => void publish()}
             >
@@ -420,7 +417,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
       </form>
       <dialog
         ref={leaveDialog}
-        class={styles.dialog}
+        class={["ui-dialog", styles.dialog]}
         aria-labelledby="revision-leave"
         onCancel={() => setLeaveRequest(undefined)}
       >
@@ -429,7 +426,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
         <div class={styles.actions}>
           <button
             type="button"
-            class={controls.secondary}
+            class="ui-button"
             autofocus
             disabled={busy()}
             onClick={() => setLeaveRequest(undefined)}
@@ -438,7 +435,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
           </button>
           <button
             type="button"
-            class={controls.secondary}
+            class="ui-button"
             disabled={busy()}
             onClick={() => {
               const request = leaveRequest();
@@ -450,7 +447,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
           </button>
           <button
             type="button"
-            class={controls.primary}
+            class="ui-button ui-button--primary"
             disabled={blocked() || audio.submitting() || Boolean(sourceError())}
             onClick={() => void saveAndLeave()}
           >
@@ -460,7 +457,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
       </dialog>
       <dialog
         ref={discardDialog}
-        class={styles.dialog}
+        class={["ui-dialog", styles.dialog]}
         aria-labelledby="revision-discard"
         onCancel={() => setDiscarding(false)}
       >
@@ -470,15 +467,10 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
           available.
         </p>
         <div class={styles.actions}>
-          <button
-            type="button"
-            class={controls.secondary}
-            autofocus
-            onClick={() => setDiscarding(false)}
-          >
+          <button type="button" class="ui-button" autofocus onClick={() => setDiscarding(false)}>
             Keep Revision
           </button>
-          <button type="button" class={controls.primary} onClick={() => void discard()}>
+          <button type="button" class="ui-button ui-button--primary" onClick={() => void discard()}>
             Discard Revision
           </button>
         </div>
