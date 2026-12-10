@@ -45,7 +45,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				servers = *operation.Servers
 			}
 			for _, server := range servers {
-				key := method + " " + strings.NewReplacer("{itemId}", ":itemId", "{revisionId}", ":revisionId", "{topicId}", ":topicId", "{generationId}", ":generationId", "{imageId}", ":imageId", "{vocabularyId}", ":vocabularyId").Replace(path.Join(server.URL, template))
+				key := method + " " + strings.NewReplacer("{itemId}", ":itemId", "{revisionId}", ":revisionId", "{topicId}", ":topicId", "{generationId}", ":generationId", "{imageId}", ":imageId", "{vocabularyId}", ":vocabularyId", "{importId}", ":importId").Replace(path.Join(server.URL, template))
 				if operations[key] != nil {
 					t.Fatalf("duplicate contract route %s", key)
 				}
@@ -62,7 +62,7 @@ func TestOpenAPIConformance(t *testing.T) {
 		}
 		delete(operations, key)
 		t.Run(key, func(t *testing.T) {
-			url := "http://127.0.0.1" + strings.NewReplacer(":itemId", contractID, ":revisionId", contractID, ":topicId", contractID, ":generationId", contractID, ":imageId", contractID, ":vocabularyId", contractID).Replace(route.Path)
+			url := "http://127.0.0.1" + strings.NewReplacer(":itemId", contractID, ":revisionId", contractID, ":topicId", contractID, ":generationId", contractID, ":imageId", contractID, ":vocabularyId", contractID, ":importId", contractID).Replace(route.Path)
 			operation := contractRoute.Operation.OperationID
 			var body string
 			status := http.StatusOK
@@ -77,6 +77,8 @@ func TestOpenAPIConformance(t *testing.T) {
 				status = http.StatusServiceUnavailable
 			case "createVocabulary":
 				body, status = `{"languageCode":"ko-KR","word":"example"}`, http.StatusServiceUnavailable
+			case "previewVocabularyImport":
+				body, status = `{"languageCode":"ko-KR","entries":[{"word":"example"}]}`, http.StatusServiceUnavailable
 			case "patchVocabulary":
 				body, status = `{"meaning":"Example"}`, http.StatusServiceUnavailable
 			case "linkVocabularyReference":
@@ -171,7 +173,11 @@ func TestOpenAPIConformance(t *testing.T) {
 			requireContractResponse(t, forbidden, contractRoute, result, http.StatusForbidden)
 			assertAPIError(t, result, 403, "FORBIDDEN")
 
-			oversized := httptest.NewRequest(route.Method, req.URL.String(), strings.NewReader(strings.Repeat("x", MaxJSONBytes+1)))
+			limit := MaxJSONBytes
+			if operation == "previewVocabularyImport" {
+				limit = importEnvelopeBytes
+			}
+			oversized := httptest.NewRequest(route.Method, req.URL.String(), strings.NewReader(strings.Repeat("x", limit+1)))
 			oversized.Header.Set("Content-Type", "application/json")
 			result = httptest.NewRecorder()
 			healthy.ServeHTTP(result, oversized)
@@ -180,6 +186,13 @@ func TestOpenAPIConformance(t *testing.T) {
 		})
 	}
 	for key := range operations {
+		// Design-first Q2 operations. Remove each exception when its
+		// implementation milestone registers the Gin route.
+		switch key {
+		case "POST /api/v1/import/vocabulary/confirm", // M03
+			"POST /api/v1/import/vocabulary/:importId/sync/retry": // M04
+			continue
+		}
 		t.Errorf("OpenAPI route %s is missing from Gin", key)
 	}
 }

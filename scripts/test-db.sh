@@ -39,12 +39,16 @@ docker run --rm --network "$test_network" --tmpfs /fault-volume:rw,size=1m -e TA
                           go test -count=1 -v ./internal/httpapi -run "^TestCover(Postgres|UploadFullDisk)$"
                           go test -count=1 -v ./internal/httpapi -run "^TestGenerationPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabulary(Postgres|ScalePostgres)$"
+                          go test -count=1 -v ./internal/httpapi -run "^TestVocabularyImportPreviewPostgres$"
                           apt-get update -qq
                           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
                           go test -count=1 -v ./internal/httpapi -run "^TestPreviewAudioPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestWorkingRevisionPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabularyMatchingPostgres$"
                           go test -count=1 -v ./internal/generation -run "^Test(Worker|MediaMaintenance)Postgres$"'
+
+docker exec -i "$source_db" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d taotale_test \
+    < "$root/testdata/q2/vocabulary-baseline.sql"
 
 restored_db=$(fresh_postgres --network none)
 wait_postgres "$restored_db"

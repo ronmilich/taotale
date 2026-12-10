@@ -6,6 +6,93 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /import/vocabulary/preview:
+    post:
+      operationId: previewVocabularyImport
+      summary: Review vocabulary candidates without writes
+      x-max-body-bytes: 1250000
+      x-max-entry-array-bytes: 1000000
+      description: Read-only. The entries array is limited to 1,000,000 UTF-8 bytes. The full JSON body is limited to 1,250,000 bytes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VocabularyImportPreviewRequest'}
+      responses:
+        '200':
+          description: Classification in input order. The first valid row per identity is NEW or DUPLICATE. Further valid rows for that identity are INTERNAL_DUPLICATE. Rows with issues are INVALID and can still carry both duplicate facts.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VocabularyImportPreview'}
+        '400': {$ref: '#/components/responses/ImportValidationError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /import/vocabulary/confirm:
+    post:
+      operationId: confirmVocabularyImport
+      summary: Commit a reviewed selection or recover its result
+      x-implementation-milestone: M03
+      x-max-body-bytes: 1250000
+      x-max-entry-array-bytes: 1000000
+      description: Atomically revalidate and persist only selected rows. Replay the identical request with its original key to obtain the current result after a lost response. The selected entries array reconstructed in row order is limited to 1,000,000 bytes. The full JSON body is limited to 1,250,000 bytes.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VocabularyImportConfirmRequest'}
+      responses:
+        '200':
+          description: Committed counts and current synchronization state.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VocabularyImportResult'}
+        '400': {$ref: '#/components/responses/ImportValidationError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '409': {$ref: '#/components/responses/ImportConflict'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /import/vocabulary/{importId}/sync/retry:
+    post:
+      operationId: retryVocabularyImportSync
+      summary: Retry synchronization for a committed import
+      x-implementation-milestone: M04
+      description: Requeue only unfinished work for this owner's committed new vocabulary IDs. Repeated retries never reapply vocabulary writes or start parallel work for one execution.
+      parameters:
+        - in: path
+          name: importId
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Current synchronization state and original committed counts.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VocabularyImportResult'}
+        '400': {$ref: '#/components/responses/ImportValidationError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/ImportNotFound'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
   /health/live:
     servers:
       - url: /api/v1
@@ -1522,7 +1609,203 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+    ImportValidationError:
+      description: Validation or structural error.
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/ErrorEnvelope'}
+              - type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code: {type: string, enum: [VALIDATION_ERROR]}
+                      details:
+                        type: object
+                        properties:
+                          rowId: {$ref: '#/components/schemas/ImportRowId'}
+                          issues: {type: array, items: {$ref: '#/components/schemas/ImportIssue'}}
+    ImportConflict:
+      description: Selection, metadata, Topic or idempotency conflict.
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/ErrorEnvelope'}
+              - type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code: {type: string, enum: [IMPORT_CONFLICT, IDEMPOTENCY_KEY_REUSED]}
+                      details:
+                        type: object
+                        properties:
+                          rowId: {$ref: '#/components/schemas/ImportRowId'}
+                          issues: {type: array, items: {$ref: '#/components/schemas/ImportIssue'}}
+    ImportNotFound:
+      description: No committed import with this ID for the current owner.
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/ErrorEnvelope'}
+              - type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code: {type: string, enum: [IMPORT_NOT_FOUND]}
+                      details:
+                        type: object
+                        properties:
+                          rowId: {$ref: '#/components/schemas/ImportRowId'}
+                          issues: {type: array, items: {$ref: '#/components/schemas/ImportIssue'}}
   schemas:
+    ImportRowId:
+      type: integer
+      minimum: 0
+      maximum: 499
+      description: Original zero-based array index, stable through edits, sorting and filtering.
+    VocabularyImportEntry:
+      type: object
+      additionalProperties: false
+      required: [word]
+      description: Reviewed vocabulary content. An absent optional field preserves the stored value on update. Null clears it. Strings carry their supplied value.
+      properties:
+        word: {type: string, minLength: 1, description: Nonblank and at most 120 Unicode code points after outer trim. Used only for identity matching on update.}
+        reading: {type: [string, 'null'], maxLength: 160}
+        meaning: {type: [string, 'null'], maxLength: 300}
+        note: {type: [string, 'null'], maxLength: 5000}
+    ImportIssue:
+      type: object
+      additionalProperties: false
+      required: [path, code, message]
+      properties:
+        path: {type: string, description: JSON Pointer relative to the affected row or request.}
+        code: {type: string, enum: [INVALID_TYPE, UNKNOWN_FIELD, REQUIRED, INVALID_VALUE, TOO_LONG, DUPLICATE_FIELD, INVALID_LANGUAGE, ROW_LIMIT, IDENTITY_CONFLICT, METADATA_CHANGED, TOPIC_CONFLICT]}
+        message: {type: string}
+    VocabularyImportPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [languageCode, entries]
+      properties:
+        languageCode: {$ref: '#/components/schemas/VocabularyLanguage'}
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 500
+          description: Raw ordered JSON values. Non-objects and invalid entries receive row-level issues.
+          items: {$ref: '#/components/schemas/ImportJSONValue'}
+    ImportJSONValue:
+      description: Unvalidated source value retained for per-row review.
+      type: [object, array, string, number, boolean, 'null']
+      items: {$ref: '#/components/schemas/ImportJSONValue'}
+      additionalProperties: {$ref: '#/components/schemas/ImportJSONValue'}
+    ImportDuplicate:
+      type: object
+      additionalProperties: false
+      required: [entry, metadataToken]
+      properties:
+        entry: {$ref: '#/components/schemas/VocabularyEntry'}
+        metadataToken: {$ref: '#/components/schemas/ImportMetadataToken'}
+    ImportMetadataToken:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: Digest of reviewed identity, display spelling and nullable editable metadata. Independent of status, timestamps, Topics, references and Practice state.
+    VocabularyImportPreview:
+      type: object
+      additionalProperties: false
+      required: [languageCode, total, counts, rows]
+      properties:
+        languageCode: {$ref: '#/components/schemas/VocabularyLanguage'}
+        total: {type: integer, minimum: 1, maximum: 500}
+        counts:
+          type: object
+          additionalProperties: false
+          description: Counts by primary classification. Their sum equals total.
+          required: [new, duplicate, internalDuplicate, invalid]
+          properties:
+            new: {type: integer, minimum: 0, maximum: 500}
+            duplicate: {type: integer, minimum: 0, maximum: 500}
+            internalDuplicate: {type: integer, minimum: 0, maximum: 500}
+            invalid: {type: integer, minimum: 0, maximum: 500}
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [rowId, classification, issues, selectedByDefault]
+            properties:
+              rowId: {$ref: '#/components/schemas/ImportRowId'}
+              classification: {type: string, enum: [NEW, DUPLICATE, INTERNAL_DUPLICATE, INVALID]}
+              normalizedWordKey: {type: string}
+              duplicate: {$ref: '#/components/schemas/ImportDuplicate'}
+              collisionGroup: {type: string, description: The normalized key shared by multiple input rows independently of the database duplicate.}
+              issues: {type: array, items: {$ref: '#/components/schemas/ImportIssue'}}
+              selectedByDefault: {type: boolean}
+    VocabularyImportConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [languageCode, reviewedCount, rows, topicIds, appendToExisting]
+      properties:
+        languageCode: {$ref: '#/components/schemas/VocabularyLanguage'}
+        reviewedCount: {type: integer, minimum: 1, maximum: 500, description: Original number of review rows. Used only for the skipped count.}
+        topicIds: {$ref: '#/components/schemas/VocabularyTopicIds'}
+        appendToExisting: {type: boolean, description: Explicit opt-in to append batch Topics to selected duplicates.}
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            oneOf:
+              - type: object
+                additionalProperties: false
+                required: [rowId, entry, expectedAction]
+                properties:
+                  rowId: {$ref: '#/components/schemas/ImportRowId'}
+                  entry: {$ref: '#/components/schemas/VocabularyImportEntry'}
+                  expectedAction: {type: string, enum: [CREATE]}
+              - type: object
+                additionalProperties: false
+                required: [rowId, entry, expectedAction, expectedId, metadataToken]
+                properties:
+                  rowId: {$ref: '#/components/schemas/ImportRowId'}
+                  entry: {$ref: '#/components/schemas/VocabularyImportEntry'}
+                  expectedAction: {type: string, enum: [UPDATE]}
+                  expectedId: {type: string, format: uuid}
+                  metadataToken: {$ref: '#/components/schemas/ImportMetadataToken'}
+    VocabularyImportResult:
+      type: object
+      additionalProperties: false
+      required: [importId, languageCode, created, updated, skipped, sync]
+      properties:
+        importId: {type: string, format: uuid}
+        languageCode: {$ref: '#/components/schemas/VocabularyLanguage'}
+        created: {type: integer, minimum: 0, maximum: 500}
+        updated: {type: integer, minimum: 0, maximum: 500}
+        skipped: {type: integer, minimum: 0, maximum: 500}
+        sync:
+          type: object
+          additionalProperties: false
+          required: [state]
+          properties:
+            state: {type: string, enum: [NOT_REQUIRED, PENDING, PROCESSING, COMPLETED, FAILED]}
+            processedNewWords: {type: integer, minimum: 0}
+            matchingItems: {type: integer, minimum: 0}
+            createdReferences: {type: integer, minimum: 0}
+            errorCode: {type: string, enum: [MATCHING_UNSUPPORTED, SYNC_FAILED]}
+            message: {type: string, description: Sanitized synchronization detail.}
     SystemStatus:
       type: object
       additionalProperties: false

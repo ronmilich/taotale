@@ -16,6 +16,12 @@ SELECT * FROM public.vocabulary_entries
 WHERE user_id = (SELECT id FROM public.users WHERE singleton)
     AND language_code = $1 AND normalized_word_key = $2;
 
+-- name: FindVocabularyByKeys :many
+SELECT * FROM public.vocabulary_entries
+WHERE user_id = (SELECT id FROM public.users WHERE singleton)
+    AND language_code = sqlc.arg(language_code)
+    AND normalized_word_key = ANY(sqlc.arg(word_keys)::text[]);
+
 -- name: LockVocabularyLanguage :one
 SELECT language_code FROM public.vocabulary_entries
 WHERE vocabulary_entries.id = $1 AND user_id = (SELECT id FROM public.users WHERE singleton)

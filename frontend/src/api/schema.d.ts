@@ -4,6 +4,66 @@
  */
 
 export interface paths {
+    "/import/vocabulary/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review vocabulary candidates without writes
+         * @description Read-only. The entries array is limited to 1,000,000 UTF-8 bytes. The full JSON body is limited to 1,250,000 bytes.
+         */
+        post: operations["previewVocabularyImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import/vocabulary/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit a reviewed selection or recover its result
+         * @description Atomically revalidate and persist only selected rows. Replay the identical request with its original key to obtain the current result after a lost response. The selected entries array reconstructed in row order is limited to 1,000,000 bytes. The full JSON body is limited to 1,250,000 bytes.
+         */
+        post: operations["confirmVocabularyImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import/vocabulary/{importId}/sync/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry synchronization for a committed import
+         * @description Requeue only unfinished work for this owner's committed new vocabulary IDs. Repeated retries never reapply vocabulary writes or start parallel work for one execution.
+         */
+        post: operations["retryVocabularyImportSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -727,6 +787,101 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Original zero-based array index, stable through edits, sorting and filtering. */
+        ImportRowId: number;
+        /** @description Reviewed vocabulary content. An absent optional field preserves the stored value on update. Null clears it. Strings carry their supplied value. */
+        VocabularyImportEntry: {
+            /** @description Nonblank and at most 120 Unicode code points after outer trim. Used only for identity matching on update. */
+            word: string;
+            reading?: string | null;
+            meaning?: string | null;
+            note?: string | null;
+        };
+        ImportIssue: {
+            /** @description JSON Pointer relative to the affected row or request. */
+            path: string;
+            /** @enum {string} */
+            code: "INVALID_TYPE" | "UNKNOWN_FIELD" | "REQUIRED" | "INVALID_VALUE" | "TOO_LONG" | "DUPLICATE_FIELD" | "INVALID_LANGUAGE" | "ROW_LIMIT" | "IDENTITY_CONFLICT" | "METADATA_CHANGED" | "TOPIC_CONFLICT";
+            message: string;
+        };
+        VocabularyImportPreviewRequest: {
+            languageCode: components["schemas"]["VocabularyLanguage"];
+            /** @description Raw ordered JSON values. Non-objects and invalid entries receive row-level issues. */
+            entries: components["schemas"]["ImportJSONValue"][];
+        };
+        /** @description Unvalidated source value retained for per-row review. */
+        ImportJSONValue: {
+            [key: string]: components["schemas"]["ImportJSONValue"];
+        } | components["schemas"]["ImportJSONValue"][] | string | number | boolean | null;
+        ImportDuplicate: {
+            entry: components["schemas"]["VocabularyEntry"];
+            metadataToken: components["schemas"]["ImportMetadataToken"];
+        };
+        /** @description Digest of reviewed identity, display spelling and nullable editable metadata. Independent of status, timestamps, Topics, references and Practice state. */
+        ImportMetadataToken: string;
+        VocabularyImportPreview: {
+            languageCode: components["schemas"]["VocabularyLanguage"];
+            total: number;
+            /** @description Counts by primary classification. Their sum equals total. */
+            counts: {
+                new: number;
+                duplicate: number;
+                internalDuplicate: number;
+                invalid: number;
+            };
+            rows: {
+                rowId: components["schemas"]["ImportRowId"];
+                /** @enum {string} */
+                classification: "NEW" | "DUPLICATE" | "INTERNAL_DUPLICATE" | "INVALID";
+                normalizedWordKey?: string;
+                duplicate?: components["schemas"]["ImportDuplicate"];
+                /** @description The normalized key shared by multiple input rows independently of the database duplicate. */
+                collisionGroup?: string;
+                issues: components["schemas"]["ImportIssue"][];
+                selectedByDefault: boolean;
+            }[];
+        };
+        VocabularyImportConfirmRequest: {
+            languageCode: components["schemas"]["VocabularyLanguage"];
+            /** @description Original number of review rows. Used only for the skipped count. */
+            reviewedCount: number;
+            topicIds: components["schemas"]["VocabularyTopicIds"];
+            /** @description Explicit opt-in to append batch Topics to selected duplicates. */
+            appendToExisting: boolean;
+            rows: ({
+                rowId: components["schemas"]["ImportRowId"];
+                entry: components["schemas"]["VocabularyImportEntry"];
+                /** @enum {string} */
+                expectedAction: "CREATE";
+            } | {
+                rowId: components["schemas"]["ImportRowId"];
+                entry: components["schemas"]["VocabularyImportEntry"];
+                /** @enum {string} */
+                expectedAction: "UPDATE";
+                /** Format: uuid */
+                expectedId: string;
+                metadataToken: components["schemas"]["ImportMetadataToken"];
+            })[];
+        };
+        VocabularyImportResult: {
+            /** Format: uuid */
+            importId: string;
+            languageCode: components["schemas"]["VocabularyLanguage"];
+            created: number;
+            updated: number;
+            skipped: number;
+            sync: {
+                /** @enum {string} */
+                state: "NOT_REQUIRED" | "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+                processedNewWords?: number;
+                matchingItems?: number;
+                createdReferences?: number;
+                /** @enum {string} */
+                errorCode?: "MATCHING_UNSUPPORTED" | "SYNC_FAILED";
+                /** @description Sanitized synchronization detail. */
+                message?: string;
+            };
+        };
         SystemStatus: {
             appVersion: string;
             /** @enum {string} */
@@ -1263,6 +1418,63 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description Validation or structural error. */
+        ImportValidationError: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"] & {
+                    error?: {
+                        /** @enum {string} */
+                        code?: "VALIDATION_ERROR";
+                        details?: {
+                            rowId?: components["schemas"]["ImportRowId"];
+                            issues?: components["schemas"]["ImportIssue"][];
+                        };
+                    };
+                };
+            };
+        };
+        /** @description Selection, metadata, Topic or idempotency conflict. */
+        ImportConflict: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"] & {
+                    error?: {
+                        /** @enum {string} */
+                        code?: "IMPORT_CONFLICT" | "IDEMPOTENCY_KEY_REUSED";
+                        details?: {
+                            rowId?: components["schemas"]["ImportRowId"];
+                            issues?: components["schemas"]["ImportIssue"][];
+                        };
+                    };
+                };
+            };
+        };
+        /** @description No committed import with this ID for the current owner. */
+        ImportNotFound: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"] & {
+                    error?: {
+                        /** @enum {string} */
+                        code?: "IMPORT_NOT_FOUND";
+                        details?: {
+                            rowId?: components["schemas"]["ImportRowId"];
+                            issues?: components["schemas"]["ImportIssue"][];
+                        };
+                    };
+                };
+            };
+        };
     };
     parameters: {
         VocabularyId: string;
@@ -1288,6 +1500,103 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    previewVocabularyImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VocabularyImportPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Classification in input order. The first valid row per identity is NEW or DUPLICATE. Further valid rows for that identity are INTERNAL_DUPLICATE. Rows with issues are INVALID and can still carry both duplicate facts. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabularyImportPreview"];
+                };
+            };
+            400: components["responses"]["ImportValidationError"];
+            403: components["responses"]["APIError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    confirmVocabularyImport: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VocabularyImportConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Committed counts and current synchronization state. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabularyImportResult"];
+                };
+            };
+            400: components["responses"]["ImportValidationError"];
+            403: components["responses"]["APIError"];
+            409: components["responses"]["ImportConflict"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    retryVocabularyImportSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current synchronization state and original committed counts. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabularyImportResult"];
+                };
+            };
+            400: components["responses"]["ImportValidationError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["ImportNotFound"];
+            413: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
     healthLive: {
         parameters: {
             query?: never;

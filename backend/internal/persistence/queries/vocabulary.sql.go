@@ -133,6 +133,51 @@ func (q *Queries) FindVocabulary(ctx context.Context, arg FindVocabularyParams) 
 	return i, err
 }
 
+const findVocabularyByKeys = `-- name: FindVocabularyByKeys :many
+SELECT id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at FROM public.vocabulary_entries
+WHERE user_id = (SELECT id FROM public.users WHERE singleton)
+    AND language_code = $1
+    AND normalized_word_key = ANY($2::text[])
+`
+
+type FindVocabularyByKeysParams struct {
+	LanguageCode string
+	WordKeys     []string
+}
+
+func (q *Queries) FindVocabularyByKeys(ctx context.Context, arg FindVocabularyByKeysParams) ([]VocabularyEntry, error) {
+	rows, err := q.db.Query(ctx, findVocabularyByKeys, arg.LanguageCode, arg.WordKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VocabularyEntry
+	for rows.Next() {
+		var i VocabularyEntry
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.LanguageCode,
+			&i.Word,
+			&i.NormalizedWordKey,
+			&i.Reading,
+			&i.Meaning,
+			&i.Note,
+			&i.Status,
+			&i.SourceItemID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getVocabulary = `-- name: GetVocabulary :one
 SELECT id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at FROM public.vocabulary_entries
 WHERE vocabulary_entries.id = $1 AND user_id = (SELECT id FROM public.users WHERE singleton)

@@ -22,20 +22,25 @@ const (
 )
 
 type vocabularyFields struct {
-	Word     field[string]   `json:"word"`
-	Reading  field[string]   `json:"reading"`
-	Meaning  field[string]   `json:"meaning"`
-	Note     field[string]   `json:"note"`
+	vocabularyContent
 	Status   field[string]   `json:"status"`
 	TopicIDs field[[]string] `json:"topicIds"`
 }
 
-func (input vocabularyFields) patch() (queries.UpdateVocabularyParams, *[]pgtype.UUID, string) {
+// Content shared by ordinary vocabulary edits and reviewed import rows.
+type vocabularyContent struct {
+	Word    field[string] `json:"word,omitzero"`
+	Reading field[string] `json:"reading,omitzero"`
+	Meaning field[string] `json:"meaning,omitzero"`
+	Note    field[string] `json:"note,omitzero"`
+}
+
+func (input vocabularyContent) validatedContent() (queries.UpdateVocabularyParams, *importIssue) {
 	var result queries.UpdateVocabularyParams
 	if input.Word.Set {
 		word, key, ok := vocabularyWord(defaultValue(input.Word.Value))
 		if !ok {
-			return result, nil, "Enter a word or phrase of 1 to 120 Unicode code points."
+			return result, &importIssue{"/word", "INVALID_VALUE", "Enter a word or phrase of 1 to 120 Unicode code points."}
 		}
 		result.Word = pgtype.Text{String: word, Valid: true}
 		result.NormalizedWordKey = pgtype.Text{String: key, Valid: true}
@@ -49,8 +54,19 @@ func (input vocabularyFields) patch() (queries.UpdateVocabularyParams, *[]pgtype
 		{"meaning", input.Meaning, 300}, {"note", input.Note, 5000},
 	} {
 		if f.input.Value != nil && !validVocabularyText(*f.input.Value, f.limit) {
-			return result, nil, "The " + f.label + " is too long or contains unsupported characters."
+			return result, &importIssue{"/" + f.label, "INVALID_VALUE", "The " + f.label + " is too long or contains unsupported characters."}
 		}
+	}
+	result.SetReading, result.Reading = input.Reading.Set, defaultValue(textField(input.Reading))
+	result.SetMeaning, result.Meaning = input.Meaning.Set, defaultValue(textField(input.Meaning))
+	result.SetNote, result.Note = input.Note.Set, defaultValue(textField(input.Note))
+	return result, nil
+}
+
+func (input vocabularyFields) patch() (queries.UpdateVocabularyParams, *[]pgtype.UUID, string) {
+	result, issue := input.validatedContent()
+	if issue != nil {
+		return result, nil, issue.Message
 	}
 	if input.Status.Set {
 		status := defaultValue(input.Status.Value)
@@ -59,9 +75,6 @@ func (input vocabularyFields) patch() (queries.UpdateVocabularyParams, *[]pgtype
 		}
 		result.Status = pgtype.Text{String: status, Valid: true}
 	}
-	result.SetReading, result.Reading = input.Reading.Set, defaultValue(textField(input.Reading))
-	result.SetMeaning, result.Meaning = input.Meaning.Set, defaultValue(textField(input.Meaning))
-	result.SetNote, result.Note = input.Note.Set, defaultValue(textField(input.Note))
 	var topics *[]pgtype.UUID
 	if input.TopicIDs.Set {
 		ids, ok := vocabularyIDs(defaultValue(input.TopicIDs.Value), 0, vocabularyTopicLimit)

@@ -64,11 +64,8 @@ func (s Library) CreateVocabulary(ctx context.Context, input queries.InsertVocab
 		if err := lockVocabularyTopics(ctx, q, topics); err != nil {
 			return err
 		}
-		row, err := q.InsertVocabulary(ctx, input)
+		row, err := insertVocabularyWithTopics(ctx, q, input, topics)
 		if err != nil {
-			return missing(err, ErrUnsupportedLanguage)
-		}
-		if err := setVocabularyTopics(ctx, q, row.ID, topics); err != nil {
 			return err
 		}
 		if itemID.Valid {
@@ -80,6 +77,16 @@ func (s Library) CreateVocabulary(ctx context.Context, input queries.InsertVocab
 		return err
 	})
 	return result, s.vocabularyWriteError(ctx, err, input.LanguageCode, input.NormalizedWordKey)
+}
+
+// Caller holds the Topic locks and owns the transaction. Import can use this
+// same mutation after validating the entire selected batch.
+func insertVocabularyWithTopics(ctx context.Context, q *queries.Queries, input queries.InsertVocabularyParams, topics []pgtype.UUID) (queries.VocabularyEntry, error) {
+	row, err := q.InsertVocabulary(ctx, input)
+	if err != nil {
+		return row, missing(err, ErrUnsupportedLanguage)
+	}
+	return row, setVocabularyTopics(ctx, q, row.ID, topics)
 }
 
 func (s Library) PatchVocabulary(ctx context.Context, patch queries.UpdateVocabularyParams, topics *[]pgtype.UUID) (VocabularyDetail, error) {
@@ -179,6 +186,32 @@ func (s Library) FindVocabulary(ctx context.Context, language, key string) (*Voc
 		return err
 	})
 	return result, err
+}
+
+// PreviewVocabulary reads enabled languages, duplicate entries and their
+// Topics in one read-only snapshot.
+func (s Library) PreviewVocabulary(ctx context.Context, language string, keys []string) ([]Vocabulary, error) {
+	var words []Vocabulary
+	err := pgx.BeginTxFunc(ctx, s.Pool, snapshot, func(tx pgx.Tx) error {
+		q := queries.New(tx)
+		languages, err := q.ListEnabledLanguages(ctx)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(languages, func(row queries.ListEnabledLanguagesRow) bool { return row.Code == language }) {
+			return ErrUnsupportedLanguage
+		}
+		if len(keys) == 0 {
+			return nil
+		}
+		rows, err := q.FindVocabularyByKeys(ctx, queries.FindVocabularyByKeysParams{LanguageCode: language, WordKeys: keys})
+		if err != nil {
+			return err
+		}
+		words, err = loadVocabularyTopics(ctx, q, rows)
+		return err
+	})
+	return words, err
 }
 
 func (s Library) DeleteVocabulary(ctx context.Context, id pgtype.UUID) error {

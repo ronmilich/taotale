@@ -25,34 +25,38 @@ func isJSON(contentType string) bool {
 
 func limitJSON(c *gin.Context) {
 	if isJSON(c.GetHeader("Content-Type")) {
-		if c.Request.ContentLength > MaxJSONBytes {
-			fail(c, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "JSON exceeds the 100 KiB limit.")
+		limit := MaxJSONBytes
+		if c.Request.Method == http.MethodPost {
+			switch c.FullPath() {
+			case "/api/v1/import/vocabulary/preview", "/api/v1/import/vocabulary/confirm":
+				limit = importEnvelopeBytes
+			}
+		}
+		if c.Request.ContentLength > int64(limit) {
+			failJSONLimit(c, int64(limit))
 			return
 		}
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxJSONBytes)
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, int64(limit))
 	}
 	c.Next()
+}
+
+func failJSONLimit(c *gin.Context, limit int64) {
+	message := "JSON exceeds the 100 KiB limit."
+	if limit == importEnvelopeBytes {
+		message = "Import JSON exceeds the 1,250,000-byte request limit."
+	}
+	fail(c, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", message)
 }
 
 // DecodeJSON reads one UTF-8 JSON object into a DTO. It writes a sanitized
 // error response when the body fails validation.
 func DecodeJSON(c *gin.Context, dst any) bool {
-	if !isJSON(c.GetHeader("Content-Type")) {
-		fail(c, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Send an application/json request body.")
+	body, ok := readJSONBody(c)
+	if !ok {
 		return false
 	}
-	body, err := io.ReadAll(c.Request.Body)
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
-		fail(c, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", "JSON exceeds the 100 KiB limit.")
-		return false
-	}
-	var networkError net.Error
-	if errors.As(err, &networkError) && networkError.Timeout() {
-		fail(c, http.StatusGatewayTimeout, "REQUEST_TIMEOUT", "The request timed out.")
-		return false
-	}
-	if err == nil && utf8.Valid(body) && json.Valid(body) && bytes.TrimSpace(body)[0] == '{' && validUnicodeEscapes(body) {
+	if utf8.Valid(body) && json.Valid(body) && bytes.TrimSpace(body)[0] == '{' && validUnicodeEscapes(body) {
 		decoder := json.NewDecoder(bytes.NewReader(body))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(dst) == nil {
@@ -61,6 +65,29 @@ func DecodeJSON(c *gin.Context, dst any) bool {
 	}
 	fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "Send one valid JSON object using the documented fields.")
 	return false
+}
+
+func readJSONBody(c *gin.Context) ([]byte, bool) {
+	if !isJSON(c.GetHeader("Content-Type")) {
+		fail(c, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Send an application/json request body.")
+		return nil, false
+	}
+	body, err := io.ReadAll(c.Request.Body)
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		failJSONLimit(c, tooLarge.Limit)
+		return nil, false
+	}
+	var networkError net.Error
+	if errors.As(err, &networkError) && networkError.Timeout() {
+		fail(c, http.StatusGatewayTimeout, "REQUEST_TIMEOUT", "The request timed out.")
+		return nil, false
+	}
+	if err != nil {
+		fail(c, http.StatusBadRequest, "VALIDATION_ERROR", "Send one valid JSON object using the documented fields.")
+		return nil, false
+	}
+	return body, true
 }
 
 // Call after json.Valid. encoding/json alone replaces isolated UTF-16

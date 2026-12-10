@@ -30,6 +30,11 @@ func (f *field[T]) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, &f.Value)
 }
 
+// Use omitzero on patch DTOs that cross the wire in both directions.
+func (f field[T]) IsZero() bool { return !f.Set }
+
+func (f field[T]) MarshalJSON() ([]byte, error) { return json.Marshal(f.Value) }
+
 type itemInput struct {
 	Title        field[string]   `json:"title"`
 	SourceText   field[string]   `json:"sourceText"`

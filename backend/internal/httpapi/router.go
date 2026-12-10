@@ -60,6 +60,7 @@ func Router(health HealthChecks, logger *slog.Logger, devOrigin string, catalog 
 	router.GET("/api/v1/items/:itemId/audio/download", itemAudio(library, true))
 	registerTopicWrites(router, library)
 	registerVocabulary(router, library)
+	router.POST("/api/v1/import/vocabulary/preview", func(c *gin.Context) { previewVocabularyImport(c, library) })
 	registerImages(router, library)
 	return router
 }
