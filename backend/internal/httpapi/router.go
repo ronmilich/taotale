@@ -61,6 +61,8 @@ func Router(health HealthChecks, logger *slog.Logger, devOrigin string, catalog 
 	registerTopicWrites(router, library)
 	registerVocabulary(router, library)
 	router.POST("/api/v1/import/vocabulary/preview", func(c *gin.Context) { previewVocabularyImport(c, library) })
+	router.POST("/api/v1/import/vocabulary/confirm", func(c *gin.Context) { confirmVocabularyImport(c, library) })
+	router.POST("/api/v1/import/vocabulary/:importId/sync/retry", func(c *gin.Context) { retryVocabularyImportSync(c, library) })
 	registerImages(router, library)
 	return router
 }

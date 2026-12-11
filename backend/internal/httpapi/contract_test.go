@@ -79,6 +79,8 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"languageCode":"ko-KR","word":"example"}`, http.StatusServiceUnavailable
 			case "previewVocabularyImport":
 				body, status = `{"languageCode":"ko-KR","entries":[{"word":"example"}]}`, http.StatusServiceUnavailable
+			case "confirmVocabularyImport":
+				body, status = `{"languageCode":"ko-KR","reviewedCount":1,"rows":[{"rowId":0,"entry":{"word":"example"},"expectedAction":"CREATE"}],"topicIds":[],"appendToExisting":false}`, http.StatusServiceUnavailable
 			case "patchVocabulary":
 				body, status = `{"meaning":"Example"}`, http.StatusServiceUnavailable
 			case "linkVocabularyReference":
@@ -87,7 +89,8 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"languageCode":"ko-KR","action":"delete","ids":["`+contractID+`"]}`, http.StatusServiceUnavailable
 			case "getItem", "deleteItem", "deleteTopic", "generateDraftAudio", "getDraftGeneration",
 				"getTTSPreview", "streamTTSPreview", "downloadTTSPreview", "getCoverImage", "openRevision", "getRevision",
-				"getVocabulary", "deleteVocabulary", "getItemVocabulary", "syncItemVocabulary", "unlinkVocabularyReference":
+				"getVocabulary", "deleteVocabulary", "getItemVocabulary", "syncItemVocabulary", "unlinkVocabularyReference",
+				"retryVocabularyImportSync":
 				status = http.StatusServiceUnavailable
 			case "uploadCoverImage":
 				body, status = "image bytes", http.StatusServiceUnavailable
@@ -115,7 +118,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"name":"Example"}`, http.StatusServiceUnavailable
 			}
 			req := httptest.NewRequest(route.Method, url, strings.NewReader(body))
-			if operation == "generateDraftAudio" || operation == "generateRevisionAudio" || operation == "createTTSPreview" || operation == "publishPreview" {
+			if operation == "generateDraftAudio" || operation == "generateRevisionAudio" || operation == "createTTSPreview" || operation == "publishPreview" || operation == "confirmVocabularyImport" {
 				req.Header.Set("Idempotency-Key", contractID)
 			}
 			if body != "" {
@@ -174,7 +177,7 @@ func TestOpenAPIConformance(t *testing.T) {
 			assertAPIError(t, result, 403, "FORBIDDEN")
 
 			limit := MaxJSONBytes
-			if operation == "previewVocabularyImport" {
+			if operation == "previewVocabularyImport" || operation == "confirmVocabularyImport" {
 				limit = importEnvelopeBytes
 			}
 			oversized := httptest.NewRequest(route.Method, req.URL.String(), strings.NewReader(strings.Repeat("x", limit+1)))
@@ -186,13 +189,6 @@ func TestOpenAPIConformance(t *testing.T) {
 		})
 	}
 	for key := range operations {
-		// Design-first Q2 operations. Remove each exception when its
-		// implementation milestone registers the Gin route.
-		switch key {
-		case "POST /api/v1/import/vocabulary/confirm", // M03
-			"POST /api/v1/import/vocabulary/:importId/sync/retry": // M04
-			continue
-		}
 		t.Errorf("OpenAPI route %s is missing from Gin", key)
 	}
 }

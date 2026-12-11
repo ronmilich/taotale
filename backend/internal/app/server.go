@@ -82,9 +82,9 @@ func Run(ctx context.Context, config Config, logger *slog.Logger) error {
 		return err
 	}
 	defer worker.Close()
+	library := &persistence.Library{Pool: pool, MediaRoot: config.MediaRoot, Limits: config.GenerationLimits}
 	server := &http.Server{
-		Handler: httpapi.Router(health, logger, config.DevOrigin, queries.New(pool), spa, provider,
-			&persistence.Library{Pool: pool, MediaRoot: config.MediaRoot, Limits: config.GenerationLimits}),
+		Handler:           httpapi.Router(health, logger, config.DevOrigin, queries.New(pool), spa, provider, library),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -94,6 +94,7 @@ func Run(ctx context.Context, config Config, logger *slog.Logger) error {
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error { return worker.Cleanup(ctx, config.CleanupInterval, logger) })
 	group.Go(func() error { return worker.Run(ctx, config.GenerationLimits.Active) })
+	group.Go(func() error { return library.RunVocabularyImportSync(ctx, logger) })
 	group.Go(func() error { return serve(ctx, listener, server) })
 	return group.Wait()
 }

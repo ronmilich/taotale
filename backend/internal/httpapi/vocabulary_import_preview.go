@@ -97,7 +97,7 @@ func previewVocabularyImport(c *gin.Context, store *persistence.Library) {
 	}
 	duplicates := make(map[string]*importPreviewDuplicate, len(existing))
 	for _, entry := range existing {
-		duplicates[entry.NormalizedWordKey] = &importPreviewDuplicate{vocabularyDTO(entry), importMetadataToken(entry.VocabularyEntry)}
+		duplicates[entry.NormalizedWordKey] = &importPreviewDuplicate{vocabularyDTO(entry), persistence.ImportMetadataToken(entry.VocabularyEntry)}
 	}
 	classifyImportPreview(&result, occurrences, duplicates)
 	c.Header("Cache-Control", "no-store")

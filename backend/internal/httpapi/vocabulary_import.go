@@ -2,14 +2,10 @@ package httpapi
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strings"
 	"unicode/utf8"
-
-	"taotale/backend/internal/persistence/queries"
 )
 
 const (
@@ -56,17 +52,6 @@ func importSelectionBudget(rows []importSelection) error {
 		return errImportArraySize
 	}
 	return nil
-}
-
-// A snapshot binds exactly the displayed identity and editable metadata.
-// The tuple contains only strings and nullable strings, so encoding cannot fail.
-func importMetadataToken(row queries.VocabularyEntry) string {
-	data, _ := json.Marshal([...]any{
-		"v1", row.UserID.String(), row.LanguageCode, row.ID.String(), row.NormalizedWordKey,
-		row.Word, row.Reading, row.Meaning, row.Note,
-	})
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
 }
 
 // Input is one of the raw values returned by importArrayRows or by the

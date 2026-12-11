@@ -1,0 +1,219 @@
+.panel,
+.future {
+  padding: var(--space-24);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.panel,
+.review,
+.edit,
+.edit fieldset,
+.topics[open] {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.future {
+  margin-top: var(--space-16);
+}
+
+.future p,
+.current,
+.dialogHeader p {
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.examples summary,
+.topics summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.examples pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.source {
+  position: relative;
+}
+
+.source textarea,
+.source pre {
+  margin: 0;
+  border: 1px solid transparent;
+  padding: var(--space-12);
+  font:
+    0.9rem/1.55 ui-monospace,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+  tab-size: 2;
+}
+
+.source textarea {
+  position: relative;
+  display: block;
+  width: 100%;
+  resize: vertical;
+  border-color: var(--color-interactive-border);
+}
+
+.source pre {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.source[data-highlight="true"] textarea {
+  background: transparent;
+  color: transparent;
+  caret-color: var(--color-text);
+}
+
+.source textarea::placeholder {
+  color: var(--color-text-muted);
+}
+
+.source textarea::selection {
+  color: var(--color-highlight-text);
+  background: var(--color-highlight);
+}
+
+.token {
+  color: var(--color-primary);
+}
+
+@media (forced-colors: active) {
+  .source pre {
+    display: none;
+  }
+  .source[data-highlight="true"] textarea {
+    color: CanvasText;
+    background: Canvas;
+  }
+}
+
+.dialog {
+  width: calc(100% - 2 * var(--gutter));
+  max-width: 960px;
+  padding: clamp(12px, 3vw, 24px);
+}
+
+.dialogHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding-bottom: var(--space-16);
+}
+
+.counts {
+  font-weight: 600;
+}
+
+.filters,
+.editField {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-12);
+  align-items: start;
+}
+
+.tableViewport {
+  max-height: min(48vh, 30rem);
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface-soft);
+  z-index: 1;
+}
+
+.table :is(th, td) {
+  padding: var(--space-8);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.table small,
+.editField .current span {
+  display: block;
+}
+
+.issues {
+  color: var(--color-danger);
+  font-weight: normal;
+  padding-inline-start: var(--space-16);
+  margin-block: var(--space-4);
+}
+
+.topics,
+.editField {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-12);
+}
+
+.append {
+  display: flex;
+  gap: var(--space-8);
+  align-items: baseline;
+}
+
+.confirmation {
+  display: grid;
+  gap: var(--space-8);
+  padding-top: var(--space-16);
+}
+
+.resultCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-24);
+  margin: 0;
+}
+
+.resultCounts dt {
+  color: var(--color-text-muted);
+}
+
+.resultCounts dd {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.sync {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+  padding: var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}

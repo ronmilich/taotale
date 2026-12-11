@@ -149,6 +149,25 @@ type VocabularyEntry struct {
 	UpdatedAt         pgtype.Timestamptz
 }
 
+type VocabularyImportExecution struct {
+	ID                    pgtype.UUID
+	UserID                pgtype.UUID
+	LanguageCode          string
+	IdempotencyKey        pgtype.UUID
+	IntentHash            string
+	CreatedIds            []pgtype.UUID
+	UpdatedCount          int32
+	SkippedCount          int32
+	CreatedAt             pgtype.Timestamptz
+	SyncState             string
+	SyncAfterItemID       pgtype.UUID
+	SyncFailedAttempts    int32
+	SyncErrorCode         pgtype.Text
+	SyncProcessedWords    pgtype.Int4
+	SyncMatchingItems     int64
+	SyncCreatedReferences int64
+}
+
 type VocabularyReference struct {
 	UserID            pgtype.UUID
 	LanguageCode      string

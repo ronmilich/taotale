@@ -16,7 +16,7 @@ import (
 
 const (
 	vocabularyWordLimit  = 120
-	vocabularyTopicLimit = 10
+	vocabularyTopicLimit = persistence.VocabularyTopicLimit
 	vocabularyPageSize   = 10
 	vocabularyBulkLimit  = 100
 )

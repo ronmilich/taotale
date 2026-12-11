@@ -23,6 +23,11 @@ export type VocabularyAnnotation = components["schemas"]["VocabularyAnnotation"]
 export type VocabularyCreate = components["schemas"]["VocabularyCreate"];
 export type VocabularyPatch = components["schemas"]["VocabularyPatch"];
 export type VocabularyBulk = components["schemas"]["VocabularyBulk"];
+export type VocabularyImportPreview = components["schemas"]["VocabularyImportPreview"];
+export type VocabularyImportEntry = components["schemas"]["VocabularyImportEntry"];
+export type VocabularyImportConfirmRequest =
+  components["schemas"]["VocabularyImportConfirmRequest"];
+export type VocabularyImportResult = components["schemas"]["VocabularyImportResult"];
 type TopicCreate = operations["createTopic"]["requestBody"]["content"]["application/json"];
 type TopicPatch = operations["patchTopic"]["requestBody"]["content"]["application/json"];
 export type PreviewInput = components["schemas"]["PreviewInput"];
@@ -173,8 +178,45 @@ export function bulkVocabulary(body: VocabularyBulk) {
   );
 }
 
+export function previewVocabularyImport(
+  language: LearningLanguage["code"],
+  entriesJSON: string,
+  signal: AbortSignal,
+) {
+  return requestJSON<VocabularyImportPreview>("/import/vocabulary/preview", {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: `{"languageCode":${JSON.stringify(language)},"entries":${entriesJSON}}`,
+    signal,
+  });
+}
+
 function vocabularyPath(id: string) {
   return `/vocabulary/${encodeURIComponent(id)}`;
+}
+
+export function confirmVocabularyImport(body: string, key: string, signal: AbortSignal) {
+  return requestJSON<VocabularyImportResult>("/import/vocabulary/confirm", {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "Idempotency-Key": key,
+    },
+    body,
+    signal,
+  });
+}
+
+export function retryVocabularyImportSync(importId: string, signal: AbortSignal) {
+  return requestJSON<VocabularyImportResult>(
+    `/import/vocabulary/${encodeURIComponent(importId)}/sync/retry`,
+    {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      signal,
+    },
+  );
 }
 
 export function listVoices(language: LearningLanguage["code"], signal: AbortSignal) {

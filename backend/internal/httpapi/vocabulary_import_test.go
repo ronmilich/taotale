@@ -13,6 +13,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
+	"taotale/backend/internal/persistence"
 	"taotale/backend/internal/persistence/queries"
 )
 
@@ -64,10 +65,10 @@ func TestVocabularyImportRowValidation(t *testing.T) {
 
 func TestVocabularyImportMetadataToken(t *testing.T) {
 	row := queries.VocabularyEntry{LanguageCode: "zh-CN", Word: "字", NormalizedWordKey: "字"}
-	original := importMetadataToken(row)
+	original := persistence.ImportMetadataToken(row)
 	row.Status = "ACQUIRED"
 	row.UpdatedAt.Valid = true
-	if importMetadataToken(row) != original {
+	if persistence.ImportMetadataToken(row) != original {
 		t.Fatal("status or timestamp changed the token")
 	}
 	for _, change := range []func(*queries.VocabularyEntry){
@@ -82,7 +83,7 @@ func TestVocabularyImportMetadataToken(t *testing.T) {
 	} {
 		changed := row
 		change(&changed)
-		if importMetadataToken(changed) == original {
+		if persistence.ImportMetadataToken(changed) == original {
 			t.Fatal("identity or nullable metadata change missed")
 		}
 	}

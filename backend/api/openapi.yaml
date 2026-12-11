@@ -37,7 +37,6 @@ paths:
     post:
       operationId: confirmVocabularyImport
       summary: Commit a reviewed selection or recover its result
-      x-implementation-milestone: M03
       x-max-body-bytes: 1250000
       x-max-entry-array-bytes: 1000000
       description: Atomically revalidate and persist only selected rows. Replay the identical request with its original key to obtain the current result after a lost response. The selected entries array reconstructed in row order is limited to 1,000,000 bytes. The full JSON body is limited to 1,250,000 bytes.
@@ -71,8 +70,7 @@ paths:
     post:
       operationId: retryVocabularyImportSync
       summary: Retry synchronization for a committed import
-      x-implementation-milestone: M04
-      description: Requeue only unfinished work for this owner's committed new vocabulary IDs. Repeated retries never reapply vocabulary writes or start parallel work for one execution.
+      description: Requeue recoverable failures for this owner's committed new vocabulary IDs. Repeated calls return current state. Work resumes after the last committed item. Automatic matching is currently available for Mandarin. An import can record at most three failed attempts.
       parameters:
         - in: path
           name: importId
@@ -1801,10 +1799,11 @@ components:
           required: [state]
           properties:
             state: {type: string, enum: [NOT_REQUIRED, PENDING, PROCESSING, COMPLETED, FAILED]}
-            processedNewWords: {type: integer, minimum: 0}
-            matchingItems: {type: integer, minimum: 0}
-            createdReferences: {type: integer, minimum: 0}
+            processedNewWords: {type: integer, minimum: 0, description: Imported words still present when synchronization completes.}
+            matchingItems: {type: integer, minimum: 0, description: Committed Library items that matched at least one imported word.}
+            createdReferences: {type: integer, minimum: 0, description: Committed new reference rows. An existing manual reference keeps its provenance and gains an automatic link without increasing this count.}
             errorCode: {type: string, enum: [MATCHING_UNSUPPORTED, SYNC_FAILED]}
+            retryAvailable: {type: boolean, description: Whether a failed execution can be requeued.}
             message: {type: string, description: Sanitized synchronization detail.}
     SystemStatus:
       type: object

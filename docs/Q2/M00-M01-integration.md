@@ -38,7 +38,7 @@ One proposed `vocabulary_import_executions` row acts as receipt and work record.
 
 Hash a versioned canonical intent containing language, reviewedCount, selected rows sorted by immutable row ID, expected action/ID/token, presence-aware fields, sorted distinct Topic IDs and append opt-in. Reject duplicates before ordering. Normalizing spelling for lookup must not erase differences in submitted display data. The first successful transaction commits the key, vocabulary, associations, immutable counts and pending work together. A failed transaction rolls all of them back. A concurrent caller for the same owner/key waits for its outcome, then compares hashes before revalidating mutable vocabulary. Keep successful receipts for the life of the local database. Identical replay returns the same import ID/counts with current sync state, even after edits or deletion. Different intent returns 409 IDEMPOTENCY_KEY_REUSED. After an uncertain response the client retains the original key and reviewed request until reconciliation. A known conflict requires re-preview and a fresh confirmation.
 
-Updates-only executions are NOT_REQUIRED. Claim new-ID work after commit with one bounded lease per execution and a fencing generation for stale workers. Commit each unit's idempotent link changes and progress together, reclaim expired leases at startup, bound retries and leave failed work visible. An unsupported language produces an explicit MATCHING_UNSUPPORTED result. Retry reads the owner-scoped execution and requeues only eligible unfinished work. Identical confirmation replay is the status/readback path. No import history screen or new Practice tables are part of Gate A.
+Updates-only executions are NOT_REQUIRED. M04 uses a PostgreSQL transaction lock to claim new-ID work after confirmation. Each transaction commits the current item's links and cursor together, and PostgreSQL releases the lock on connection loss. An unsupported language produces an explicit MATCHING_UNSUPPORTED result. Retry reads the owner-scoped execution and requeues eligible unfinished work. Identical confirmation replay returns the current status.
 
 ## Verification on 2026-12-10
 
@@ -61,3 +61,46 @@ To reproduce with the repository's disposable Docker harness, run `bash scripts/
 `POST /api/v1/import/vocabulary/preview` is registered in Gin. It uses the existing vocabulary validator, checks the enabled language in PostgreSQL and loads normalized keys and their Topics in one read-only snapshot. Row IDs are zero-based source indices. The first valid occurrence of each new key is selected by default. Invalid rows can carry a collision group and a database match when their word has a valid identity.
 
 `TestVocabularyImportPreviewPostgres` passed on disposable PostgreSQL 18.4. It exercised re-preview after an edit, both duplicate facts on the same row, cross-language isolation, a disabled catalog language and 500 valid rows at exactly 1,000,000 UTF-8 bytes. The connection defaulted to read-only and tracing showed only the transaction boundaries and SELECTs. `TestVocabularyImportPreviewRequest` verified rejection of 501 rows, invalid JSON, duplicate envelope fields and one byte over each cap for both known-length and streamed requests. The Go suite, `go vet`, OpenAPI lint and generated TypeScript check passed.
+
+## M03 atomic confirmation
+
+Implemented against commit `69cfd813b4c9980a89f13ca42e9235453ef4ae8f`. Migration 0012 adds one permanent execution row per successful owner/key pair. A transaction-scoped advisory lock serializes contenders for the key. Under READ COMMITTED, the next query sees the winning receipt. An identical canonical intent returns the original counts and current sync state. Changed intent returns 409. A fresh confirmation locks the enabled language, chosen Topics and matching vocabulary, then commits metadata, Topic associations, immutable created IDs and the receipt together. Executions with new words start PENDING. Updates-only executions start NOT_REQUIRED. Worker claiming, progress and retry belong to M04.
+
+| Verification on disposable PostgreSQL 18.4 | Outcome |
+| --- | --- |
+| Migration | Fresh startup applied revision 12 and served two identical HTTP confirmations with one receipt. A populated revision 11 upgrade preserved the full-row digest of all 50,029 existing vocabulary entries and started with zero import executions. |
+| Mixed selection | Used the real preview response to confirm a create and an update with one skipped row. Checked omission, null and empty string, original spelling, status, creation timestamp, reference provenance, owned Topic union and the exact new-ID list. |
+| Concurrency and recovery | Same-key identical requests returned one result. Different intents competing for one key produced one winner. Different keys competing for an identity produced one creation. Blocked writers verified stale meaning rejection, status preservation and concurrent create conflict. Replay after edits and deletion returned the original result with current sync state. |
+| Rollback | Injected PostgreSQL exceptions at entry insert, entry update, Topic insert, receipt insert and deferred commit. Each failure restored the existing word and its Topics, removed the new word and left zero receipt or pending sync work for the key. |
+| Bounds and restore | Confirmed 500 new entries at exactly 1,000,000 source bytes. A custom-format dump restored to a separate database matched the full digest of all 14 receipts, including 507 created IDs. |
+
+Ran `go test -count=1 ./...`, `go vet ./...`, the PostgreSQL import confirmation, preview, vocabulary CRUD and scale tests, `sqlc vet`, `sqlc diff`, `pnpm api:check` and all 11 frontend unit tests. All passed. An independent code and migration review checked the final changes and reported no outstanding findings. Human migration and data-integrity sign-off remains pending.
+
+## M04 post-commit synchronization
+
+Migration 0013 adds progress and failure tracking to the existing import receipt. The backend starts polling at launch. One database-wide transaction lock covers each Library item. Links and the item cursor commit together. Connection loss releases the lock and rolls back the current item, so startup can resume PENDING and PROCESSING receipts from the last committed cursor. Each receipt scans same-owner, same-language items published by confirmation time. It reuses the exact Mandarin matcher and restricts matching to the original new-word IDs.
+
+The retry route requeues recoverable failures from the saved cursor. Three failed attempts exhaust the retry budget. Korean imports return MATCHING_UNSUPPORTED and keep their saved vocabulary. Confirm replay and retry both return the same receipt. Matching-item and created-reference counts reflect committed work, with manual-link upgrades counted as matches. The completed word count measures imported IDs still present at completion.
+
+| Verification on disposable PostgreSQL 18.4 | Outcome |
+| --- | --- |
+| Live upgrade and startup | A revision 12 backend recorded a pending confirmation. The revision 13 backend started, completed the work, and replayed the original import ID with one processed word, one matched item and one new reference. |
+| Scope and partial failure | Confirmed a mixed batch, then forced the second item to fail after the reference writes. Retrying kept the first item's progress, preserved manual provenance and skipped a deleted and recreated word. Drafts, later publications, other languages and words outside the receipt stayed outside the work. |
+| Restart and concurrency | Started two workers, blocked one after its reference insert and terminated its database session. The uncommitted reference rolled back. A restarted worker resumed the saved cursor and the final counts matched the two committed references. |
+| Retry and regressions | Verified unsupported matching, updates-only imports, repeated retries, the failure limit and ordinary item matching. The Go suite, PostgreSQL confirmation and preview, vocabulary CRUD and scale tests, `go vet`, sqlc checks and OpenAPI checks passed. |
+
+## M05 Import Center and editable review
+
+Added `/import` to the main navigation. The page reads the active language as its initial choice and keeps the import language and draft in memory. The review retains raw JSON for untouched rows, so editing one row preserves duplicate properties and other errors elsewhere in the batch. Corrections use the live preview API, and selections carry forward only while their reviewed identity and metadata snapshot still match. Batch Topics use the existing picker controls.
+
+All four Playwright checks passed against the built frontend, running backend and disposable PostgreSQL 18.4 on desktop and tablet. The checks covered keyboard selection, duplicate exclusion, correcting an invalid row, changing a new spelling into an existing duplicate, Topic opt-in, UTF-8 upload, discard, language reset and the reload guard. Request capture found only preview traffic among import POSTs, vocabulary lookups showed the fixture words were untouched, and the database held zero import execution receipts.
+
+The frontend build, lint, UI boundary, OpenAPI check and 11 unit tests passed. The existing typecheck error for the Node `Buffer` global in `e2e/library-media.spec.ts` remains. Confirmation and results UI belong to M06.
+
+## M06 confirmation and results
+
+Confirmation sends the selected rows, expected actions, duplicate snapshots and batch Topics. A review stays locked during confirmation and while the outcome is unknown. Recovery reuses the exact serialized request and its UUID for the lifetime of the open page. A definitive conflict retains the reviewed input and offers a fresh preview. Changed identity and metadata snapshots require reselecting the affected row before the next confirmation.
+
+The results page uses the committed receipt for create, update and skip counts. It displays synchronization separately and refreshes queued or processing jobs through same-key receipt replay. A retry uses the synchronization route. The result links to Vocabulary in the import language and offers a fresh import.
+
+Ten Playwright cases passed on desktop and tablet against the built frontend, the running backend and disposable PostgreSQL 18.4. The mixed-batch test committed to PostgreSQL before dropping the first response, verified the pending and recovery controls, and replayed the original intent. The stale-review case caused a real 409 and reconfirmed with a new key after refreshing. The synchronization UI case supplied a failed view of a real receipt and verified that retry reached the dedicated API route. The database contained six receipts, one per successful confirmation across both viewports. Build, lint, UI boundary, OpenAPI and 11 unit tests passed. The pre-existing `Buffer` type error in `e2e/library-media.spec.ts` still blocks the full typecheck.

@@ -41,9 +41,7 @@ func reconcileVocabulary(ctx context.Context, q *queries.Queries, item queries.L
 	if !vocabmatch.Enabled(item.LanguageCode) {
 		return 0, nil
 	}
-	ids, err := q.LockMatchingVocabulary(ctx, queries.LockMatchingVocabularyParams{
-		UserID: item.UserID, LanguageCode: item.LanguageCode, SourceText: item.SourceText,
-	})
+	ids, err := lockMatchingVocabulary(ctx, q, item, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -52,11 +50,28 @@ func reconcileVocabulary(ctx context.Context, q *queries.Queries, item queries.L
 	}); err != nil {
 		return 0, err
 	}
+	_, err = addAutomaticReferences(ctx, q, item, ids)
+	return len(ids), err
+}
+
+func lockMatchingVocabulary(ctx context.Context, q *queries.Queries, item queries.LibraryItem, scope []pgtype.UUID) ([]pgtype.UUID, error) {
+	return q.LockMatchingVocabulary(ctx, queries.LockMatchingVocabularyParams{
+		UserID: item.UserID, LanguageCode: item.LanguageCode, SourceText: item.SourceText, WordIds: scope,
+	})
+}
+
+func addAutomaticReferences(ctx context.Context, q *queries.Queries, item queries.LibraryItem, ids []pgtype.UUID) (int64, error) {
 	if len(ids) == 0 {
 		return 0, nil
 	}
-	err = q.AddAutomaticVocabulary(ctx, queries.AddAutomaticVocabularyParams{
+	created, err := q.InsertAutomaticVocabulary(ctx, queries.InsertAutomaticVocabularyParams{
 		UserID: item.UserID, LanguageCode: item.LanguageCode, ItemID: item.ID, MatchingIds: ids,
 	})
-	return len(ids), err
+	if err != nil {
+		return 0, err
+	}
+	err = q.MarkAutomaticVocabulary(ctx, queries.MarkAutomaticVocabularyParams{
+		UserID: item.UserID, ItemID: item.ID, MatchingIds: ids,
+	})
+	return created, err
 }

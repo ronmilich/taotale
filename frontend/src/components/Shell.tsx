@@ -1,5 +1,6 @@
 import {
   BookText,
+  FileInput,
   LibraryBig,
   Moon,
   PanelLeftClose,
@@ -108,7 +109,7 @@ export default function Shell(props: ParentProps) {
                 id="shell-language"
                 aria-label="Reading language"
                 title={languages[preferences.language()].name}
-                disabled={!preferences.languages()?.length}
+                disabled={!preferences.languages()?.length || location.pathname === "/import"}
                 value={preferences.language()}
                 onChange={(event) => {
                   const language = validatePreference("language", event.currentTarget.value);
@@ -169,6 +170,16 @@ export default function Shell(props: ParentProps) {
             >
               <BookText size={19} aria-hidden="true" />
               <span class={styles.label}>Vocabulary</span>
+            </a>
+            <a
+              class="ui-button ui-button--quiet ui-button--toggle"
+              href="/import"
+              aria-current={location.pathname === "/import" ? "page" : undefined}
+              aria-label="Import"
+              title="Import"
+            >
+              <FileInput size={19} aria-hidden="true" />
+              <span class={styles.label}>Import</span>
             </a>
             <a
               class={["ui-button ui-button--quiet ui-button--toggle", styles.settings]}

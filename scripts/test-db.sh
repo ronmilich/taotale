@@ -40,6 +40,8 @@ docker run --rm --network "$test_network" --tmpfs /fault-volume:rw,size=1m -e TA
                           go test -count=1 -v ./internal/httpapi -run "^TestGenerationPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabulary(Postgres|ScalePostgres)$"
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabularyImportPreviewPostgres$"
+                          go test -count=1 -v ./internal/httpapi -run "^TestVocabularyImportConfirmPostgres$"
+                          go test -count=1 -v ./internal/httpapi -run "^TestVocabularyImportSyncPostgres$"
                           apt-get update -qq
                           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
                           go test -count=1 -v ./internal/httpapi -run "^TestPreviewAudioPostgres$"
@@ -72,6 +74,7 @@ snapshot() {
             (SELECT jsonb_agg(g ORDER BY id) FROM public.audio_generations AS g),
             (SELECT jsonb_agg(a ORDER BY id) FROM public.audio_assets AS a),
             (SELECT jsonb_agg(r ORDER BY user_id, operation, key) FROM public.idempotency_records AS r),
+            (SELECT jsonb_agg(e ORDER BY id) FROM public.vocabulary_import_executions AS e),
             (SELECT jsonb_agg(m ORDER BY version) FROM public.schema_migrations AS m)
         );"
 }

@@ -11,36 +11,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const addAutomaticVocabulary = `-- name: AddAutomaticVocabulary :exec
+const insertAutomaticVocabulary = `-- name: InsertAutomaticVocabulary :execrows
 INSERT INTO public.vocabulary_references
     (user_id, language_code, vocabulary_entry_id, library_item_id, auto_linked)
 SELECT $1::uuid, $2::text, word.id, $3::uuid, true
 FROM unnest($4::uuid[]) AS word(id)
-ON CONFLICT (vocabulary_entry_id, library_item_id)
-DO UPDATE SET auto_linked = true WHERE NOT vocabulary_references.auto_linked
+ON CONFLICT (vocabulary_entry_id, library_item_id) DO NOTHING
 `
 
-type AddAutomaticVocabularyParams struct {
+type InsertAutomaticVocabularyParams struct {
 	UserID       pgtype.UUID
 	LanguageCode string
 	ItemID       pgtype.UUID
 	MatchingIds  []pgtype.UUID
 }
 
-func (q *Queries) AddAutomaticVocabulary(ctx context.Context, arg AddAutomaticVocabularyParams) error {
-	_, err := q.db.Exec(ctx, addAutomaticVocabulary,
+func (q *Queries) InsertAutomaticVocabulary(ctx context.Context, arg InsertAutomaticVocabularyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertAutomaticVocabulary,
 		arg.UserID,
 		arg.LanguageCode,
 		arg.ItemID,
 		arg.MatchingIds,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const lockMatchingVocabulary = `-- name: LockMatchingVocabulary :many
 SELECT v.id FROM public.vocabulary_entries v
 WHERE v.user_id = $1 AND v.language_code = $2
-    AND strpos($3::text COLLATE "C", v.word COLLATE "C") > 0
+    AND ($3::uuid[] IS NULL OR v.id = ANY($3))
+    AND strpos($4::text COLLATE "C", v.word COLLATE "C") > 0
 ORDER BY v.id
 FOR SHARE
 `
@@ -48,11 +51,17 @@ FOR SHARE
 type LockMatchingVocabularyParams struct {
 	UserID       pgtype.UUID
 	LanguageCode string
+	WordIds      []pgtype.UUID
 	SourceText   string
 }
 
 func (q *Queries) LockMatchingVocabulary(ctx context.Context, arg LockMatchingVocabularyParams) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, lockMatchingVocabulary, arg.UserID, arg.LanguageCode, arg.SourceText)
+	rows, err := q.db.Query(ctx, lockMatchingVocabulary,
+		arg.UserID,
+		arg.LanguageCode,
+		arg.WordIds,
+		arg.SourceText,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -69,6 +78,24 @@ func (q *Queries) LockMatchingVocabulary(ctx context.Context, arg LockMatchingVo
 		return nil, err
 	}
 	return items, nil
+}
+
+const markAutomaticVocabulary = `-- name: MarkAutomaticVocabulary :exec
+UPDATE public.vocabulary_references
+SET auto_linked = true
+WHERE user_id = $1 AND library_item_id = $2
+    AND vocabulary_entry_id = ANY($3::uuid[]) AND NOT auto_linked
+`
+
+type MarkAutomaticVocabularyParams struct {
+	UserID      pgtype.UUID
+	ItemID      pgtype.UUID
+	MatchingIds []pgtype.UUID
+}
+
+func (q *Queries) MarkAutomaticVocabulary(ctx context.Context, arg MarkAutomaticVocabularyParams) error {
+	_, err := q.db.Exec(ctx, markAutomaticVocabulary, arg.UserID, arg.ItemID, arg.MatchingIds)
+	return err
 }
 
 const removeObsoleteAutomaticVocabulary = `-- name: RemoveObsoleteAutomaticVocabulary :exec

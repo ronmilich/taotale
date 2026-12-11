@@ -4,7 +4,7 @@
 **Status:** Proposed engineering roadmap; no implementation or test pass is claimed.  
 **Scope:** Q2 Feature 01 — Vocabulary Import via JSON (VI-01–08); Feature 02 — Vocabulary Practice & Spaced Repetition (VP-01–16).
 
-For M00–M02 implementation evidence, the owner’s VI-03 reading decision, and baseline test results, see the [repository audit and import contract review](M00-M01-integration.md).
+For M00–M06 implementation evidence, the owner’s VI-03 reading decision, and baseline test results, see the [repository audit and import contract review](M00-M01-integration.md).
 
 ## 1. Strategy and constraints
 

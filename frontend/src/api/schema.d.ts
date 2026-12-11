@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Retry synchronization for a committed import
-         * @description Requeue only unfinished work for this owner's committed new vocabulary IDs. Repeated retries never reapply vocabulary writes or start parallel work for one execution.
+         * @description Requeue recoverable failures for this owner's committed new vocabulary IDs. Repeated calls return current state. Work resumes after the last committed item. Automatic matching is currently available for Mandarin. An import can record at most three failed attempts.
          */
         post: operations["retryVocabularyImportSync"];
         delete?: never;
@@ -873,11 +873,16 @@ export interface components {
             sync: {
                 /** @enum {string} */
                 state: "NOT_REQUIRED" | "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+                /** @description Imported words still present when synchronization completes. */
                 processedNewWords?: number;
+                /** @description Committed Library items that matched at least one imported word. */
                 matchingItems?: number;
+                /** @description Committed new reference rows. An existing manual reference keeps its provenance and gains an automatic link without increasing this count. */
                 createdReferences?: number;
                 /** @enum {string} */
                 errorCode?: "MATCHING_UNSUPPORTED" | "SYNC_FAILED";
+                /** @description Whether a failed execution can be requeued. */
+                retryAvailable?: boolean;
                 /** @description Sanitized synchronization detail. */
                 message?: string;
             };
