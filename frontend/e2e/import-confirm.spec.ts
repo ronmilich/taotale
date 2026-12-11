@@ -24,6 +24,12 @@ test("recovers a committed mixed import with the original confirmation intent", 
   });
   expect(seeded.ok()).toBeTruthy();
   const original = await seeded.json();
+  const untouched = `保留 ${suffix}`;
+  const untouchedSeed = await request.post("/api/v1/vocabulary", {
+    data: { languageCode: "zh-CN", word: untouched, meaning: "Keep", status: "ACQUIRED" },
+  });
+  expect(untouchedSeed.ok()).toBe(true);
+  const before = await (await request.get(lookup(untouched))).json();
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -49,18 +55,24 @@ test("recovers a committed mixed import with the original confirmation intent", 
     .fill(
       JSON.stringify([
         { word: created, meaning: "New" },
-        { word: existing, meaning: null },
+        { word: existing },
         { word: skipped },
         { reading: 9 },
+        { word: untouched, meaning: null },
       ]),
     );
   await page.getByRole("button", { name: "Review import" }).click();
   const review = page.getByRole("dialog", { name: "Review vocabulary" });
+  await review.getByRole("button", { name: "Edit row 2" }).click();
+  await review.getByLabel("Meaning action").selectOption("clear");
+  await review.getByLabel("Note action").selectOption("value");
+  await review.getByLabel("Note value").fill("Reviewed note");
+  await review.getByRole("button", { name: "Apply edits" }).click();
   await review.getByRole("checkbox", { name: "Select row 2" }).check();
   await review.getByRole("checkbox", { name: "Select row 3" }).uncheck();
-  await expect(review.getByText("1 to create · 1 to update · 2 to skip")).toBeVisible();
+  await expect(review.getByText("1 to create · 1 to update · 3 to skip")).toBeVisible();
   try {
-    await review.getByRole("button", { name: "Import 2 words" }).click();
+    await review.getByRole("button", { name: "Import 2 words" }).dblclick();
     await expect(review.getByText("Saving vocabulary…")).toBeVisible();
     await expect(review.getByRole("button", { name: "Import 2 words" })).toHaveCount(0);
     await expect(review.getByRole("button", { name: "Discard import" })).toHaveCount(0);
@@ -68,6 +80,7 @@ test("recovers a committed mixed import with the original confirmation intent", 
     await page.keyboard.press("Escape");
     await expect(review).toBeVisible();
     await expect.poll(() => committedId).not.toBe("");
+    expect(confirmations).toHaveLength(1);
   } finally {
     release();
   }
@@ -78,13 +91,13 @@ test("recovers a committed mixed import with the original confirmation intent", 
     created,
     existing,
   ]);
-  expect(selection.rows[1].entry).toEqual({ word: existing, meaning: null });
+  expect(selection.rows[1].entry).toEqual({ word: existing, meaning: null, note: "Reviewed note" });
 
   await review.getByRole("button", { name: "Recover import" }).click();
   const results = page.getByRole("region", { name: "Vocabulary saved" });
   await expect(results).toBeVisible();
   await expect(results.getByRole("heading", { name: "Vocabulary saved" })).toBeFocused();
-  await expect(results.getByRole("definition")).toHaveText(["1", "1", "2", "1", "0", "0"]);
+  await expect(results.getByRole("definition")).toHaveText(["1", "1", "3", "1", "0", "0"]);
   await expect(results.getByText("Synchronization complete")).toBeVisible();
   expect(confirmations.length).toBeGreaterThanOrEqual(2);
   expect(
@@ -100,12 +113,13 @@ test("recovers a committed mixed import with the original confirmation intent", 
   expect((await replay.json()).importId).toBe(committedId);
   expect((await (await request.get(lookup(created))).json()).entry.status).toBe("LEARNING");
   expect((await (await request.get(lookup(skipped))).json()).entry).toBeNull();
+  expect(await (await request.get(lookup(untouched))).json()).toEqual(before);
   expect((await (await request.get(lookup(existing))).json()).entry).toMatchObject({
     id: original.id,
     status: "ACQUIRED",
     reading: "yǐyǒu",
     meaning: null,
-    note: "Keep this",
+    note: "Reviewed note",
   });
   await results.getByRole("link", { name: "View vocabulary" }).click();
   await expect(page).toHaveURL(/\/vocabulary\?languageCode=zh-CN/);

@@ -22,6 +22,12 @@ To stop the stack and keep your database and recordings, run this from the root.
 .\taotale.cmd stop
 ```
 
+## Import vocabulary from JSON
+
+Open **Import**, choose the learning language, then paste a JSON array or upload a UTF-8 `.json` file. **Load example** provides a working sample. Each row needs a `word` and may include `reading`, `meaning` and `note`. A batch can contain up to 500 rows and 1,000,000 UTF-8 bytes.
+
+Choose **Review import** to edit rows and assign existing Topics. New words start selected. Select an existing word to update it. Omitting a field preserves its value and supplying `null` clears it. **Import N words** saves the selection. If the save response is lost, keep the page open and choose **Recover import**. Results show the saved counts and the progress of Library matching separately. Automatic matching is available for Mandarin. [Import acceptance and release report](docs/Q2/M07-import-release.md)
+
 ## Back up and restore on Windows
 
 Run these commands in PowerShell from the repository root.

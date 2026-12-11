@@ -58,7 +58,7 @@ test("checks cover limits, preserves a failed replacement, and displays the save
   );
   const oversized = await request.post("/api/v1/storage/images", {
     headers: { "Content-Type": "image/png" },
-    data: Buffer.alloc(1_000_001),
+    data: "\0".repeat(1_000_001),
   });
   expect(oversized.status()).toBe(413);
   expect((await oversized.json()).error.code).toBe("IMAGE_TOO_LARGE");
