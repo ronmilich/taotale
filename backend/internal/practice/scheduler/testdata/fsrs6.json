@@ -1,0 +1,258 @@
+{
+  "weights": [
+    0.212,
+    1.2931,
+    2.3065,
+    8.2956,
+    6.4133,
+    0.8334,
+    3.0194,
+    0.001,
+    1.8722,
+    0.1666,
+    0.796,
+    1.4835,
+    0.0614,
+    0.2629,
+    1.6483,
+    0.6014,
+    1.8729,
+    0.5425,
+    0.0912,
+    0.0658,
+    0.1542
+  ],
+  "histories": [
+    {
+      "name": "first Again",
+      "steps": [
+        {
+          "at": "2026-01-01T12:00:00.123456Z",
+          "rating": 1,
+          "retrievability": 0,
+          "stability": 0.21199999749660492,
+          "difficulty": 6.413300037384033,
+          "intervalDays": 1,
+          "due": "2026-01-02T12:00:00.123456Z"
+        }
+      ]
+    },
+    {
+      "name": "first Hard",
+      "steps": [
+        {
+          "at": "2026-01-01T12:00:00.123456Z",
+          "rating": 2,
+          "retrievability": 0,
+          "stability": 1.2930999994277954,
+          "difficulty": 5.112170696258545,
+          "intervalDays": 1,
+          "due": "2026-01-02T12:00:00.123456Z"
+        }
+      ]
+    },
+    {
+      "name": "first Good",
+      "steps": [
+        {
+          "at": "2026-01-01T12:00:00.123456Z",
+          "rating": 3,
+          "retrievability": 0,
+          "stability": 2.30649995803833,
+          "difficulty": 2.1181039810180664,
+          "intervalDays": 2,
+          "due": "2026-01-03T12:00:00.123456Z"
+        }
+      ]
+    },
+    {
+      "name": "first Easy",
+      "steps": [
+        {
+          "at": "2026-01-01T12:00:00.123456Z",
+          "rating": 4,
+          "retrievability": 0,
+          "stability": 8.295599937438965,
+          "difficulty": 1.0,
+          "intervalDays": 8,
+          "due": "2026-01-09T12:00:00.123456Z"
+        }
+      ]
+    },
+    {
+      "name": "review at exact due instant",
+      "steps": [
+        {
+          "at": "2026-01-01T12:00:00.123456Z",
+          "rating": 3,
+          "retrievability": 0,
+          "stability": 2.30649995803833,
+          "difficulty": 2.1181039810180664,
+          "intervalDays": 2,
+          "due": "2026-01-03T12:00:00.123456Z"
+        },
+        {
+          "at": "2026-01-03T12:00:00.123456Z",
+          "rating": 3,
+          "retrievability": 0.9094932559773545,
+          "stability": 10.964341163635254,
+          "difficulty": 2.1112141609191895,
+          "intervalDays": 11,
+          "due": "2026-01-14T12:00:00.123456Z"
+        }
+      ]
+    },
+    {
+      "name": "early, repeated, due and overdue",
+      "steps": [
+        {
+          "at": "2026-01-01T12:00:00.123456Z",
+          "rating": 4,
+          "retrievability": 0,
+          "stability": 8.295599937438965,
+          "difficulty": 1.0,
+          "intervalDays": 8,
+          "due": "2026-01-09T12:00:00.123456Z"
+        },
+        {
+          "at": "2026-01-02T12:00:00.123456Z",
+          "rating": 3,
+          "retrievability": 0.9829234388308534,
+          "stability": 13.485045433044434,
+          "difficulty": 1.0,
+          "intervalDays": 13,
+          "due": "2026-01-15T12:00:00.123456Z"
+        },
+        {
+          "at": "2026-01-02T12:05:00.123456Z",
+          "rating": 1,
+          "retrievability": 1.0,
+          "stability": 4.034462928771973,
+          "difficulty": 7.026989459991455,
+          "intervalDays": 4,
+          "due": "2026-01-06T12:05:00.123456Z"
+        },
+        {
+          "at": "2026-01-02T12:05:00.123456Z",
+          "rating": 2,
+          "retrievability": 1.0,
+          "stability": 4.034462928771973,
+          "difficulty": 8.011605262756348,
+          "intervalDays": 4,
+          "due": "2026-01-06T12:05:00.123456Z"
+        },
+        {
+          "at": "2026-01-02T12:05:10.123456Z",
+          "rating": 3,
+          "retrievability": 1.0,
+          "stability": 4.034462928771973,
+          "difficulty": 7.998822212219238,
+          "intervalDays": 4,
+          "due": "2026-01-06T12:05:10.123456Z"
+        },
+        {
+          "at": "2026-01-03T12:05:10.123455Z",
+          "rating": 4,
+          "retrievability": 1.0,
+          "stability": 6.65299129486084,
+          "difficulty": 7.31535005569458,
+          "intervalDays": 7,
+          "due": "2026-01-10T12:05:10.123455Z"
+        },
+        {
+          "at": "2026-01-04T12:05:10.123455Z",
+          "rating": 1,
+          "retrievability": 0.9790269600882735,
+          "stability": 0.9615234136581421,
+          "difficulty": 9.102802276611328,
+          "intervalDays": 1,
+          "due": "2026-01-05T12:05:10.123455Z"
+        },
+        {
+          "at": "2026-01-05T12:05:10.123455Z",
+          "rating": 2,
+          "retrievability": 0.8972818624000143,
+          "stability": 1.5733060836791992,
+          "difficulty": 9.389626502990723,
+          "intervalDays": 2,
+          "due": "2026-01-07T12:05:10.123455Z"
+        },
+        {
+          "at": "2026-02-04T12:05:10.123455Z",
+          "rating": 3,
+          "retrievability": 0.6315618156542658,
+          "stability": 6.7799072265625,
+          "difficulty": 9.375465393066406,
+          "intervalDays": 7,
+          "due": "2026-02-11T12:05:10.123455Z"
+        },
+        {
+          "at": "2026-05-05T12:05:10.123455Z",
+          "rating": 4,
+          "retrievability": 0.6655825025573314,
+          "stability": 36.521141052246094,
+          "difficulty": 9.152003288269043,
+          "intervalDays": 37,
+          "due": "2026-06-11T12:05:10.123455Z"
+        }
+      ]
+    },
+    {
+      "name": "ties round to even",
+      "steps": [
+        {
+          "at": "2026-01-01T12:00:00.123456Z",
+          "rating": 2,
+          "retrievability": 1.0,
+          "stability": 2.5,
+          "difficulty": 6.6659955978393555,
+          "intervalDays": 2,
+          "due": "2026-01-03T12:00:00.123456Z"
+        }
+      ],
+      "initial": {
+        "stability": 2.5,
+        "difficulty": 5,
+        "lastReview": "2026-01-01T12:00:00.123456Z"
+      }
+    },
+    {
+      "name": "saturated stability and interval",
+      "steps": [
+        {
+          "at": "2027-01-01T12:00:00.123456Z",
+          "rating": 4,
+          "retrievability": 0.9984967984922138,
+          "stability": 36500.0,
+          "difficulty": 3.3144614696502686,
+          "intervalDays": 36500,
+          "due": "2126-12-08T12:00:00.123456Z"
+        }
+      ],
+      "initial": {
+        "stability": 36500,
+        "difficulty": 5,
+        "lastReview": "2026-01-01T12:00:00.123456Z"
+      }
+    },
+    {
+      "name": "stability floor",
+      "steps": [
+        {
+          "at": "2026-01-01T12:00:00.123456Z",
+          "rating": 1,
+          "retrievability": 1.0,
+          "stability": 0.0010000000474974513,
+          "difficulty": 9.985228538513184,
+          "intervalDays": 1,
+          "due": "2026-01-02T12:00:00.123456Z"
+        }
+      ],
+      "initial": {
+        "stability": 0.001,
+        "difficulty": 10,
+        "lastReview": "2026-01-01T12:00:00.123456Z"
+      }
+    }
+  ]
+}

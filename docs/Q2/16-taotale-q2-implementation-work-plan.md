@@ -8,6 +8,8 @@ For M00–M06 implementation evidence, the owner’s VI-03 reading decision, and
 
 The [M07 Import release report](M07-import-release.md) records the Gate B acceptance results, benchmark, upgrade and restore evidence, and outstanding human sign-off.
 
+The [M08 FSRS-6 parity report](M08-fsrs-parity.md) records the verified Go dependency, replay format, reference vectors and installation calendar policy.
+
 ## 1. Strategy and constraints
 
 Release Import independently first; build Practice on the same vocabulary identity, shared mutation boundaries and existing local architecture. Validate FSRS early in an isolated spike (can run alongside Import after the audit), but do not ship speculative Practice schema or UI in the Import release. Keep Go/Gin, PostgreSQL/pgx/sqlc, OpenAPI 3.1, SolidJS/TypeScript, existing UI library, local single-owner deployment. No new infrastructure, duplicate vocabulary stores, or unapproved runtime dependencies. The FSRS dependency is subject to its explicit approval/validation gate.
