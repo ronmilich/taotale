@@ -103,7 +103,7 @@ func (q *Queries) DeleteVocabularySelection(ctx context.Context, arg DeleteVocab
 }
 
 const findVocabulary = `-- name: FindVocabulary :one
-SELECT id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at FROM public.vocabulary_entries
+SELECT id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at, content_revision FROM public.vocabulary_entries
 WHERE user_id = (SELECT id FROM public.users WHERE singleton)
     AND language_code = $1 AND normalized_word_key = $2
 `
@@ -129,12 +129,13 @@ func (q *Queries) FindVocabulary(ctx context.Context, arg FindVocabularyParams) 
 		&i.SourceItemID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentRevision,
 	)
 	return i, err
 }
 
 const findVocabularyByKeys = `-- name: FindVocabularyByKeys :many
-SELECT id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at FROM public.vocabulary_entries
+SELECT id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at, content_revision FROM public.vocabulary_entries
 WHERE user_id = (SELECT id FROM public.users WHERE singleton)
     AND language_code = $1
     AND normalized_word_key = ANY($2::text[])
@@ -167,6 +168,7 @@ func (q *Queries) FindVocabularyByKeys(ctx context.Context, arg FindVocabularyBy
 			&i.SourceItemID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ContentRevision,
 		); err != nil {
 			return nil, err
 		}
@@ -179,7 +181,7 @@ func (q *Queries) FindVocabularyByKeys(ctx context.Context, arg FindVocabularyBy
 }
 
 const getVocabulary = `-- name: GetVocabulary :one
-SELECT id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at FROM public.vocabulary_entries
+SELECT id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at, content_revision FROM public.vocabulary_entries
 WHERE vocabulary_entries.id = $1 AND user_id = (SELECT id FROM public.users WHERE singleton)
 `
 
@@ -199,6 +201,7 @@ func (q *Queries) GetVocabulary(ctx context.Context, id pgtype.UUID) (Vocabulary
 		&i.SourceItemID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentRevision,
 	)
 	return i, err
 }
@@ -284,7 +287,7 @@ SELECT u.id, l.code, $1, $2,
     $3, $4, $5, $6
 FROM public.users u CROSS JOIN public.learning_languages l
 WHERE u.singleton AND l.code = $7 AND l.enabled
-RETURNING id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at
+RETURNING id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at, content_revision
 `
 
 type InsertVocabularyParams struct {
@@ -321,12 +324,13 @@ func (q *Queries) InsertVocabulary(ctx context.Context, arg InsertVocabularyPara
 		&i.SourceItemID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentRevision,
 	)
 	return i, err
 }
 
 const itemVocabulary = `-- name: ItemVocabulary :many
-SELECT v.id, v.user_id, v.language_code, v.word, v.normalized_word_key, v.reading, v.meaning, v.note, v.status, v.source_item_id, v.created_at, v.updated_at, r.added_at, r.manual_linked, r.auto_linked
+SELECT v.id, v.user_id, v.language_code, v.word, v.normalized_word_key, v.reading, v.meaning, v.note, v.status, v.source_item_id, v.created_at, v.updated_at, v.content_revision, r.added_at, r.manual_linked, r.auto_linked
 FROM public.vocabulary_references r
 JOIN public.vocabulary_entries v ON v.id = r.vocabulary_entry_id
 WHERE r.library_item_id = $1 AND r.user_id = (SELECT id FROM public.users WHERE singleton)
@@ -362,6 +366,7 @@ func (q *Queries) ItemVocabulary(ctx context.Context, libraryItemID pgtype.UUID)
 			&i.VocabularyEntry.SourceItemID,
 			&i.VocabularyEntry.CreatedAt,
 			&i.VocabularyEntry.UpdatedAt,
+			&i.VocabularyEntry.ContentRevision,
 			&i.AddedAt,
 			&i.ManualLinked,
 			&i.AutoLinked,
@@ -465,7 +470,7 @@ func (q *Queries) LockVocabularySource(ctx context.Context, id pgtype.UUID) (str
 }
 
 const pageVocabulary = `-- name: PageVocabulary :many
-SELECT v.id, v.user_id, v.language_code, v.word, v.normalized_word_key, v.reading, v.meaning, v.note, v.status, v.source_item_id, v.created_at, v.updated_at FROM public.vocabulary_entries v
+SELECT v.id, v.user_id, v.language_code, v.word, v.normalized_word_key, v.reading, v.meaning, v.note, v.status, v.source_item_id, v.created_at, v.updated_at, v.content_revision FROM public.vocabulary_entries v
 WHERE v.user_id = (SELECT id FROM public.users WHERE singleton)
     AND v.language_code = $1
     AND ($2::text = '' OR v.status = $2)
@@ -521,6 +526,7 @@ func (q *Queries) PageVocabulary(ctx context.Context, arg PageVocabularyParams) 
 			&i.SourceItemID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ContentRevision,
 		); err != nil {
 			return nil, err
 		}
@@ -577,7 +583,7 @@ SET word = coalesce($1, word), normalized_word_key = coalesce($2, normalized_wor
     status = coalesce($9, status),
     updated_at = clock_timestamp()
 WHERE vocabulary_entries.id = $10 AND user_id = (SELECT id FROM public.users WHERE singleton)
-RETURNING id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at
+RETURNING id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at, content_revision
 `
 
 type UpdateVocabularyParams struct {
@@ -620,6 +626,7 @@ func (q *Queries) UpdateVocabulary(ctx context.Context, arg UpdateVocabularyPara
 		&i.SourceItemID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentRevision,
 	)
 	return i, err
 }

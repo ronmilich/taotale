@@ -4,6 +4,250 @@
  */
 
 export interface paths {
+    "/practice/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Daily counts and unfinished session context */
+        get: operations["getPracticeSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count the Custom selection without writing */
+        post: operations["previewPractice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recompute eligibility and start with a durable client session ID */
+        post: operations["startPractice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find the unfinished session across languages */
+        get: operations["getCurrentPractice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recover authoritative state without acquiring control
+         * @description Supply the original mutation key to reconcile an unknown response. A retained receipt identifies its applied version. After expiry the durable start identity, current attempt and version remain authoritative. A missing receipt does not establish that a write failed.
+         */
+        get: operations["getPracticeSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/{sessionId}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reveal the current attempt and close preceding Undo */
+        post: operations["revealPracticeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/{sessionId}/rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply one rating and return the confirmed next state */
+        post: operations["ratePracticeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/{sessionId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore the latest eligible attempt */
+        post: operations["undoPracticeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/{sessionId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save the session for later */
+        post: operations["pausePracticeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/{sessionId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume the saved session */
+        post: operations["resumePracticeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/{sessionId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End the session permanently */
+        post: operations["endPracticeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/{sessionId}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explicitly transfer control at the observed epoch */
+        post: operations["takeoverPracticeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/{sessionId}/close-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close the final rating correction window */
+        post: operations["closeResultsPracticeSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/sessions/{sessionId}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read effective results with a version-bound difficult-card cursor
+         * @description Return the aggregate over the complete fixed selection and one ranked page. Bind opaque cursors to the session and version. Reject stale cursors with VERSION_CONFLICT. A null nextCursor means the complete list was consumed.
+         */
+        get: operations["getPracticeResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import/vocabulary/preview": {
         parameters: {
             query?: never;
@@ -787,6 +1031,218 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        PracticeDirection: "RECOGNITION" | "ACTIVE_RECALL" | "MIXED";
+        /** @enum {string} */
+        PracticeCardDirection: "RECOGNITION" | "ACTIVE_RECALL";
+        /** @enum {string} */
+        PracticeRating: "AGAIN" | "HARD" | "GOOD" | "EASY";
+        /** @enum {string} */
+        PracticeSize: "10" | "30" | "50" | "100" | "ALL";
+        /** @enum {string} */
+        PracticeWorkflow: "DAILY_REVIEW" | "CUSTOM";
+        /** @enum {string} */
+        PracticeStatus: "ACTIVE" | "PAUSED" | "COMPLETED" | "ENDED_EARLY";
+        /** @description Omitted filters use Learning status and unrestricted Topic and Library groups. IDs match any member within a group and all supplied groups together. Minimum failures counts effective initial Again ratings per direction. */
+        PracticeFilters: {
+            /**
+             * @default LEARNING
+             * @enum {string}
+             */
+            status: "LEARNING" | "ACQUIRED" | "ALL";
+            topicIds?: string[];
+            libraryItemIds?: string[];
+            minimumPreviousFailures?: number;
+        };
+        PracticeCustomConfig: {
+            languageCode: components["schemas"]["VocabularyLanguage"];
+            direction: components["schemas"]["PracticeDirection"];
+            size: components["schemas"]["PracticeSize"];
+            /** @enum {string} */
+            workflow: "CUSTOM";
+            filters?: components["schemas"]["PracticeFilters"];
+        };
+        PracticeDailyConfig: {
+            languageCode: components["schemas"]["VocabularyLanguage"];
+            direction: components["schemas"]["PracticeDirection"];
+            size: components["schemas"]["PracticeSize"];
+            /** @enum {string} */
+            workflow: "DAILY_REVIEW";
+        };
+        PracticeConfig: components["schemas"]["PracticeDailyConfig"] | components["schemas"]["PracticeCustomConfig"];
+        PracticeStart: {
+            /** Format: uuid */
+            sessionId: string;
+            config: components["schemas"]["PracticeConfig"];
+        };
+        PracticeCommand: {
+            expectedVersion: number;
+            /** Format: uuid */
+            controllerToken: string;
+        };
+        PracticeAttemptCommand: {
+            expectedVersion: number;
+            /** Format: uuid */
+            controllerToken: string;
+            /** Format: uuid */
+            attemptId: string;
+        };
+        PracticeRate: {
+            expectedVersion: number;
+            /** Format: uuid */
+            controllerToken: string;
+            /** Format: uuid */
+            attemptId: string;
+            rating: components["schemas"]["PracticeRating"];
+        };
+        PracticeTakeover: {
+            expectedVersion: number;
+            expectedControllerEpoch: number;
+        };
+        PracticePreview: {
+            matchingEntries: number;
+            eligibleCards: number;
+            plannedInitialSize: number;
+        };
+        PracticeProgress: {
+            initialSize: number;
+            ratedInitial: number;
+            ratedRetries: number;
+            pendingRetries: number;
+            excludedInitial: number;
+            /** @description Pending retry attempts excluded after the initial rating. */
+            excludedRetries: number;
+        };
+        PracticeSessionSummary: {
+            /** Format: uuid */
+            sessionId: string;
+            languageCode: components["schemas"]["VocabularyLanguage"];
+            workflow: components["schemas"]["PracticeWorkflow"];
+            direction: components["schemas"]["PracticeDirection"];
+            status: components["schemas"]["PracticeStatus"];
+            version: number;
+            controllerEpoch: number;
+            progress: components["schemas"]["PracticeProgress"];
+        };
+        PracticeSummary: {
+            usableEntries: number;
+            dueCards: number;
+            eligibleNewCards: number;
+            remainingAllowance: number;
+            unfinishedSession: components["schemas"]["PracticeSessionSummary"] | null;
+        };
+        PracticeCurrent: {
+            session: components["schemas"]["PracticeSessionSummary"] | null;
+        };
+        PracticePrompt: {
+            /** Format: uuid */
+            attemptId: string;
+            direction: components["schemas"]["PracticeCardDirection"];
+            /** @enum {string} */
+            kind: "INITIAL" | "RETRY_1" | "RETRY_2";
+            prompt: string;
+            /** @enum {string} */
+            phase: "PROMPT";
+            /** @description Preload for this attempt only. Keep out of the visible and accessibility trees until deliberate reveal. Rating still requires confirmed REVEALED phase. */
+            onReveal: {
+                answer: string;
+                reading: string | null;
+            };
+        };
+        PracticeRevealed: {
+            /** Format: uuid */
+            attemptId: string;
+            direction: components["schemas"]["PracticeCardDirection"];
+            /** @enum {string} */
+            kind: "INITIAL" | "RETRY_1" | "RETRY_2";
+            prompt: string;
+            /** @enum {string} */
+            phase: "REVEALED";
+            answer: string;
+            reading: string | null;
+        };
+        PracticeSession: {
+            /** Format: uuid */
+            sessionId: string;
+            languageCode: components["schemas"]["VocabularyLanguage"];
+            workflow: components["schemas"]["PracticeWorkflow"];
+            direction: components["schemas"]["PracticeDirection"];
+            status: components["schemas"]["PracticeStatus"];
+            version: number;
+            controllerEpoch: number;
+            progress: components["schemas"]["PracticeProgress"];
+            config: components["schemas"]["PracticeConfig"];
+            currentAttempt: components["schemas"]["PracticePrompt"] | components["schemas"]["PracticeRevealed"] | null;
+            /** Format: uuid */
+            undoAttemptId: string | null;
+            /** @description Present when mutationKey was requested. Null appliedVersion means receipt unavailable or unknown. Reconcile by durable identity and fences before another write. */
+            reconciliation?: {
+                /** Format: uuid */
+                mutationKey: string;
+                appliedVersion: number | null;
+            };
+        };
+        PracticeMutationResult: {
+            appliedVersion: number;
+            session: components["schemas"]["PracticeSession"];
+            /** Format: uuid */
+            controllerToken?: string;
+        };
+        PracticeDifficultCard: {
+            /** Format: uuid */
+            vocabularyEntryId: string;
+            direction: components["schemas"]["PracticeCardDirection"];
+            word: string;
+            meaning: string;
+            reading: string | null;
+            /** @enum {string} */
+            outcome: "UNRESOLVED" | "RECOVERED" | "INITIAL_HARD";
+            againCount: number;
+            hardCount: number;
+        };
+        PracticeDistribution: {
+            again: number;
+            hard: number;
+            good: number;
+            easy: number;
+        };
+        PracticeResults: {
+            session: components["schemas"]["PracticeSessionSummary"];
+            initialRatings: components["schemas"]["PracticeDistribution"];
+            firstSuccesses: number;
+            firstFailures: number;
+            recovered: number;
+            finalSuccesses: number;
+            untestedInitial: number;
+            totalRatedAttempts: number;
+            /** Format: uuid */
+            undoAttemptId: string | null;
+            difficultTotal: number;
+            difficultCards: components["schemas"]["PracticeDifficultCard"][];
+            nextCursor: string | null;
+        };
+        PracticeProblemDetails: {
+            currentVersion?: number;
+            controllerEpoch?: number;
+            /** Format: uuid */
+            sessionId?: string;
+            /** Format: uuid */
+            attemptId?: string;
+            fields?: {
+                field: string;
+                message: string;
+            }[];
+        };
+        PracticeProblem: {
+            /** @enum {string} */
+            code: "VALIDATION_ERROR" | "SESSION_NOT_FOUND" | "NO_ELIGIBLE_CARDS" | "SESSION_ALREADY_EXISTS" | "VERSION_CONFLICT" | "CONTROLLER_CONFLICT" | "ATTEMPT_CONFLICT" | "REVEAL_REQUIRED" | "UNDO_NOT_AVAILABLE" | "INVALID_SESSION_STATE" | "VOCABULARY_CHANGED" | "IDEMPOTENCY_KEY_REUSED" | "CLOCK_ROLLBACK" | "SCHEDULER_STATE_INVALID";
+            message: string;
+            requestId: string;
+            details?: components["schemas"]["PracticeProblemDetails"];
+        };
+        PracticeError: {
+            error: components["schemas"]["PracticeProblem"];
+        };
         /** @description Original zero-based array index, stable through edits, sorting and filtering. */
         ImportRowId: number;
         /** @description Reviewed vocabulary content. An absent optional field preserves the stored value on update. Null clears it. Strings carry their supplied value. */
@@ -1246,6 +1702,16 @@ export interface components {
         };
     };
     responses: {
+        /** @description A request, lifecycle, authority or scheduling error. Read the current session before a conflicting write. */
+        PracticeError: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PracticeError"];
+            };
+        };
         /** @description Durable generation receipt, identical on replay. */
         GenerationReceipt: {
             headers: {
@@ -1482,6 +1948,9 @@ export interface components {
         };
     };
     parameters: {
+        PracticeSessionId: string;
+        /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
+        PracticeKey: string;
         VocabularyId: string;
         VocabularyLanguage: components["schemas"]["VocabularyLanguage"];
         RevisionId: string;
@@ -1505,6 +1974,505 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getPracticeSummary: {
+        parameters: {
+            query: {
+                languageCode: components["parameters"]["VocabularyLanguage"];
+                direction: components["schemas"]["PracticeDirection"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current owner-scoped result. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeSummary"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    previewPractice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeCustomConfig"];
+            };
+        };
+        responses: {
+            /** @description Current owner-scoped result. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticePreview"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    startPractice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
+                "Idempotency-Key": components["parameters"]["PracticeKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeStart"];
+            };
+        };
+        responses: {
+            /** @description Applied version and authoritative current session. Only Start and explicit takeover issue a controller token. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMutationResult"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            409: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    getCurrentPractice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current owner-scoped result. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeCurrent"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    getPracticeSession: {
+        parameters: {
+            query?: {
+                mutationKey?: string;
+            };
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["PracticeSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current owner-scoped result. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeSession"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["PracticeError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    revealPracticeSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
+                "Idempotency-Key": components["parameters"]["PracticeKey"];
+            };
+            path: {
+                sessionId: components["parameters"]["PracticeSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeAttemptCommand"];
+            };
+        };
+        responses: {
+            /** @description Applied version and authoritative current session. Only Start and explicit takeover issue a controller token. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMutationResult"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["PracticeError"];
+            409: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    ratePracticeSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
+                "Idempotency-Key": components["parameters"]["PracticeKey"];
+            };
+            path: {
+                sessionId: components["parameters"]["PracticeSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeRate"];
+            };
+        };
+        responses: {
+            /** @description Applied version and authoritative current session. Only Start and explicit takeover issue a controller token. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMutationResult"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["PracticeError"];
+            409: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    undoPracticeSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
+                "Idempotency-Key": components["parameters"]["PracticeKey"];
+            };
+            path: {
+                sessionId: components["parameters"]["PracticeSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeAttemptCommand"];
+            };
+        };
+        responses: {
+            /** @description Applied version and authoritative current session. Only Start and explicit takeover issue a controller token. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMutationResult"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["PracticeError"];
+            409: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    pausePracticeSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
+                "Idempotency-Key": components["parameters"]["PracticeKey"];
+            };
+            path: {
+                sessionId: components["parameters"]["PracticeSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeCommand"];
+            };
+        };
+        responses: {
+            /** @description Applied version and authoritative current session. Only Start and explicit takeover issue a controller token. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMutationResult"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["PracticeError"];
+            409: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    resumePracticeSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
+                "Idempotency-Key": components["parameters"]["PracticeKey"];
+            };
+            path: {
+                sessionId: components["parameters"]["PracticeSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeCommand"];
+            };
+        };
+        responses: {
+            /** @description Applied version and authoritative current session. Only Start and explicit takeover issue a controller token. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMutationResult"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["PracticeError"];
+            409: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    endPracticeSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
+                "Idempotency-Key": components["parameters"]["PracticeKey"];
+            };
+            path: {
+                sessionId: components["parameters"]["PracticeSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeCommand"];
+            };
+        };
+        responses: {
+            /** @description Applied version and authoritative current session. Only Start and explicit takeover issue a controller token. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMutationResult"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["PracticeError"];
+            409: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    takeoverPracticeSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
+                "Idempotency-Key": components["parameters"]["PracticeKey"];
+            };
+            path: {
+                sessionId: components["parameters"]["PracticeSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeTakeover"];
+            };
+        };
+        responses: {
+            /** @description Applied version and authoritative current session. Only Start and explicit takeover issue a controller token. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMutationResult"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["PracticeError"];
+            409: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    closeResultsPracticeSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
+                "Idempotency-Key": components["parameters"]["PracticeKey"];
+            };
+            path: {
+                sessionId: components["parameters"]["PracticeSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeCommand"];
+            };
+        };
+        responses: {
+            /** @description Applied version and authoritative current session. Only Start and explicit takeover issue a controller token. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeMutationResult"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["PracticeError"];
+            409: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    getPracticeResults: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["PracticeSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current owner-scoped result. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeResults"];
+                };
+            };
+            400: components["responses"]["PracticeError"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["PracticeError"];
+            409: components["responses"]["PracticeError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
     previewVocabularyImport: {
         parameters: {
             query?: never;

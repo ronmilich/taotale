@@ -6,6 +6,386 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /practice/summary:
+    get:
+      operationId: getPracticeSummary
+      x-contract-only: true
+      summary: Read Daily counts and unfinished session context
+      parameters:
+        - {$ref: '#/components/parameters/VocabularyLanguage'}
+        - {in: query, name: direction, required: true, schema: {$ref: '#/components/schemas/PracticeDirection'}}
+      responses:
+        '200':
+          description: Current owner-scoped result.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeSummary'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/preview:
+    post:
+      operationId: previewPractice
+      x-contract-only: true
+      summary: Count the Custom selection without writing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PracticeCustomConfig'}
+      responses:
+        '200':
+          description: Current owner-scoped result.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticePreview'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions:
+    post:
+      operationId: startPractice
+      x-contract-only: true
+      summary: Recompute eligibility and start with a durable client session ID
+      parameters:
+        - {$ref: '#/components/parameters/PracticeKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PracticeStart'}
+      responses:
+        '200':
+          description: Applied version and authoritative current session. Only Start and explicit takeover issue a controller token.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeMutationResult'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '409': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/current:
+    get:
+      operationId: getCurrentPractice
+      x-contract-only: true
+      summary: Find the unfinished session across languages
+      responses:
+        '200':
+          description: Current owner-scoped result.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeCurrent'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/{sessionId}:
+    get:
+      operationId: getPracticeSession
+      x-contract-only: true
+      summary: Recover authoritative state without acquiring control
+      description: Supply the original mutation key to reconcile an unknown response. A retained receipt identifies its applied version. After expiry the durable start identity, current attempt and version remain authoritative. A missing receipt does not establish that a write failed.
+      parameters:
+        - {$ref: '#/components/parameters/PracticeSessionId'}
+        - {in: query, name: mutationKey, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Current owner-scoped result.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeSession'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/PracticeError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/{sessionId}/reveal:
+    post:
+      operationId: revealPracticeSession
+      x-contract-only: true
+      summary: Reveal the current attempt and close preceding Undo
+      parameters:
+        - {$ref: '#/components/parameters/PracticeSessionId'}
+        - {$ref: '#/components/parameters/PracticeKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PracticeAttemptCommand'}
+      responses:
+        '200':
+          description: Applied version and authoritative current session. Only Start and explicit takeover issue a controller token.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeMutationResult'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/PracticeError'}
+        '409': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/{sessionId}/rate:
+    post:
+      operationId: ratePracticeSession
+      x-contract-only: true
+      summary: Apply one rating and return the confirmed next state
+      parameters:
+        - {$ref: '#/components/parameters/PracticeSessionId'}
+        - {$ref: '#/components/parameters/PracticeKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PracticeRate'}
+      responses:
+        '200':
+          description: Applied version and authoritative current session. Only Start and explicit takeover issue a controller token.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeMutationResult'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/PracticeError'}
+        '409': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/{sessionId}/undo:
+    post:
+      operationId: undoPracticeSession
+      x-contract-only: true
+      summary: Restore the latest eligible attempt
+      parameters:
+        - {$ref: '#/components/parameters/PracticeSessionId'}
+        - {$ref: '#/components/parameters/PracticeKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PracticeAttemptCommand'}
+      responses:
+        '200':
+          description: Applied version and authoritative current session. Only Start and explicit takeover issue a controller token.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeMutationResult'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/PracticeError'}
+        '409': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/{sessionId}/pause:
+    post:
+      operationId: pausePracticeSession
+      x-contract-only: true
+      summary: Save the session for later
+      parameters:
+        - {$ref: '#/components/parameters/PracticeSessionId'}
+        - {$ref: '#/components/parameters/PracticeKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PracticeCommand'}
+      responses:
+        '200':
+          description: Applied version and authoritative current session. Only Start and explicit takeover issue a controller token.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeMutationResult'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/PracticeError'}
+        '409': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/{sessionId}/resume:
+    post:
+      operationId: resumePracticeSession
+      x-contract-only: true
+      summary: Resume the saved session
+      parameters:
+        - {$ref: '#/components/parameters/PracticeSessionId'}
+        - {$ref: '#/components/parameters/PracticeKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PracticeCommand'}
+      responses:
+        '200':
+          description: Applied version and authoritative current session. Only Start and explicit takeover issue a controller token.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeMutationResult'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/PracticeError'}
+        '409': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/{sessionId}/end:
+    post:
+      operationId: endPracticeSession
+      x-contract-only: true
+      summary: End the session permanently
+      parameters:
+        - {$ref: '#/components/parameters/PracticeSessionId'}
+        - {$ref: '#/components/parameters/PracticeKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PracticeCommand'}
+      responses:
+        '200':
+          description: Applied version and authoritative current session. Only Start and explicit takeover issue a controller token.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeMutationResult'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/PracticeError'}
+        '409': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/{sessionId}/takeover:
+    post:
+      operationId: takeoverPracticeSession
+      x-contract-only: true
+      summary: Explicitly transfer control at the observed epoch
+      parameters:
+        - {$ref: '#/components/parameters/PracticeSessionId'}
+        - {$ref: '#/components/parameters/PracticeKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PracticeTakeover'}
+      responses:
+        '200':
+          description: Applied version and authoritative current session. Only Start and explicit takeover issue a controller token.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeMutationResult'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/PracticeError'}
+        '409': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/{sessionId}/close-results:
+    post:
+      operationId: closeResultsPracticeSession
+      x-contract-only: true
+      summary: Close the final rating correction window
+      parameters:
+        - {$ref: '#/components/parameters/PracticeSessionId'}
+        - {$ref: '#/components/parameters/PracticeKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PracticeCommand'}
+      responses:
+        '200':
+          description: Applied version and authoritative current session. Only Start and explicit takeover issue a controller token.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeMutationResult'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/PracticeError'}
+        '409': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /practice/sessions/{sessionId}/results:
+    get:
+      operationId: getPracticeResults
+      x-contract-only: true
+      summary: Read effective results with a version-bound difficult-card cursor
+      description: Return the aggregate over the complete fixed selection and one ranked page. Bind opaque cursors to the session and version. Reject stale cursors with VERSION_CONFLICT. A null nextCursor means the complete list was consumed.
+      parameters:
+        - {$ref: '#/components/parameters/PracticeSessionId'}
+        - {in: query, name: cursor, schema: {type: string}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 5}}
+      responses:
+        '200':
+          description: Current owner-scoped result.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PracticeResults'}
+        '400': {$ref: '#/components/responses/PracticeError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/PracticeError'}
+        '409': {$ref: '#/components/responses/PracticeError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
   /import/vocabulary/preview:
     post:
       operationId: previewVocabularyImport
@@ -1376,6 +1756,17 @@ paths:
                   requestId: example-request-id
 components:
   parameters:
+    PracticeSessionId:
+      in: path
+      name: sessionId
+      required: true
+      schema: {type: string, format: uuid}
+    PracticeKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      description: UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry.
+      schema: {type: string, format: uuid}
     VocabularyId:
       name: vocabularyId
       in: path
@@ -1430,6 +1821,13 @@ components:
       schema:
         type: string
   responses:
+    PracticeError:
+      description: A request, lifecycle, authority or scheduling error. Read the current session before a conflicting write.
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/PracticeError'}
     GenerationReceipt:
       description: Durable generation receipt, identical on replay.
       headers:
@@ -1668,6 +2066,252 @@ components:
                           rowId: {$ref: '#/components/schemas/ImportRowId'}
                           issues: {type: array, items: {$ref: '#/components/schemas/ImportIssue'}}
   schemas:
+    PracticeDirection: {type: string, enum: [RECOGNITION, ACTIVE_RECALL, MIXED]}
+    PracticeCardDirection: {type: string, enum: [RECOGNITION, ACTIVE_RECALL]}
+    PracticeRating: {type: string, enum: [AGAIN, HARD, GOOD, EASY]}
+    PracticeSize: {type: string, enum: ['10', '30', '50', '100', ALL]}
+    PracticeWorkflow: {type: string, enum: [DAILY_REVIEW, CUSTOM]}
+    PracticeStatus: {type: string, enum: [ACTIVE, PAUSED, COMPLETED, ENDED_EARLY]}
+    PracticeFilters:
+      type: object
+      description: Omitted filters use Learning status and unrestricted Topic and Library groups. IDs match any member within a group and all supplied groups together. Minimum failures counts effective initial Again ratings per direction.
+      additionalProperties: false
+      properties:
+        status: {type: string, enum: [LEARNING, ACQUIRED, ALL], default: LEARNING}
+        topicIds: {type: array, uniqueItems: true, items: {type: string, format: uuid}}
+        libraryItemIds: {type: array, uniqueItems: true, items: {type: string, format: uuid}}
+        minimumPreviousFailures: {type: integer, minimum: 1}
+    PracticeCustomConfig:
+      type: object
+      additionalProperties: false
+      required: [languageCode, direction, size, workflow]
+      properties:
+        languageCode: {$ref: '#/components/schemas/VocabularyLanguage'}
+        direction: {$ref: '#/components/schemas/PracticeDirection'}
+        size: {$ref: '#/components/schemas/PracticeSize'}
+        workflow: {type: string, enum: [CUSTOM]}
+        filters: {$ref: '#/components/schemas/PracticeFilters'}
+    PracticeDailyConfig:
+      type: object
+      additionalProperties: false
+      required: [languageCode, direction, size, workflow]
+      properties:
+        languageCode: {$ref: '#/components/schemas/VocabularyLanguage'}
+        direction: {$ref: '#/components/schemas/PracticeDirection'}
+        size: {$ref: '#/components/schemas/PracticeSize'}
+        workflow: {type: string, enum: [DAILY_REVIEW]}
+    PracticeConfig: {oneOf: [{$ref: '#/components/schemas/PracticeDailyConfig'}, {$ref: '#/components/schemas/PracticeCustomConfig'}]}
+    PracticeStart:
+      type: object
+      additionalProperties: false
+      required: [sessionId, config]
+      properties:
+        sessionId: {type: string, format: uuid}
+        config: {$ref: '#/components/schemas/PracticeConfig'}
+    PracticeCommand:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, controllerToken]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        controllerToken: {type: string, format: uuid}
+    PracticeAttemptCommand:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, controllerToken, attemptId]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        controllerToken: {type: string, format: uuid}
+        attemptId: {type: string, format: uuid}
+    PracticeRate:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, controllerToken, attemptId, rating]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        controllerToken: {type: string, format: uuid}
+        attemptId: {type: string, format: uuid}
+        rating: {$ref: '#/components/schemas/PracticeRating'}
+    PracticeTakeover:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, expectedControllerEpoch]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        expectedControllerEpoch: {type: integer, minimum: 1}
+    PracticePreview:
+      type: object
+      additionalProperties: false
+      required: [matchingEntries, eligibleCards, plannedInitialSize]
+      properties:
+        matchingEntries: {type: integer, minimum: 0}
+        eligibleCards: {type: integer, minimum: 0}
+        plannedInitialSize: {type: integer, minimum: 0}
+    PracticeProgress:
+      type: object
+      additionalProperties: false
+      required: [initialSize, ratedInitial, ratedRetries, pendingRetries, excludedInitial, excludedRetries]
+      properties:
+        initialSize: {type: integer, minimum: 1}
+        ratedInitial: {type: integer, minimum: 0}
+        ratedRetries: {type: integer, minimum: 0}
+        pendingRetries: {type: integer, minimum: 0}
+        excludedInitial: {type: integer, minimum: 0}
+        excludedRetries: {type: integer, minimum: 0, description: Pending retry attempts excluded after the initial rating.}
+    PracticeSessionSummary:
+      type: object
+      additionalProperties: false
+      required: [sessionId, languageCode, workflow, direction, status, version, controllerEpoch, progress]
+      properties:
+        sessionId: {type: string, format: uuid}
+        languageCode: {$ref: '#/components/schemas/VocabularyLanguage'}
+        workflow: {$ref: '#/components/schemas/PracticeWorkflow'}
+        direction: {$ref: '#/components/schemas/PracticeDirection'}
+        status: {$ref: '#/components/schemas/PracticeStatus'}
+        version: {type: integer, minimum: 1}
+        controllerEpoch: {type: integer, minimum: 1}
+        progress: {$ref: '#/components/schemas/PracticeProgress'}
+    PracticeSummary:
+      type: object
+      additionalProperties: false
+      required: [usableEntries, dueCards, eligibleNewCards, remainingAllowance, unfinishedSession]
+      properties:
+        usableEntries: {type: integer, minimum: 0}
+        dueCards: {type: integer, minimum: 0}
+        eligibleNewCards: {type: integer, minimum: 0}
+        remainingAllowance: {type: integer, minimum: 0}
+        unfinishedSession: {oneOf: [{$ref: '#/components/schemas/PracticeSessionSummary'}, {type: 'null'}]}
+    PracticeCurrent:
+      type: object
+      additionalProperties: false
+      required: [session]
+      properties:
+        session: {oneOf: [{$ref: '#/components/schemas/PracticeSessionSummary'}, {type: 'null'}]}
+    PracticePrompt:
+      type: object
+      additionalProperties: false
+      required: [attemptId, direction, kind, prompt, phase, onReveal]
+      properties:
+        attemptId: {type: string, format: uuid}
+        direction: {$ref: '#/components/schemas/PracticeCardDirection'}
+        kind: {type: string, enum: [INITIAL, RETRY_1, RETRY_2]}
+        prompt: {type: string}
+        phase: {type: string, enum: [PROMPT]}
+        onReveal:
+          type: object
+          description: Preload for this attempt only. Keep out of the visible and accessibility trees until deliberate reveal. Rating still requires confirmed REVEALED phase.
+          additionalProperties: false
+          required: [answer, reading]
+          properties:
+            answer: {type: string}
+            reading: {type: [string, 'null']}
+    PracticeRevealed:
+      type: object
+      additionalProperties: false
+      required: [attemptId, direction, kind, prompt, phase, answer, reading]
+      properties:
+        attemptId: {type: string, format: uuid}
+        direction: {$ref: '#/components/schemas/PracticeCardDirection'}
+        kind: {type: string, enum: [INITIAL, RETRY_1, RETRY_2]}
+        prompt: {type: string}
+        phase: {type: string, enum: [REVEALED]}
+        answer: {type: string}
+        reading: {type: [string, 'null']}
+    PracticeSession:
+      type: object
+      additionalProperties: false
+      required: [sessionId, languageCode, workflow, direction, status, version, controllerEpoch, progress, config, currentAttempt, undoAttemptId]
+      properties:
+        sessionId: {type: string, format: uuid}
+        languageCode: {$ref: '#/components/schemas/VocabularyLanguage'}
+        workflow: {$ref: '#/components/schemas/PracticeWorkflow'}
+        direction: {$ref: '#/components/schemas/PracticeDirection'}
+        status: {$ref: '#/components/schemas/PracticeStatus'}
+        version: {type: integer, minimum: 1}
+        controllerEpoch: {type: integer, minimum: 1}
+        progress: {$ref: '#/components/schemas/PracticeProgress'}
+        config: {$ref: '#/components/schemas/PracticeConfig'}
+        currentAttempt: {oneOf: [{$ref: '#/components/schemas/PracticePrompt'}, {$ref: '#/components/schemas/PracticeRevealed'}, {type: 'null'}]}
+        undoAttemptId: {type: [string, 'null'], format: uuid}
+        reconciliation:
+          type: object
+          description: Present when mutationKey was requested. Null appliedVersion means receipt unavailable or unknown. Reconcile by durable identity and fences before another write.
+          additionalProperties: false
+          required: [mutationKey, appliedVersion]
+          properties:
+            mutationKey: {type: string, format: uuid}
+            appliedVersion: {type: [integer, 'null'], minimum: 1}
+    PracticeMutationResult:
+      type: object
+      additionalProperties: false
+      required: [appliedVersion, session]
+      properties:
+        appliedVersion: {type: integer, minimum: 1}
+        session: {$ref: '#/components/schemas/PracticeSession'}
+        controllerToken: {type: string, format: uuid}
+    PracticeDifficultCard:
+      type: object
+      additionalProperties: false
+      required: [vocabularyEntryId, direction, word, meaning, reading, outcome, againCount, hardCount]
+      properties:
+        vocabularyEntryId: {type: string, format: uuid}
+        direction: {$ref: '#/components/schemas/PracticeCardDirection'}
+        word: {type: string}
+        meaning: {type: string}
+        reading: {type: [string, 'null']}
+        outcome: {type: string, enum: [UNRESOLVED, RECOVERED, INITIAL_HARD]}
+        againCount: {type: integer, minimum: 0}
+        hardCount: {type: integer, minimum: 0}
+    PracticeDistribution:
+      type: object
+      additionalProperties: false
+      required: [again, hard, good, easy]
+      properties:
+        again: {type: integer, minimum: 0}
+        hard: {type: integer, minimum: 0}
+        good: {type: integer, minimum: 0}
+        easy: {type: integer, minimum: 0}
+    PracticeResults:
+      type: object
+      additionalProperties: false
+      required: [session, initialRatings, firstSuccesses, firstFailures, recovered, finalSuccesses, untestedInitial, totalRatedAttempts, undoAttemptId, difficultTotal, difficultCards, nextCursor]
+      properties:
+        session: {$ref: '#/components/schemas/PracticeSessionSummary'}
+        initialRatings: {$ref: '#/components/schemas/PracticeDistribution'}
+        firstSuccesses: {type: integer, minimum: 0}
+        firstFailures: {type: integer, minimum: 0}
+        recovered: {type: integer, minimum: 0}
+        finalSuccesses: {type: integer, minimum: 0}
+        untestedInitial: {type: integer, minimum: 0}
+        totalRatedAttempts: {type: integer, minimum: 0}
+        undoAttemptId: {type: [string, 'null'], format: uuid}
+        difficultTotal: {type: integer, minimum: 0}
+        difficultCards: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/PracticeDifficultCard'}}
+        nextCursor: {type: [string, 'null']}
+    PracticeProblemDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        currentVersion: {type: integer, minimum: 1}
+        controllerEpoch: {type: integer, minimum: 1}
+        sessionId: {type: string, format: uuid}
+        attemptId: {type: string, format: uuid}
+        fields: {type: array, items: {type: object, required: [field, message], properties: {field: {type: string}, message: {type: string}}}}
+    PracticeProblem:
+      type: object
+      additionalProperties: false
+      required: [code, message, requestId]
+      properties:
+        code: {type: string, enum: [VALIDATION_ERROR, SESSION_NOT_FOUND, NO_ELIGIBLE_CARDS, SESSION_ALREADY_EXISTS, VERSION_CONFLICT, CONTROLLER_CONFLICT, ATTEMPT_CONFLICT, REVEAL_REQUIRED, UNDO_NOT_AVAILABLE, INVALID_SESSION_STATE, VOCABULARY_CHANGED, IDEMPOTENCY_KEY_REUSED, CLOCK_ROLLBACK, SCHEDULER_STATE_INVALID]}
+        message: {type: string}
+        requestId: {type: string}
+        details: {$ref: '#/components/schemas/PracticeProblemDetails'}
+    PracticeError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: {$ref: '#/components/schemas/PracticeProblem'}
     ImportRowId:
       type: integer
       minimum: 0

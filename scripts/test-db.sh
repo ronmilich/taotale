@@ -51,6 +51,8 @@ docker run --rm --network "$test_network" --tmpfs /fault-volume:rw,size=1m -e TA
 
 docker exec -i "$source_db" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d taotale_test \
     < "$root/testdata/q2/vocabulary-baseline.sql"
+docker exec -i "$source_db" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d taotale_test \
+    < "$root/testdata/q2/practice-schema.sql"
 
 restored_db=$(fresh_postgres --network none)
 wait_postgres "$restored_db"
@@ -58,25 +60,7 @@ docker exec "$source_db" pg_dump -U postgres -d taotale_test -Fc |
     docker exec -i "$restored_db" pg_restore -U postgres -d taotale_test --exit-on-error
 
 snapshot() {
-    docker exec "$1" psql -XAtq -v ON_ERROR_STOP=1 -U postgres -d taotale_test -c "
-        SET TIME ZONE 'UTC';
-        SELECT jsonb_build_array(
-            (SELECT jsonb_agg(u ORDER BY id) FROM public.users AS u),
-            (SELECT jsonb_agg(l ORDER BY code) FROM public.learning_languages AS l),
-            (SELECT jsonb_agg(t ORDER BY id) FROM public.topics AS t),
-            (SELECT jsonb_agg(i ORDER BY id) FROM public.library_items AS i),
-            (SELECT jsonb_agg(r ORDER BY id) FROM public.working_revisions AS r),
-            (SELECT jsonb_agg(i ORDER BY id) FROM public.media_images AS i),
-            (SELECT jsonb_agg(it ORDER BY item_id, topic_id) FROM public.item_topics AS it),
-            (SELECT jsonb_agg(v ORDER BY id) FROM public.vocabulary_entries AS v),
-            (SELECT jsonb_agg(vr ORDER BY vocabulary_entry_id, library_item_id) FROM public.vocabulary_references AS vr),
-            (SELECT jsonb_agg(vt ORDER BY vocabulary_entry_id, topic_id) FROM public.vocabulary_topics AS vt),
-            (SELECT jsonb_agg(g ORDER BY id) FROM public.audio_generations AS g),
-            (SELECT jsonb_agg(a ORDER BY id) FROM public.audio_assets AS a),
-            (SELECT jsonb_agg(r ORDER BY user_id, operation, key) FROM public.idempotency_records AS r),
-            (SELECT jsonb_agg(e ORDER BY id) FROM public.vocabulary_import_executions AS e),
-            (SELECT jsonb_agg(m ORDER BY version) FROM public.schema_migrations AS m)
-        );"
+    docker exec -i "$1" psql -XAtq -v ON_ERROR_STOP=1 -U postgres -d taotale_test < "$root/scripts/backup-snapshot.sql" | sha256sum
 }
 original=$(snapshot "$source_db")
 restored=$(snapshot "$restored_db")

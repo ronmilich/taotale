@@ -45,7 +45,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				servers = *operation.Servers
 			}
 			for _, server := range servers {
-				key := method + " " + strings.NewReplacer("{itemId}", ":itemId", "{revisionId}", ":revisionId", "{topicId}", ":topicId", "{generationId}", ":generationId", "{imageId}", ":imageId", "{vocabularyId}", ":vocabularyId", "{importId}", ":importId").Replace(path.Join(server.URL, template))
+				key := method + " " + strings.NewReplacer("{itemId}", ":itemId", "{revisionId}", ":revisionId", "{topicId}", ":topicId", "{generationId}", ":generationId", "{imageId}", ":imageId", "{vocabularyId}", ":vocabularyId", "{importId}", ":importId", "{sessionId}", ":sessionId").Replace(path.Join(server.URL, template))
 				if operations[key] != nil {
 					t.Fatalf("duplicate contract route %s", key)
 				}
@@ -61,8 +61,11 @@ func TestOpenAPIConformance(t *testing.T) {
 			continue
 		}
 		delete(operations, key)
+		if contractRoute.Operation.Extensions["x-contract-only"] == true {
+			t.Errorf("implemented operation %s must remove x-contract-only", key)
+		}
 		t.Run(key, func(t *testing.T) {
-			url := "http://127.0.0.1" + strings.NewReplacer(":itemId", contractID, ":revisionId", contractID, ":topicId", contractID, ":generationId", contractID, ":imageId", contractID, ":vocabularyId", contractID, ":importId", contractID).Replace(route.Path)
+			url := "http://127.0.0.1" + strings.NewReplacer(":itemId", contractID, ":revisionId", contractID, ":topicId", contractID, ":generationId", contractID, ":imageId", contractID, ":vocabularyId", contractID, ":importId", contractID, ":sessionId", contractID).Replace(route.Path)
 			operation := contractRoute.Operation.OperationID
 			var body string
 			status := http.StatusOK
@@ -188,7 +191,10 @@ func TestOpenAPIConformance(t *testing.T) {
 			assertAPIError(t, result, 413, "PAYLOAD_TOO_LARGE")
 		})
 	}
-	for key := range operations {
+	for key, route := range operations {
+		if strings.HasPrefix(route.Path, "/practice/") && route.Operation.Extensions["x-contract-only"] == true {
+			continue // M09 contract precedes the M10–16 handlers.
+		}
 		t.Errorf("OpenAPI route %s is missing from Gin", key)
 	}
 }

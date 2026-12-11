@@ -62,7 +62,7 @@ func (q *Queries) LockImportKey(ctx context.Context, idempotencyKey pgtype.UUID)
 }
 
 const lockImportWords = `-- name: LockImportWords :many
-SELECT id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at FROM public.vocabulary_entries
+SELECT id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status, source_item_id, created_at, updated_at, content_revision FROM public.vocabulary_entries
 WHERE user_id = (SELECT id FROM public.users WHERE singleton) AND language_code = $1
     AND normalized_word_key = ANY($2::text[])
 ORDER BY id FOR UPDATE
@@ -95,6 +95,7 @@ func (q *Queries) LockImportWords(ctx context.Context, arg LockImportWordsParams
 			&i.SourceItemID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ContentRevision,
 		); err != nil {
 			return nil, err
 		}

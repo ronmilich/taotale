@@ -112,6 +112,101 @@ type MediaImage struct {
 	Sha256      []byte
 }
 
+type PracticeCard struct {
+	VocabularyEntryID pgtype.UUID
+	Direction         string
+	UserID            pgtype.UUID
+	LanguageCode      string
+	Stability         float64
+	Difficulty        float64
+	Algorithm         string
+	ParameterSet      string
+	Policy            string
+	LastReviewAt      pgtype.Timestamptz
+	IntervalDays      int32
+	DueAt             pgtype.Timestamptz
+	Version           int64
+}
+
+type PracticeMutation struct {
+	UserID                 pgtype.UUID
+	Key                    pgtype.UUID
+	SessionID              pgtype.UUID
+	Operation              string
+	AttemptID              pgtype.UUID
+	IntentHash             string
+	AppliedVersion         int64
+	AppliedControllerEpoch int64
+	CreatedAt              pgtype.Timestamptz
+	ExpiresAt              pgtype.Timestamptz
+}
+
+type PracticeSession struct {
+	ID               pgtype.UUID
+	UserID           pgtype.UUID
+	LanguageCode     string
+	StartIntentHash  string
+	Workflow         string
+	Direction        string
+	RequestedSize    string
+	Filters          []byte
+	InitialSize      int32
+	Status           string
+	Version          int64
+	ControllerEpoch  int64
+	ControllerToken  pgtype.UUID
+	CurrentCardID    pgtype.UUID
+	CurrentAttemptID pgtype.UUID
+	Phase            pgtype.Text
+	AttemptKind      pgtype.Text
+	NextSequence     int64
+	UndoAttemptID    pgtype.UUID
+	UndoCheckpoint   []byte
+	CreatedAt        pgtype.Timestamptz
+	EndedAt          pgtype.Timestamptz
+}
+
+type PracticeSessionCard struct {
+	ID                   pgtype.UUID
+	SessionID            pgtype.UUID
+	VocabularyEntryID    pgtype.UUID
+	Direction            string
+	InitialOrdinal       int32
+	ContentRevision      int64
+	Word                 string
+	Meaning              string
+	Reading              pgtype.Text
+	PendingKind          pgtype.Text
+	LastExposureSequence pgtype.Int8
+	ExclusionReason      pgtype.Text
+	ExcludedKind         pgtype.Text
+}
+
+type ReviewEvent struct {
+	AttemptID           pgtype.UUID
+	SessionID           pgtype.UUID
+	SessionCardID       pgtype.UUID
+	UserID              pgtype.UUID
+	LanguageCode        string
+	Sequence            int64
+	Kind                string
+	ReviewedAt          pgtype.Timestamptz
+	LocalDay            pgtype.Date
+	TimezoneName        string
+	PreviousReviewAt    pgtype.Timestamptz
+	PreviousDueAt       pgtype.Timestamptz
+	Word                string
+	Meaning             string
+	Reading             pgtype.Text
+	ContentRevision     int64
+	OriginalRating      string
+	OriginalMutationKey pgtype.UUID
+	EffectiveRating     pgtype.Text
+	Corrections         []byte
+	BeforeMemory        []byte
+	AfterMemory         []byte
+}
+
 type Topic struct {
 	ID              pgtype.UUID
 	UserID          pgtype.UUID
@@ -147,6 +242,7 @@ type VocabularyEntry struct {
 	SourceItemID      pgtype.UUID
 	CreatedAt         pgtype.Timestamptz
 	UpdatedAt         pgtype.Timestamptz
+	ContentRevision   int64
 }
 
 type VocabularyImportExecution struct {
