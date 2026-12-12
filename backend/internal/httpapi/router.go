@@ -60,6 +60,8 @@ func Router(health HealthChecks, logger *slog.Logger, devOrigin string, catalog 
 	router.GET("/api/v1/items/:itemId/audio/download", itemAudio(library, true))
 	registerTopicWrites(router, library)
 	registerVocabulary(router, library)
+	router.GET("/api/v1/practice/summary", func(c *gin.Context) { practiceSummary(c, library) })
+	router.POST("/api/v1/practice/preview", func(c *gin.Context) { practicePreview(c, library) })
 	router.POST("/api/v1/import/vocabulary/preview", func(c *gin.Context) { previewVocabularyImport(c, library) })
 	router.POST("/api/v1/import/vocabulary/confirm", func(c *gin.Context) { confirmVocabularyImport(c, library) })
 	router.POST("/api/v1/import/vocabulary/:importId/sync/retry", func(c *gin.Context) { retryVocabularyImportSync(c, library) })

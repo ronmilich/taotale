@@ -10,14 +10,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"taotale/backend/internal/persistence/queries"
+	"taotale/backend/internal/practice/scheduler"
 	"taotale/backend/internal/tts"
 )
 
 type Library struct {
-	Pool      *pgxpool.Pool
-	Voices    tts.VoiceCatalog
-	MediaRoot string
-	Limits    GenerationLimits
+	PracticeCalendar scheduler.Calendar
+	Pool             *pgxpool.Pool
+	Voices           tts.VoiceCatalog
+	MediaRoot        string
+	Limits           GenerationLimits
 }
 
 var (

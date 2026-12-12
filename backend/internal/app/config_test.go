@@ -1,6 +1,32 @@
 package app
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
+
+func TestPracticeInstallationTimezone(t *testing.T) {
+	mediaRoot := t.TempDir()
+	for _, tc := range []struct{ zone, date string }{
+		{"", "2026-11-02"}, {"America/New_York", "2026-11-01"}, {"Local", ""}, {"unknown/zone", ""},
+	} {
+		env := map[string]string{"MEDIA_ROOT": mediaRoot, "TAOTALE_PRACTICE_TIMEZONE": tc.zone}
+		cfg, err := LoadConfig(t.Context(), DefaultListen, func(key string) string { return env[key] })
+		if tc.date == "" {
+			if err == nil {
+				t.Fatalf("accepted zone %q", tc.zone)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		day, err := cfg.PracticeCalendar.DayAt(time.Date(2026, 11, 2, 4, 59, 59, 0, time.UTC))
+		if err != nil || day.Date != tc.date {
+			t.Fatalf("zone %q: %v, %v", tc.zone, day, err)
+		}
+	}
+}
 
 func TestGenerationLimits(t *testing.T) {
 	for _, tc := range []struct {

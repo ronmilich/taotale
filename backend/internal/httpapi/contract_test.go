@@ -70,6 +70,11 @@ func TestOpenAPIConformance(t *testing.T) {
 			var body string
 			status := http.StatusOK
 			switch operation {
+			case "getPracticeSummary":
+				url += "?languageCode=ko-KR&direction=RECOGNITION"
+				status = http.StatusServiceUnavailable
+			case "previewPractice":
+				body, status = `{"workflow":"CUSTOM","languageCode":"ko-KR","direction":"MIXED","size":"ALL"}`, http.StatusServiceUnavailable
 			case "listTTSVoices":
 				url += "?languageCode=ko-KR"
 			case "listItems", "listVocabulary", "getVocabularyStats":

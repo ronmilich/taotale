@@ -82,7 +82,7 @@ func Run(ctx context.Context, config Config, logger *slog.Logger) error {
 		return err
 	}
 	defer worker.Close()
-	library := &persistence.Library{Pool: pool, MediaRoot: config.MediaRoot, Limits: config.GenerationLimits}
+	library := &persistence.Library{Pool: pool, MediaRoot: config.MediaRoot, Limits: config.GenerationLimits, PracticeCalendar: config.PracticeCalendar}
 	server := &http.Server{
 		Handler:           httpapi.Router(health, logger, config.DevOrigin, queries.New(pool), spa, provider, library),
 		ReadHeaderTimeout: 5 * time.Second,

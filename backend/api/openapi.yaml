@@ -9,7 +9,6 @@ paths:
   /practice/summary:
     get:
       operationId: getPracticeSummary
-      x-contract-only: true
       summary: Read Daily counts and unfinished session context
       parameters:
         - {$ref: '#/components/parameters/VocabularyLanguage'}
@@ -24,13 +23,13 @@ paths:
               schema: {$ref: '#/components/schemas/PracticeSummary'}
         '400': {$ref: '#/components/responses/PracticeError'}
         '403': {$ref: '#/components/responses/APIError'}
+        '413': {$ref: '#/components/responses/APIError'}
         '500': {$ref: '#/components/responses/APIError'}
         '503': {$ref: '#/components/responses/APIError'}
         '504': {$ref: '#/components/responses/APIError'}
   /practice/preview:
     post:
       operationId: previewPractice
-      x-contract-only: true
       summary: Count the Custom selection without writing
       requestBody:
         required: true

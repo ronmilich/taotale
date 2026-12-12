@@ -42,6 +42,7 @@ docker run --rm --network "$test_network" --tmpfs /fault-volume:rw,size=1m -e TA
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabularyImportPreviewPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabularyImportConfirmPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabularyImportSyncPostgres$"
+                          go test -count=1 -v ./internal/httpapi -run "^TestPracticeSelection(Scale)?Postgres$"
                           apt-get update -qq
                           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
                           go test -count=1 -v ./internal/httpapi -run "^TestPreviewAudioPostgres$"

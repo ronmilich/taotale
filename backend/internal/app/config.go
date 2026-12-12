@@ -12,11 +12,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"taotale/backend/internal/httpapi"
 	"taotale/backend/internal/persistence"
+	"taotale/backend/internal/practice/scheduler"
 )
 
 const DefaultListen = "127.0.0.1:8080"
 
 type Config struct {
+	PracticeCalendar scheduler.Calendar
 	Listen           string
 	MediaRoot        string
 	DevOrigin        string
@@ -69,11 +71,20 @@ func LoadConfig(ctx context.Context, listen string, getenv func(string) string) 
 		}
 	}
 	provider := getenv("TAOTALE_TTS_PROVIDER")
+	zone := getenv("TAOTALE_PRACTICE_TIMEZONE")
+	if zone == "" {
+		zone = "UTC"
+	}
+	calendar, err := scheduler.NewCalendar(zone)
+	if err != nil {
+		return Config{}, errors.New("TAOTALE_PRACTICE_TIMEZONE must be an IANA timezone")
+	}
 	if provider != "" && provider != "azure" && provider != "mock" {
 		return Config{}, errors.New("TAOTALE_TTS_PROVIDER must be azure or mock")
 	}
 	return Config{
-		Listen: address, MediaRoot: filepath.Clean(mediaRoot), DevOrigin: devOrigin, FrontendDist: frontendDist, Database: db,
+		PracticeCalendar: calendar,
+		Listen:           address, MediaRoot: filepath.Clean(mediaRoot), DevOrigin: devOrigin, FrontendDist: frontendDist, Database: db,
 		SpeechKey: getenv("AZURE_SPEECH_KEY"), SpeechRegion: getenv("AZURE_SPEECH_REGION"),
 		CleanupInterval: interval, MockSpeech: provider == "mock",
 		GenerationLimits: persistence.GenerationLimits{Active: active, Hourly: hourly},
