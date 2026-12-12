@@ -14,6 +14,8 @@ The [M09 Practice schema and API report](M09-practice-contract.md) records revis
 
 M10 implements the Daily summary and Custom preview. Session admission can call `Library.SelectInitial` inside its transaction to recompute the ordered cards. Set `TAOTALE_PRACTICE_TIMEZONE` to the installation’s IANA zone for the daily reset. It defaults to UTC. The [ordering tests](../../backend/internal/practice/selection_test.go) and [PostgreSQL integration tests](../../backend/internal/httpapi/practice_integration_test.go) cover selection, corrected history, DST, stale previews and all 20,000 directions of a 10,000-entry fixture.
 
+M11 provides the [in-memory repetition queue](../../backend/internal/practice/queue.go) for both workflows. It accepts the ordered M10 selection, keeps the same attempt UUID across restore, and preserves initial and retry assessments separately. The [queue tests](../../backend/internal/practice/queue_test.go) exercise Mixed spacing, exclusions, retry limits, and deterministic continuation from a checkpoint.
+
 ## 1. Strategy and constraints
 
 Release Import independently first; build Practice on the same vocabulary identity, shared mutation boundaries and existing local architecture. Validate FSRS early in an isolated spike (can run alongside Import after the audit), but do not ship speculative Practice schema or UI in the Import release. Keep Go/Gin, PostgreSQL/pgx/sqlc, OpenAPI 3.1, SolidJS/TypeScript, existing UI library, local single-owner deployment. No new infrastructure, duplicate vocabulary stores, or unapproved runtime dependencies. The FSRS dependency is subject to its explicit approval/validation gate.

@@ -1,4 +1,4 @@
-// Package practice selects initial direction-specific cards for a practice session.
+// Package practice selects direction-specific cards and dispatches bounded session retries.
 package practice
 
 import (
