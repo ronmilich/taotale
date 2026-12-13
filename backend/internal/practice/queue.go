@@ -159,30 +159,38 @@ func (q *Queue) spaced(work *list.List, gap int) *list.Element {
 }
 
 func (q *Queue) next() *list.Element {
-	if q.progress.RatedRetries == len(q.slots) {
-		return q.initial.Front()
+	return Dispatch(q.progress, func(kind AttemptKind, gap int) *list.Element {
+		return q.spaced(q.work(kind), gap)
+	})
+}
+
+// Dispatch shares the priority and budget rules between the in-memory queue
+// and persisted sessions. first returns the earliest candidate meeting gap.
+func Dispatch[T any](progress QueueProgress, first func(AttemptKind, int) *T) *T {
+	if progress.RatedRetries >= progress.InitialSize {
+		return first(Initial, 0)
 	}
-	if e := q.spaced(&q.first, 3); e != nil {
+	if e := first(Retry1, 3); e != nil {
 		return e
 	}
-	if e := q.initial.Front(); e != nil {
+	if e := first(Initial, 0); e != nil {
 		return e
 	}
-	if e := q.spaced(&q.first, 1); e != nil {
+	if e := first(Retry1, 1); e != nil {
 		return e
 	}
-	if q.progress.RatedInitial == len(q.slots) {
-		if e := q.spaced(&q.second, 3); e != nil {
+	if progress.RatedInitial == progress.InitialSize {
+		if e := first(Retry2, 3); e != nil {
 			return e
 		}
-		return q.spaced(&q.second, 1)
+		return first(Retry2, 1)
 	}
 	return nil
 }
 
 // The session UUID namespaces an ordinal/kind pair. This UUIDv8 stays the
 // same through reload or correction, without drawing randomness on dispatch.
-func attemptID(session pgtype.UUID, ordinal int, kind AttemptKind) pgtype.UUID {
+func AttemptID(session pgtype.UUID, ordinal int, kind AttemptKind) pgtype.UUID {
 	name := binary.BigEndian.AppendUint64(session.Bytes[:], uint64(ordinal))
 	digest := sha256.Sum256(append(name, []byte(kind)...))
 	id := pgtype.UUID{Bytes: [16]byte(digest[:16]), Valid: true}
@@ -198,7 +206,7 @@ func (q *Queue) Current() (Attempt, bool) {
 	}
 	i := e.Value.(int)
 	slot := &q.slots[i]
-	return Attempt{ID: attemptID(q.sessionID, i, slot.pending), Ordinal: i, Kind: slot.pending, Card: slot.Card}, true
+	return Attempt{ID: AttemptID(q.sessionID, i, slot.pending), Ordinal: i, Kind: slot.pending, Card: slot.Card}, true
 }
 
 func (q *Queue) Status() QueueStatus {
@@ -257,6 +265,18 @@ func (q *Queue) Rate(id pgtype.UUID, rating scheduler.Rating) error {
 	return nil
 }
 
+func RetryAfter(kind AttemptKind, rating scheduler.Rating) AttemptKind {
+	if rating == scheduler.Again {
+		switch kind {
+		case Initial:
+			return Retry1
+		case Retry1:
+			return Retry2
+		}
+	}
+	return ""
+}
+
 func (q *Queue) record(i int, rating scheduler.Rating) {
 	slot := &q.slots[i]
 	kind := slot.pending
@@ -267,18 +287,15 @@ func (q *Queue) record(i int, rating scheduler.Rating) {
 	case Initial:
 		q.progress.RatedInitial++
 		slot.Initial = a
-		if rating == scheduler.Again {
-			q.enqueue(i, Retry1)
-		}
 	case Retry1:
 		q.progress.RatedRetries++
 		slot.Retry1 = a
-		if rating == scheduler.Again {
-			q.enqueue(i, Retry2)
-		}
 	case Retry2:
 		q.progress.RatedRetries++
 		slot.Retry2 = a
+	}
+	if retry := RetryAfter(kind, rating); retry != "" {
+		q.enqueue(i, retry)
 	}
 }
 

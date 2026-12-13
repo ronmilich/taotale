@@ -122,7 +122,6 @@ paths:
   /practice/sessions/{sessionId}/reveal:
     post:
       operationId: revealPracticeSession
-      x-contract-only: true
       summary: Reveal the current attempt and close preceding Undo
       parameters:
         - {$ref: '#/components/parameters/PracticeSessionId'}
@@ -152,7 +151,6 @@ paths:
   /practice/sessions/{sessionId}/rate:
     post:
       operationId: ratePracticeSession
-      x-contract-only: true
       summary: Apply one rating and return the confirmed next state
       parameters:
         - {$ref: '#/components/parameters/PracticeSessionId'}
@@ -2234,6 +2232,13 @@ components:
           properties:
             mutationKey: {type: string, format: uuid}
             appliedVersion: {type: [integer, 'null'], minimum: 1}
+            originalAttemptId:
+              type: string
+              format: uuid
+              description: When the receipt is unavailable and exactly one original rating matches this key in this session, compare both its attempt and rating with the unresolved request.
+            originalRating:
+              description: The original assessment, which may since have been corrected.
+              $ref: '#/components/schemas/PracticeRating'
     PracticeMutationResult:
       type: object
       additionalProperties: false

@@ -62,8 +62,8 @@ SELECT * FROM public.practice_mutations WHERE user_id=(SELECT id FROM public.use
     AND key=$1 AND expires_at>clock_timestamp();
 
 -- name: SavePracticeReceipt :execrows
-INSERT INTO public.practice_mutations(user_id,key,session_id,operation,intent_hash,applied_version,applied_controller_epoch)
-VALUES ($1,$2,$3,$4,$5,$6,$7)
+INSERT INTO public.practice_mutations(user_id,key,session_id,operation,intent_hash,applied_version,applied_controller_epoch,attempt_id)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 ON CONFLICT (user_id,key) DO UPDATE SET session_id=excluded.session_id, operation=excluded.operation,
     intent_hash=excluded.intent_hash, attempt_id=excluded.attempt_id,
     applied_version=excluded.applied_version, applied_controller_epoch=excluded.applied_controller_epoch,

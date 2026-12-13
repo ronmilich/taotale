@@ -221,7 +221,9 @@ func TestPracticeLifecyclePostgres(t *testing.T) {
 	if v := f.call("POST", "/"+id+"/resume", fixtureUUID(), commandBody(3, nextToken), 200)["appliedVersion"]; v != 4. {
 		t.Fatal(v)
 	}
-	f.exec("UPDATE practice_sessions SET phase='REVEALED',version=version+1 WHERE id=$1", id)
+	reveal := commandBody(4, nextToken)
+	reveal["attemptId"] = original.(map[string]any)["attemptId"]
+	f.call("POST", "/"+id+"/reveal", fixtureUUID(), reveal, 200)
 	revealed := f.call("GET", "/"+id, "", nil, 200)["currentAttempt"].(map[string]any)
 	if revealed["phase"] != "REVEALED" || revealed["attemptId"] != original.(map[string]any)["attemptId"] || revealed["answer"] == nil {
 		t.Fatal(revealed)
@@ -323,15 +325,12 @@ func TestPracticeAdmissionRacePostgres(t *testing.T) {
 	}
 }
 
-func (f *lifecycleFixture) completeWithUndo(id string) {
-	// Model M13's final rating with an open Undo checkpoint.
-	f.exec(`INSERT INTO review_events(attempt_id,session_id,session_card_id,user_id,language_code,sequence,kind,reviewed_at,local_day,
-        timezone_name,word,meaning,content_revision,original_rating,effective_rating,original_mutation_key,after_memory)
-        SELECT s.current_attempt_id,s.id,c.id,s.user_id,s.language_code,1,'INITIAL',now(),CURRENT_DATE,'UTC',c.word,c.meaning,c.content_revision,
-        'GOOD','GOOD',gen_random_uuid(),'{}' FROM practice_sessions s JOIN practice_session_cards c ON c.id=s.current_card_id WHERE s.id=$1`, id)
-	f.exec(`UPDATE practice_sessions SET undo_attempt_id=current_attempt_id,undo_checkpoint='{}',status='COMPLETED',ended_at=now(),
-        current_attempt_id=NULL,current_card_id=NULL,phase=NULL,attempt_kind=NULL,version=version+1 WHERE id=$1`, id)
-	f.exec("UPDATE practice_session_cards SET pending_kind=NULL WHERE session_id=$1", id)
+func (f *lifecycleFixture) completeWithUndo(start map[string]any) {
+	prompt := start["session"].(map[string]any)
+	path := "/" + prompt["sessionId"].(string)
+	token := start["controllerToken"].(string)
+	revealed := f.call("POST", path+"/reveal", fixtureUUID(), attemptBody(prompt, token, ""), 200)["session"].(map[string]any)
+	f.call("POST", path+"/rate", fixtureUUID(), attemptBody(revealed, token, "GOOD"), 200)
 }
 
 func TestPracticeAdmissionRollbackPostgres(t *testing.T) {
@@ -342,7 +341,7 @@ func TestPracticeAdmissionRollbackPostgres(t *testing.T) {
 	oldStartKey := fixtureUUID()
 	oldStart := map[string]any{"sessionId": old, "config": cfg}
 	initial := f.call("POST", "", oldStartKey, oldStart, 200)
-	f.completeWithUndo(old)
+	f.completeWithUndo(initial)
 	start := map[string]any{"sessionId": id, "config": cfg}
 	empty := f.config("zh-CN", 0)
 	f.call("POST", "", fixtureUUID(), map[string]any{"sessionId": id, "config": empty}, 409)
@@ -352,17 +351,17 @@ func TestPracticeAdmissionRollbackPostgres(t *testing.T) {
 	defer f.exec("ALTER TABLE practice_mutations DROP CONSTRAINT IF EXISTS m12_receipt_fault")
 	f.call("POST", "", key, start, 503)
 	oldState := f.call("GET", "/"+old, "", nil, 200)
-	if oldState["version"] != 2. || oldState["undoAttemptId"] == nil || f.selection(id) != "[]" {
+	if oldState["version"] != 3. || oldState["undoAttemptId"] == nil || f.selection(id) != "[]" {
 		t.Fatal("partial admission", oldState)
 	}
 	f.call("GET", "/"+id, "", nil, 404)
 	f.exec("ALTER TABLE practice_mutations DROP CONSTRAINT m12_receipt_fault")
 	admitted := f.call("POST", "", key, start, 200)
 	closed := f.call("GET", "/"+old, "", nil, 200)
-	if closed["version"] != 3. || closed["undoAttemptId"] != nil || closed["status"] != "COMPLETED" {
+	if closed["version"] != 4. || closed["undoAttemptId"] != nil || closed["status"] != "COMPLETED" {
 		t.Fatal(closed)
 	}
-	f.call("POST", "/"+old+"/resume", fixtureUUID(), commandBody(3, initial["controllerToken"].(string)), 409)
+	f.call("POST", "/"+old+"/resume", fixtureUUID(), commandBody(4, initial["controllerToken"].(string)), 409)
 	// Recovery targets the original completed session even with another active.
 	f.exec("DELETE FROM practice_mutations WHERE key=$1", oldStartKey)
 	recovered := f.call("POST", "", oldStartKey, oldStart, 200)
@@ -372,12 +371,12 @@ func TestPracticeAdmissionRollbackPostgres(t *testing.T) {
 	if r := f.call("GET", "/"+old+"?mutationKey="+oldStartKey, "", nil, 200); r["reconciliation"].(map[string]any)["appliedVersion"] != nil {
 		t.Fatal("durable recovery renewed an expired receipt")
 	}
-	f.completeWithUndo(id)
+	f.completeWithUndo(admitted)
 	closeKey := fixtureUUID()
-	closeBody := commandBody(2, admitted["controllerToken"].(string))
+	closeBody := commandBody(3, admitted["controllerToken"].(string))
 	result := f.call("POST", "/"+id+"/close-results", closeKey, closeBody, 200)
 	terminal := result["session"].(map[string]any)
-	if terminal["status"] != "COMPLETED" || terminal["undoAttemptId"] != nil || terminal["version"] != 3. {
+	if terminal["status"] != "COMPLETED" || terminal["undoAttemptId"] != nil || terminal["version"] != 4. {
 		t.Fatal(terminal)
 	}
 	if replay := f.call("POST", "/"+id+"/close-results", closeKey, closeBody, 200); !reflect.DeepEqual(replay, result) {

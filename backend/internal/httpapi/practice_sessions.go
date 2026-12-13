@@ -44,18 +44,20 @@ func registerPracticeSessions(r *gin.Engine, store *persistence.Library) {
 		if !hasLibrary(c, store) {
 			return
 		}
-		state, applied, err := store.ReadPractice(c.Request.Context(), id, key)
+		state, outcome, err := store.ReadPractice(c.Request.Context(), id, key)
 		if err != nil {
 			failPractice(c, err)
 			return
 		}
 		dto := practiceSessionDTO(state)
 		if key.Valid {
-			dto["reconciliation"] = gin.H{"mutationKey": key, "appliedVersion": applied}
+			dto["reconciliation"] = outcome
 		}
 		c.JSON(200, dto)
 	})
-	for path, operation := range map[string]string{"pause": persistence.PracticePause, "resume": persistence.PracticeResume, "end": persistence.PracticeEnd,
+	for path, operation := range map[string]string{
+		"reveal": persistence.PracticeReveal, "rate": persistence.PracticeRate,
+		"pause": persistence.PracticePause, "resume": persistence.PracticeResume, "end": persistence.PracticeEnd,
 		"takeover": persistence.PracticeTakeover, "close-results": persistence.PracticeCloseResults} {
 		group.POST("/:sessionId/"+path, func(c *gin.Context) { changePracticeSession(c, store, operation) })
 	}
@@ -140,6 +142,28 @@ func changePracticeSession(c *gin.Context, store *persistence.Library, op string
 		}
 		cmd.ExpectedVersion, cmd.ExpectedControllerEpoch = input.Version, input.Epoch
 		ok = input.Epoch > 0
+	} else if op == persistence.PracticeReveal || op == persistence.PracticeRate {
+		type attemptInput struct {
+			Version int64  `json:"expectedVersion"`
+			Token   string `json:"controllerToken"`
+			Attempt string `json:"attemptId"`
+		}
+		var input struct {
+			attemptInput
+			Rating string `json:"rating"`
+		}
+		if op == persistence.PracticeRate {
+			if !DecodeJSON(c, &input) {
+				return
+			}
+		} else if !DecodeJSON(c, &input.attemptInput) {
+			return
+		}
+		cmd.ExpectedVersion, cmd.Rating = input.Version, input.Rating
+		attempt, validAttempt := parseID(input.Attempt)
+		cmd.AttemptID = attempt
+		cmd.ControllerToken, ok = parseID(input.Token)
+		ok = ok && validAttempt
 	} else {
 		var input struct {
 			Version int64  `json:"expectedVersion"`
@@ -180,7 +204,7 @@ func failPractice(c *gin.Context, err error) {
 	case errors.Is(err, practice.ErrNoEligibleCards):
 		fail(c, 409, "NO_ELIGIBLE_CARDS", "No cards are eligible for this session.")
 	case errors.Is(err, practice.ErrInvalidConfig):
-		fail(c, 400, "VALIDATION_ERROR", "Choose a valid session configuration.")
+		fail(c, 400, "VALIDATION_ERROR", "Send a valid practice command.")
 	case errors.Is(err, scheduler.ErrClockRollback):
 		fail(c, 409, "CLOCK_ROLLBACK", "The selection time precedes a recorded review.")
 	case errors.Is(err, scheduler.ErrInvalidMemory):
@@ -197,7 +221,9 @@ func failPractice(c *gin.Context, err error) {
 		messages := map[string]string{"SESSION_ALREADY_EXISTS": "Resume or end the unfinished session first.",
 			"IDEMPOTENCY_KEY_REUSED": "The key or session ID belongs to another intent.", "CONTROLLER_CONFLICT": "Session control has changed.",
 			"VERSION_CONFLICT": "The session has changed.", "INVALID_SESSION_STATE": "This action is unavailable in the current session state.",
-			"VOCABULARY_CHANGED": "The selection changed during admission."}
+			"ATTEMPT_CONFLICT":   "The attempt has changed or was already rated.",
+			"REVEAL_REQUIRED":    "Reveal the answer before rating.",
+			"VOCABULARY_CHANGED": "Vocabulary changed. Reload the session."}
 		failDetails(c, 409, conflict.Code, messages[conflict.Code], details)
 	default:
 		failLibrary(c, err)

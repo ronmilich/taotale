@@ -1180,6 +1180,13 @@ export interface components {
                 /** Format: uuid */
                 mutationKey: string;
                 appliedVersion: number | null;
+                /**
+                 * Format: uuid
+                 * @description When the receipt is unavailable and exactly one original rating matches this key in this session, compare both its attempt and rating with the unresolved request.
+                 */
+                originalAttemptId?: string;
+                /** @description The original assessment, which may since have been corrected. */
+                originalRating?: components["schemas"]["PracticeRating"];
             };
         };
         PracticeMutationResult: {

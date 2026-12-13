@@ -19,6 +19,8 @@ import (
 
 const (
 	PracticeStart        = "START"
+	PracticeReveal       = "REVEAL"
+	PracticeRate         = "RATE"
 	PracticePause        = "PAUSE"
 	PracticeResume       = "RESUME"
 	PracticeEnd          = "END"
@@ -29,6 +31,8 @@ const (
 type PracticeCommand struct {
 	Operation                                string
 	SessionID, Key, ControllerToken          pgtype.UUID
+	AttemptID                                pgtype.UUID
+	Rating                                   string
 	ExpectedVersion, ExpectedControllerEpoch int64
 	Config                                   *practice.Config // Start only
 }
@@ -72,6 +76,8 @@ type practiceIntentV1 struct {
 	Direction       string                `json:"direction,omitempty"`
 	Size            string                `json:"size,omitempty"`
 	Filters         *PracticeFilterValues `json:"filters,omitempty"`
+	Attempt         pgtype.UUID           `json:"attempt,omitzero"`
+	Rating          string                `json:"rating,omitempty"`
 }
 
 func canonicalIDs(ids []pgtype.UUID) []pgtype.UUID {
@@ -115,6 +121,13 @@ func (c PracticeCommand) canonical() (PracticeCommand, string, error) {
 			return c, "", practice.ErrInvalidConfig
 		}
 		intent.ExpectedVersion, intent.ExpectedEpoch = c.ExpectedVersion, c.ExpectedControllerEpoch
+	case PracticeReveal, PracticeRate:
+		if !c.AttemptID.Valid || (c.Operation == PracticeRate && practiceRatings[c.Rating] == 0) ||
+			(c.Operation == PracticeReveal && c.Rating != "") {
+			return c, "", practice.ErrInvalidConfig
+		}
+		intent.Attempt, intent.Rating = c.AttemptID, c.Rating
+		fallthrough
 	case PracticePause, PracticeResume, PracticeEnd, PracticeCloseResults:
 		if c.ExpectedVersion < 1 || !c.ControllerToken.Valid {
 			return c, "", practice.ErrInvalidConfig
@@ -179,6 +192,10 @@ func loadPracticeState(ctx context.Context, q *queries.Queries, s queries.Practi
 		return state, err
 	}
 	state.Progress, err = q.GetPracticeProgress(ctx, s.ID)
+	// Retain deferred retry rows for Undo, but a terminal session has no work.
+	if s.EndedAt.Valid {
+		state.Progress.PendingRetries = 0
+	}
 	if err == nil && s.CurrentCardID.Valid {
 		state.Card, err = q.GetPracticeDisplayCard(ctx, queries.GetPracticeDisplayCardParams{ID: s.CurrentCardID, SessionID: s.ID})
 	}
@@ -193,7 +210,15 @@ func (s Library) CurrentPractice(ctx context.Context) (*queries.GetUnfinishedPra
 	return &row, err
 }
 
-func (s Library) ReadPractice(ctx context.Context, id, key pgtype.UUID) (state PracticeSessionState, applied *int64, err error) {
+type PracticeReconciliation struct {
+	Key               pgtype.UUID `json:"mutationKey"`
+	AppliedVersion    *int64      `json:"appliedVersion"`
+	OriginalAttemptID pgtype.UUID `json:"originalAttemptId,omitzero"`
+	OriginalRating    string      `json:"originalRating,omitempty"`
+}
+
+func (s Library) ReadPractice(ctx context.Context, id, key pgtype.UUID) (state PracticeSessionState, outcome PracticeReconciliation, err error) {
+	outcome.Key = key
 	err = pgx.BeginTxFunc(ctx, s.Pool, practiceReadOptions, func(tx pgx.Tx) error {
 		q := queries.New(tx)
 		row, err := q.GetPracticeSession(ctx, id)
@@ -209,10 +234,17 @@ func (s Library) ReadPractice(ctx context.Context, id, key pgtype.UUID) (state P
 		}
 		receipt, err := q.GetPracticeReceipt(ctx, key)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
+			// The event outlives its receipt. Reused keys can be ambiguous.
+			events, err := q.FindOriginalPracticeRating(ctx, queries.FindOriginalPracticeRatingParams{
+				SessionID: id, OriginalMutationKey: key})
+			if err == nil && len(events) == 1 {
+				outcome.OriginalAttemptID = events[0].AttemptID
+				outcome.OriginalRating = events[0].OriginalRating
+			}
+			return err
 		}
 		if err == nil && receipt.SessionID == id {
-			applied = &receipt.AppliedVersion
+			outcome.AppliedVersion = &receipt.AppliedVersion
 		}
 		return err
 	})
@@ -267,7 +299,7 @@ func (s Library) applyPracticeTx(ctx context.Context, tx pgx.Tx, c PracticeComma
 	if replay && (receipt.SessionID != c.SessionID || receipt.IntentHash != hash) {
 		return PracticeApplied{}, &PracticeConflict{Code: "IDEMPOTENCY_KEY_REUSED"}
 	}
-	row, err := q.GetPracticeSession(ctx, c.SessionID)
+	row, err := q.LockPracticeSession(ctx, queries.LockPracticeSessionParams{ID: c.SessionID, UserID: owner})
 	absent := errors.Is(err, pgx.ErrNoRows)
 	if err != nil && !absent {
 		return PracticeApplied{}, err
@@ -296,7 +328,7 @@ func (s Library) applyPracticeTx(ctx context.Context, tx pgx.Tx, c PracticeComma
 			}
 			applied, epoch = 1, 1
 		default:
-			row, err = applyPracticeTransition(ctx, q, row, c)
+			row, err = s.applyPracticeTransition(ctx, q, row, c)
 			applied, epoch = row.Version, row.ControllerEpoch
 		}
 		if err != nil {
@@ -304,7 +336,7 @@ func (s Library) applyPracticeTx(ctx context.Context, tx pgx.Tx, c PracticeComma
 		}
 		if !durableReplay {
 			n, err := q.SavePracticeReceipt(ctx, queries.SavePracticeReceiptParams{UserID: owner, Key: c.Key, SessionID: row.ID,
-				Operation: c.Operation, IntentHash: hash, AppliedVersion: applied, AppliedControllerEpoch: epoch})
+				Operation: c.Operation, IntentHash: hash, AppliedVersion: applied, AppliedControllerEpoch: epoch, AttemptID: c.AttemptID})
 			if err != nil {
 				return PracticeApplied{}, err
 			}
@@ -380,7 +412,7 @@ func (s Library) startPractice(ctx context.Context, tx pgx.Tx, owner pgtype.UUID
 	return row, err
 }
 
-func applyPracticeTransition(ctx context.Context, q *queries.Queries, row queries.PracticeSession, c PracticeCommand) (queries.PracticeSession, error) {
+func (s Library) applyPracticeTransition(ctx context.Context, q *queries.Queries, row queries.PracticeSession, c PracticeCommand) (queries.PracticeSession, error) {
 	if c.Operation == PracticeTakeover {
 		if c.ExpectedControllerEpoch != row.ControllerEpoch {
 			return row, sessionConflict("CONTROLLER_CONFLICT", row)
@@ -392,6 +424,8 @@ func applyPracticeTransition(ctx context.Context, q *queries.Queries, row querie
 		return row, sessionConflict("VERSION_CONFLICT", row)
 	}
 	switch c.Operation {
+	case PracticeReveal, PracticeRate:
+		return s.applyPracticeAttempt(ctx, q, row, c)
 	case PracticePause:
 		if row.Status == "ACTIVE" {
 			return q.SetPracticeStatus(ctx, queries.SetPracticeStatusParams{ID: row.ID, Status: "PAUSED"})
