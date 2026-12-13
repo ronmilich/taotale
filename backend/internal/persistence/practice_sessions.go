@@ -21,6 +21,7 @@ const (
 	PracticeStart        = "START"
 	PracticeReveal       = "REVEAL"
 	PracticeRate         = "RATE"
+	PracticeUndo         = "UNDO"
 	PracticePause        = "PAUSE"
 	PracticeResume       = "RESUME"
 	PracticeEnd          = "END"
@@ -121,9 +122,9 @@ func (c PracticeCommand) canonical() (PracticeCommand, string, error) {
 			return c, "", practice.ErrInvalidConfig
 		}
 		intent.ExpectedVersion, intent.ExpectedEpoch = c.ExpectedVersion, c.ExpectedControllerEpoch
-	case PracticeReveal, PracticeRate:
+	case PracticeReveal, PracticeRate, PracticeUndo:
 		if !c.AttemptID.Valid || (c.Operation == PracticeRate && practiceRatings[c.Rating] == 0) ||
-			(c.Operation == PracticeReveal && c.Rating != "") {
+			(c.Operation != PracticeRate && c.Rating != "") {
 			return c, "", practice.ErrInvalidConfig
 		}
 		intent.Attempt, intent.Rating = c.AttemptID, c.Rating
@@ -211,10 +212,17 @@ func (s Library) CurrentPractice(ctx context.Context) (*queries.GetUnfinishedPra
 }
 
 type PracticeReconciliation struct {
-	Key               pgtype.UUID `json:"mutationKey"`
-	AppliedVersion    *int64      `json:"appliedVersion"`
-	OriginalAttemptID pgtype.UUID `json:"originalAttemptId,omitzero"`
-	OriginalRating    string      `json:"originalRating,omitempty"`
+	Key               pgtype.UUID         `json:"mutationKey"`
+	AppliedVersion    *int64              `json:"appliedVersion"`
+	OriginalAttemptID pgtype.UUID         `json:"originalAttemptId,omitzero"`
+	OriginalRating    string              `json:"originalRating,omitempty"`
+	Correction        *PracticeCorrection `json:"correction,omitempty"`
+}
+
+type PracticeCorrection struct {
+	AttemptID pgtype.UUID `json:"attemptId"`
+	Version   int64       `json:"version"`
+	Rating    pgtype.Text `json:"rating"`
 }
 
 func (s Library) ReadPractice(ctx context.Context, id, key pgtype.UUID) (state PracticeSessionState, outcome PracticeReconciliation, err error) {
@@ -235,11 +243,16 @@ func (s Library) ReadPractice(ctx context.Context, id, key pgtype.UUID) (state P
 		receipt, err := q.GetPracticeReceipt(ctx, key)
 		if errors.Is(err, pgx.ErrNoRows) {
 			// The event outlives its receipt. Reused keys can be ambiguous.
-			events, err := q.FindOriginalPracticeRating(ctx, queries.FindOriginalPracticeRatingParams{
-				SessionID: id, OriginalMutationKey: key})
+			events, err := q.FindPracticeAssessments(ctx, queries.FindPracticeAssessmentsParams{
+				SessionID: id, MutationKey: key})
 			if err == nil && len(events) == 1 {
-				outcome.OriginalAttemptID = events[0].AttemptID
-				outcome.OriginalRating = events[0].OriginalRating
+				e := events[0]
+				if e.RevisionVersion == 0 {
+					outcome.OriginalAttemptID, outcome.OriginalRating = e.AttemptID, e.Rating
+				} else if e.RevisionVersion > 0 {
+					outcome.Correction = &PracticeCorrection{AttemptID: e.AttemptID, Version: e.RevisionVersion,
+						Rating: pgtype.Text{String: e.Rating, Valid: e.Rating != ""}}
+				}
 			}
 			return err
 		}
@@ -426,6 +439,8 @@ func (s Library) applyPracticeTransition(ctx context.Context, q *queries.Queries
 	switch c.Operation {
 	case PracticeReveal, PracticeRate:
 		return s.applyPracticeAttempt(ctx, q, row, c)
+	case PracticeUndo:
+		return undoPracticeAttempt(ctx, q, row, c)
 	case PracticePause:
 		if row.Status == "ACTIVE" {
 			return q.SetPracticeStatus(ctx, queries.SetPracticeStatusParams{ID: row.ID, Status: "PAUSED"})

@@ -12,7 +12,7 @@ import (
 )
 
 const advancePracticeSession = `-- name: AdvancePracticeSession :one
-UPDATE public.practice_sessions SET version=version+1,next_sequence=next_sequence+1,
+UPDATE public.practice_sessions SET version=version+1,next_sequence=$10,
     current_card_id=$2,current_attempt_id=$3,attempt_kind=$4,phase=$5,
     undo_attempt_id=$6,undo_checkpoint=$7,status=$8,ended_at=$9
 WHERE id=$1 RETURNING id, user_id, language_code, start_intent_hash, workflow, direction, requested_size, filters, initial_size, status, version, controller_epoch, controller_token, current_card_id, current_attempt_id, phase, attempt_kind, next_sequence, undo_attempt_id, undo_checkpoint, created_at, ended_at
@@ -28,6 +28,7 @@ type AdvancePracticeSessionParams struct {
 	UndoCheckpoint   []byte
 	Status           string
 	EndedAt          pgtype.Timestamptz
+	NextSequence     int64
 }
 
 func (q *Queries) AdvancePracticeSession(ctx context.Context, arg AdvancePracticeSessionParams) (PracticeSession, error) {
@@ -41,6 +42,7 @@ func (q *Queries) AdvancePracticeSession(ctx context.Context, arg AdvancePractic
 		arg.UndoCheckpoint,
 		arg.Status,
 		arg.EndedAt,
+		arg.NextSequence,
 	)
 	var i PracticeSession
 	err := row.Scan(
@@ -70,31 +72,91 @@ func (q *Queries) AdvancePracticeSession(ctx context.Context, arg AdvancePractic
 	return i, err
 }
 
-const findOriginalPracticeRating = `-- name: FindOriginalPracticeRating :many
-SELECT attempt_id,original_rating FROM public.review_events
-WHERE session_id=$1 AND original_mutation_key=$2 LIMIT 2
+const appendPracticeCorrection = `-- name: AppendPracticeCorrection :execrows
+UPDATE public.review_events SET
+    corrections=corrections || jsonb_build_object(
+        'mutationKey', $1::uuid, 'at', clock_timestamp(),
+        'version', $2::bigint, 'rating', $3::text,
+        'previousRating', effective_rating,
+        'beforeMemory', CASE WHEN effective_rating IS NULL THEN before_memory ELSE after_memory END,
+        'afterMemory', CASE WHEN $3::text IS NULL THEN before_memory ELSE $4::jsonb END),
+    effective_rating=$3::text,
+    after_memory=coalesce($4::jsonb,after_memory)
+WHERE attempt_id=$5 AND original_mutation_key<>$1
+  AND NOT corrections @> jsonb_build_array(jsonb_build_object('mutationKey',$1::uuid))
 `
 
-type FindOriginalPracticeRatingParams struct {
-	SessionID           pgtype.UUID
-	OriginalMutationKey pgtype.UUID
-}
-
-type FindOriginalPracticeRatingRow struct {
+type AppendPracticeCorrectionParams struct {
+	MutationKey    pgtype.UUID
+	AppliedVersion int64
+	Rating         pgtype.Text
+	Memory         []byte
 	AttemptID      pgtype.UUID
-	OriginalRating string
 }
 
-func (q *Queries) FindOriginalPracticeRating(ctx context.Context, arg FindOriginalPracticeRatingParams) ([]FindOriginalPracticeRatingRow, error) {
-	rows, err := q.db.Query(ctx, findOriginalPracticeRating, arg.SessionID, arg.OriginalMutationKey)
+// Keep the superseded FSRS output in the revision when revoking an assessment.
+func (q *Queries) AppendPracticeCorrection(ctx context.Context, arg AppendPracticeCorrectionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, appendPracticeCorrection,
+		arg.MutationKey,
+		arg.AppliedVersion,
+		arg.Rating,
+		arg.Memory,
+		arg.AttemptID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deletePracticeMemory = `-- name: DeletePracticeMemory :one
+DELETE FROM public.practice_cards WHERE vocabulary_entry_id=$1 AND direction=$2 RETURNING version
+`
+
+type DeletePracticeMemoryParams struct {
+	VocabularyEntryID pgtype.UUID
+	Direction         string
+}
+
+func (q *Queries) DeletePracticeMemory(ctx context.Context, arg DeletePracticeMemoryParams) (int64, error) {
+	row := q.db.QueryRow(ctx, deletePracticeMemory, arg.VocabularyEntryID, arg.Direction)
+	var version int64
+	err := row.Scan(&version)
+	return version, err
+}
+
+const findPracticeAssessments = `-- name: FindPracticeAssessments :many
+SELECT r.attempt_id, r.original_rating AS rating, 0::bigint AS revision_version
+FROM public.review_events r
+WHERE r.session_id=$1 AND r.original_mutation_key=$2
+UNION ALL
+SELECT e.attempt_id, coalesce(revision->>'rating','')::text, coalesce((revision->>'version')::bigint,-1)
+FROM public.review_events e CROSS JOIN LATERAL jsonb_array_elements(e.corrections) revision
+WHERE e.session_id=$1 AND revision->>'mutationKey'=$2::uuid::text
+LIMIT 2
+`
+
+type FindPracticeAssessmentsParams struct {
+	SessionID   pgtype.UUID
+	MutationKey pgtype.UUID
+}
+
+type FindPracticeAssessmentsRow struct {
+	AttemptID       pgtype.UUID
+	Rating          string
+	RevisionVersion int64
+}
+
+func (q *Queries) FindPracticeAssessments(ctx context.Context, arg FindPracticeAssessmentsParams) ([]FindPracticeAssessmentsRow, error) {
+	rows, err := q.db.Query(ctx, findPracticeAssessments, arg.SessionID, arg.MutationKey)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []FindOriginalPracticeRatingRow
+	var items []FindPracticeAssessmentsRow
 	for rows.Next() {
-		var i FindOriginalPracticeRatingRow
-		if err := rows.Scan(&i.AttemptID, &i.OriginalRating); err != nil {
+		var i FindPracticeAssessmentsRow
+		if err := rows.Scan(&i.AttemptID, &i.Rating, &i.RevisionVersion); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -168,7 +230,7 @@ func (q *Queries) InsertPracticeReview(ctx context.Context, arg InsertPracticeRe
 const lockLivePracticeCard = `-- name: LockLivePracticeCard :one
 SELECT c.id, c.session_id, c.vocabulary_entry_id, c.direction, c.initial_ordinal, c.content_revision, c.word, c.meaning, c.reading, c.pending_kind, c.last_exposure_sequence, c.exclusion_reason, c.excluded_kind FROM public.practice_session_cards c
 JOIN public.vocabulary_entries v ON v.id=c.vocabulary_entry_id AND v.content_revision=c.content_revision
-WHERE c.session_id=$1 AND c.id=$2 AND v.user_id=$3 AND v.language_code=$4
+WHERE c.session_id=$1 AND c.id=$2 AND v.user_id=$3 AND v.language_code=$4 AND c.exclusion_reason IS NULL
 FOR SHARE OF v
 `
 
@@ -231,6 +293,51 @@ func (q *Queries) LockPracticeMemory(ctx context.Context, arg LockPracticeMemory
 		&i.IntervalDays,
 		&i.DueAt,
 		&i.Version,
+	)
+	return i, err
+}
+
+const lockPracticeReview = `-- name: LockPracticeReview :one
+SELECT r.session_card_id, r.sequence, r.kind, r.reviewed_at, r.previous_review_at, r.previous_due_at,
+       r.effective_rating, r.before_memory, r.after_memory,
+       coalesce((SELECT p.sequence FROM public.review_events p
+                 WHERE p.session_card_id=r.session_card_id AND p.effective_rating='AGAIN'
+                   AND p.kind=CASE r.kind WHEN 'RETRY_1' THEN 'INITIAL' WHEN 'RETRY_2' THEN 'RETRY_1' END),0)::bigint AS prior_exposure
+FROM public.review_events r WHERE r.session_id=$1 AND r.attempt_id=$2 FOR UPDATE
+`
+
+type LockPracticeReviewParams struct {
+	SessionID pgtype.UUID
+	AttemptID pgtype.UUID
+}
+
+type LockPracticeReviewRow struct {
+	SessionCardID    pgtype.UUID
+	Sequence         int64
+	Kind             string
+	ReviewedAt       pgtype.Timestamptz
+	PreviousReviewAt pgtype.Timestamptz
+	PreviousDueAt    pgtype.Timestamptz
+	EffectiveRating  pgtype.Text
+	BeforeMemory     []byte
+	AfterMemory      []byte
+	PriorExposure    int64
+}
+
+func (q *Queries) LockPracticeReview(ctx context.Context, arg LockPracticeReviewParams) (LockPracticeReviewRow, error) {
+	row := q.db.QueryRow(ctx, lockPracticeReview, arg.SessionID, arg.AttemptID)
+	var i LockPracticeReviewRow
+	err := row.Scan(
+		&i.SessionCardID,
+		&i.Sequence,
+		&i.Kind,
+		&i.ReviewedAt,
+		&i.PreviousReviewAt,
+		&i.PreviousDueAt,
+		&i.EffectiveRating,
+		&i.BeforeMemory,
+		&i.AfterMemory,
+		&i.PriorExposure,
 	)
 	return i, err
 }
@@ -390,6 +497,49 @@ func (q *Queries) RecordPracticeExposure(ctx context.Context, arg RecordPractice
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const restorePracticeAttempt = `-- name: RestorePracticeAttempt :one
+UPDATE public.practice_sessions SET version=version+1, status='ACTIVE', ended_at=NULL,
+    current_card_id=$2, current_attempt_id=undo_attempt_id, phase='REVEALED', attempt_kind=$3,
+    undo_attempt_id=NULL, undo_checkpoint=NULL
+WHERE id=$1 RETURNING id, user_id, language_code, start_intent_hash, workflow, direction, requested_size, filters, initial_size, status, version, controller_epoch, controller_token, current_card_id, current_attempt_id, phase, attempt_kind, next_sequence, undo_attempt_id, undo_checkpoint, created_at, ended_at
+`
+
+type RestorePracticeAttemptParams struct {
+	ID            pgtype.UUID
+	CurrentCardID pgtype.UUID
+	AttemptKind   pgtype.Text
+}
+
+func (q *Queries) RestorePracticeAttempt(ctx context.Context, arg RestorePracticeAttemptParams) (PracticeSession, error) {
+	row := q.db.QueryRow(ctx, restorePracticeAttempt, arg.ID, arg.CurrentCardID, arg.AttemptKind)
+	var i PracticeSession
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.LanguageCode,
+		&i.StartIntentHash,
+		&i.Workflow,
+		&i.Direction,
+		&i.RequestedSize,
+		&i.Filters,
+		&i.InitialSize,
+		&i.Status,
+		&i.Version,
+		&i.ControllerEpoch,
+		&i.ControllerToken,
+		&i.CurrentCardID,
+		&i.CurrentAttemptID,
+		&i.Phase,
+		&i.AttemptKind,
+		&i.NextSequence,
+		&i.UndoAttemptID,
+		&i.UndoCheckpoint,
+		&i.CreatedAt,
+		&i.EndedAt,
+	)
+	return i, err
 }
 
 const revealPracticeAttempt = `-- name: RevealPracticeAttempt :one

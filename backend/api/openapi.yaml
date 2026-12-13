@@ -152,6 +152,7 @@ paths:
     post:
       operationId: ratePracticeSession
       summary: Apply one rating and return the confirmed next state
+      description: After Undo, submit a fresh key and the restored attempt at the current version. The corrected assessment retains the original review instant and local day.
       parameters:
         - {$ref: '#/components/parameters/PracticeSessionId'}
         - {$ref: '#/components/parameters/PracticeKey'}
@@ -180,8 +181,8 @@ paths:
   /practice/sessions/{sessionId}/undo:
     post:
       operationId: undoPracticeSession
-      x-contract-only: true
       summary: Restore the latest eligible attempt
+      description: Target undoAttemptId before the next reveal or from immediate completed results. Restores the same revealed attempt and consumes one session version. Resume paused sessions first. Ending early, leaving results or starting another session closes the window.
       parameters:
         - {$ref: '#/components/parameters/PracticeSessionId'}
         - {$ref: '#/components/parameters/PracticeKey'}
@@ -2235,10 +2236,19 @@ components:
             originalAttemptId:
               type: string
               format: uuid
-              description: When the receipt is unavailable and exactly one original rating matches this key in this session, compare both its attempt and rating with the unresolved request.
+              description: When the receipt is unavailable and the only matching assessment is an original rating, compare both its attempt and rating with the unresolved request.
             originalRating:
               description: The original assessment, which may since have been corrected.
               $ref: '#/components/schemas/PracticeRating'
+            correction:
+              type: object
+              description: When the receipt is unavailable and the only matching assessment is a correction, compare the attempt, resulting version and rating with the unresolved intent. Null rating identifies Undo.
+              additionalProperties: false
+              required: [attemptId, version, rating]
+              properties:
+                attemptId: {type: string, format: uuid}
+                version: {type: integer, minimum: 1}
+                rating: {type: [string, 'null'], enum: [AGAIN, HARD, GOOD, EASY, null]}
     PracticeMutationResult:
       type: object
       additionalProperties: false

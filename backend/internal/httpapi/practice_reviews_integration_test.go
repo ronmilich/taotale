@@ -203,6 +203,14 @@ func TestPracticeReviewRollbackPostgres(t *testing.T) {
 }
 
 func TestPracticeReviewQueuePostgres(t *testing.T) {
+	testPracticeReviewQueue(t, false)
+}
+
+func TestPracticeUndoQueuePostgres(t *testing.T) {
+	testPracticeReviewQueue(t, true)
+}
+
+func testPracticeReviewQueue(t *testing.T, correct bool) {
 	f := newLifecycleFixture(t)
 	id, token, session := f.startReviews(10, "MIXED")
 	var selected []struct {
@@ -244,6 +252,22 @@ func TestPracticeReviewQueuePostgres(t *testing.T) {
 		} else if attempt.Ordinal%4 == 0 {
 			rating = scheduler.Hard + scheduler.Rating((attempt.Ordinal/4)%3)
 		}
+		original := rating
+		if correct {
+			// Reverse the opposite outcome at every slot, including both retry tiers.
+			original = scheduler.Again
+			if rating == scheduler.Again {
+				original = scheduler.Easy
+			}
+			snapshot := f.practiceSnapshot(id)
+			rated := f.call("POST", path+"/rate", fixtureUUID(), attemptBody(session, token, ratings[original]), 200)["session"].(map[string]any)
+			restored := f.call("POST", path+"/undo", fixtureUUID(), undoBody(rated, token), 200)["session"].(map[string]any)
+			session["version"] = session["version"].(float64) + 2
+			if !reflect.DeepEqual(restored, session) || f.practiceSnapshot(id) != snapshot {
+				t.Fatal("Undo did not restore queue, exposure, memory or progress", step, attempt, restored)
+			}
+			session = restored
+		}
 		key := fixtureUUID()
 		command := attemptBody(session, token, ratings[rating])
 		session = f.call("POST", path+"/rate", key, command, 200)["session"].(map[string]any)
@@ -262,14 +286,15 @@ func TestPracticeReviewQueuePostgres(t *testing.T) {
 		var before, after []byte
 		var contextOK bool
 		err := f.pool.QueryRow(t.Context(), `SELECT reviewed_at,before_memory,after_memory,
-			(e.original_rating=e.effective_rating AND e.original_mutation_key=$2 AND local_day=(reviewed_at AT TIME ZONE 'UTC')::date
+			(e.original_rating=$3 AND e.effective_rating=$4 AND e.sequence=$5 AND s.next_sequence=e.sequence+1
+			AND coalesce(e.corrections->-1->>'mutationKey',e.original_mutation_key::text)=$2 AND local_day=(reviewed_at AT TIME ZONE 'UTC')::date
 			AND e.timezone_name='UTC' AND m.last_review_at=e.reviewed_at AND m.stability=(after_memory->>'stability')::float8
 			AND m.due_at=(after_memory->>'due')::timestamptz AND e.word=c.word AND e.meaning=c.meaning
 			AND r.attempt_id=e.attempt_id AND s.undo_checkpoint->>'memoryVersion'=m.version::text)
 			FROM review_events e JOIN practice_session_cards c ON c.id=e.session_card_id
 			JOIN practice_cards m USING(vocabulary_entry_id,direction)
-			JOIN practice_mutations r ON r.key=e.original_mutation_key JOIN practice_sessions s ON s.id=e.session_id
-			WHERE e.attempt_id=$1`, attempt.ID, key).Scan(&at, &before, &after, &contextOK)
+			JOIN practice_mutations r ON r.key::text=$2 JOIN practice_sessions s ON s.id=e.session_id
+			WHERE e.attempt_id=$1`, attempt.ID, key, ratings[original], ratings[rating], step).Scan(&at, &before, &after, &contextOK)
 		if err != nil || !contextOK {
 			t.Fatal(err, contextOK)
 		}

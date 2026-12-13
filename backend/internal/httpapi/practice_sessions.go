@@ -56,7 +56,7 @@ func registerPracticeSessions(r *gin.Engine, store *persistence.Library) {
 		c.JSON(200, dto)
 	})
 	for path, operation := range map[string]string{
-		"reveal": persistence.PracticeReveal, "rate": persistence.PracticeRate,
+		"reveal": persistence.PracticeReveal, "rate": persistence.PracticeRate, "undo": persistence.PracticeUndo,
 		"pause": persistence.PracticePause, "resume": persistence.PracticeResume, "end": persistence.PracticeEnd,
 		"takeover": persistence.PracticeTakeover, "close-results": persistence.PracticeCloseResults} {
 		group.POST("/:sessionId/"+path, func(c *gin.Context) { changePracticeSession(c, store, operation) })
@@ -142,7 +142,7 @@ func changePracticeSession(c *gin.Context, store *persistence.Library, op string
 		}
 		cmd.ExpectedVersion, cmd.ExpectedControllerEpoch = input.Version, input.Epoch
 		ok = input.Epoch > 0
-	} else if op == persistence.PracticeReveal || op == persistence.PracticeRate {
+	} else if op == persistence.PracticeReveal || op == persistence.PracticeRate || op == persistence.PracticeUndo {
 		type attemptInput struct {
 			Version int64  `json:"expectedVersion"`
 			Token   string `json:"controllerToken"`
@@ -223,6 +223,7 @@ func failPractice(c *gin.Context, err error) {
 			"VERSION_CONFLICT": "The session has changed.", "INVALID_SESSION_STATE": "This action is unavailable in the current session state.",
 			"ATTEMPT_CONFLICT":   "The attempt has changed or was already rated.",
 			"REVEAL_REQUIRED":    "Reveal the answer before rating.",
+			"UNDO_NOT_AVAILABLE": "This rating can no longer be undone.",
 			"VOCABULARY_CHANGED": "Vocabulary changed. Reload the session."}
 		failDetails(c, 409, conflict.Code, messages[conflict.Code], details)
 	default:

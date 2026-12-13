@@ -118,7 +118,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Apply one rating and return the confirmed next state */
+        /**
+         * Apply one rating and return the confirmed next state
+         * @description After Undo, submit a fresh key and the restored attempt at the current version. The corrected assessment retains the original review instant and local day.
+         */
         post: operations["ratePracticeSession"];
         delete?: never;
         options?: never;
@@ -135,7 +138,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restore the latest eligible attempt */
+        /**
+         * Restore the latest eligible attempt
+         * @description Target undoAttemptId before the next reveal or from immediate completed results. Restores the same revealed attempt and consumes one session version. Resume paused sessions first. Ending early, leaving results or starting another session closes the window.
+         */
         post: operations["undoPracticeSession"];
         delete?: never;
         options?: never;
@@ -1182,11 +1188,19 @@ export interface components {
                 appliedVersion: number | null;
                 /**
                  * Format: uuid
-                 * @description When the receipt is unavailable and exactly one original rating matches this key in this session, compare both its attempt and rating with the unresolved request.
+                 * @description When the receipt is unavailable and the only matching assessment is an original rating, compare both its attempt and rating with the unresolved request.
                  */
                 originalAttemptId?: string;
                 /** @description The original assessment, which may since have been corrected. */
                 originalRating?: components["schemas"]["PracticeRating"];
+                /** @description When the receipt is unavailable and the only matching assessment is a correction, compare the attempt, resulting version and rating with the unresolved intent. Null rating identifies Undo. */
+                correction?: {
+                    /** Format: uuid */
+                    attemptId: string;
+                    version: number;
+                    /** @enum {string|null} */
+                    rating: "AGAIN" | "HARD" | "GOOD" | "EASY" | null;
+                };
             };
         };
         PracticeMutationResult: {

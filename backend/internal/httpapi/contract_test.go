@@ -79,7 +79,7 @@ func TestOpenAPIConformance(t *testing.T) {
 			case "takeoverPracticeSession":
 				practiceMutation = true
 				body, status = `{"expectedVersion":1,"expectedControllerEpoch":1}`, http.StatusServiceUnavailable
-			case "revealPracticeSession", "ratePracticeSession":
+			case "revealPracticeSession", "ratePracticeSession", "undoPracticeSession":
 				practiceMutation = true
 				body = `{"expectedVersion":1,"controllerToken":"` + contractID + `","attemptId":"` + contractID + `"`
 				if operation == "ratePracticeSession" {
