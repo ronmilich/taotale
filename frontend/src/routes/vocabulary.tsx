@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Plus } from "@lucide/solid";
+import { ChevronLeft, ChevronRight, Layers, Plus } from "@lucide/solid";
 import { Title } from "@solidjs/meta";
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
 import {
@@ -443,16 +443,22 @@ export default function Vocabulary() {
           </Show>
           <h1>Vocabulary</h1>
         </div>
-        <button
-          type="button"
-          ref={addButton}
-          class="ui-button ui-button--primary"
-          disabled={!language() || busy()}
-          onClick={() => requestOpen()}
-        >
-          <Plus size={18} aria-hidden="true" />
-          Add word
-        </button>
+        <div class={styles.controls}>
+          <a href="/practice" class="ui-button">
+            <Layers size={18} aria-hidden="true" />
+            Practice
+          </a>
+          <button
+            type="button"
+            ref={addButton}
+            class="ui-button ui-button--primary"
+            disabled={!language() || busy()}
+            onClick={() => requestOpen()}
+          >
+            <Plus size={18} aria-hidden="true" />
+            Add word
+          </button>
+        </div>
       </header>
       <Show when={preferences.languageError()}>
         {failure("Could not load learning languages.", preferences.retryLanguages)}

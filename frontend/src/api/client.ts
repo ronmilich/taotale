@@ -12,6 +12,12 @@ type RevisionPublication =
   operations["publishRevision"]["requestBody"]["content"]["application/json"];
 export type Voice = components["schemas"]["TTSVoice"];
 export type Topic = components["schemas"]["Topic"];
+export type PracticeConfig = components["schemas"]["PracticeConfig"];
+export type PracticeFilters = components["schemas"]["PracticeFilters"];
+export type PracticeStart = components["schemas"]["PracticeStart"];
+export type SessionMutation = components["schemas"]["PracticeMutationResult"];
+export type PracticeSession = components["schemas"]["PracticeSession"];
+export type PracticeSessionSummary = components["schemas"]["PracticeSessionSummary"];
 export type VocabularyEntry = components["schemas"]["VocabularyEntry"];
 export type VocabularyDetail = components["schemas"]["VocabularyDetail"];
 export type VocabularyStatus = components["schemas"]["VocabularyStatus"];
@@ -63,6 +69,66 @@ export function apiGet<P extends GetPath>(path: P, signal?: AbortSignal): Promis
 
 export function getItem(id: string, signal?: AbortSignal): Promise<Item> {
   return readJSON(itemPath(id), signal);
+}
+
+export function practiceSummary(
+  languageCode: PracticeConfig["languageCode"],
+  direction: PracticeConfig["direction"],
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({ languageCode, direction });
+  return readJSON<components["schemas"]["PracticeSummary"]>(`/practice/summary?${query}`, signal);
+}
+
+export function practicePreview(
+  config: components["schemas"]["PracticeCustomConfig"],
+  signal: AbortSignal,
+) {
+  return writeJSON<components["schemas"]["PracticePreview"]>(
+    "/practice/preview",
+    "POST",
+    config,
+    signal,
+  );
+}
+
+function sessionPath(id: string) {
+  return `/practice/sessions/${encodeURIComponent(id)}`;
+}
+
+export function getPracticeSession(id: string, signal: AbortSignal) {
+  return readJSON<PracticeSession>(sessionPath(id), signal);
+}
+
+export function startPractice(body: PracticeStart, key: string) {
+  return keyedPost<SessionMutation>("/practice/sessions", body, key, AbortSignal.timeout(15_000));
+}
+
+export function changePracticeSession(
+  id: string,
+  action: "resume" | "end" | "pause",
+  body: components["schemas"]["PracticeCommand"],
+  key: string,
+) {
+  return keyedPost<SessionMutation>(
+    `${sessionPath(id)}/${action}`,
+    body,
+    key,
+    AbortSignal.timeout(15_000),
+  );
+}
+
+export function takeOverPractice(
+  id: string,
+  body: components["schemas"]["PracticeTakeover"],
+  key: string,
+) {
+  return keyedPost<SessionMutation>(
+    `${sessionPath(id)}/takeover`,
+    body,
+    key,
+    AbortSignal.timeout(15_000),
+  );
 }
 
 export const libraryPageSize = 8;
@@ -416,7 +482,11 @@ function postGeneration(
   key: string,
   signal: AbortSignal,
 ) {
-  return requestJSON<GenerationReceipt>(path, {
+  return keyedPost<GenerationReceipt>(path, body, key, signal);
+}
+
+function keyedPost<T>(path: string, body: object, key: string, signal: AbortSignal) {
+  return requestJSON<T>(path, {
     method: "POST",
     headers: {
       Accept: "application/json",

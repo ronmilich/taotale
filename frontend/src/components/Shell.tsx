@@ -1,6 +1,7 @@
 import {
   BookText,
   FileInput,
+  Layers,
   LibraryBig,
   Moon,
   PanelLeftClose,
@@ -46,7 +47,7 @@ export default function Shell(props: ParentProps) {
       if (previous && path !== previous && compact()) setSidebarOverride(undefined);
     },
   );
-  const reader = () => /^\/items\/[^/]+\/?$/i.test(location.pathname);
+  const focused = () => /^\/(items|practice)\/[^/]+\/?$/i.test(location.pathname);
   const libraryCurrent = () =>
     ["/", "/library", "/create"].includes(location.pathname) ||
     location.pathname.startsWith("/items/");
@@ -55,14 +56,14 @@ export default function Shell(props: ParentProps) {
 
   return (
     <div
-      class={[styles.shell, { [styles.readerShell]: reader() }]}
+      class={[styles.shell, { [styles.readerShell]: focused() }]}
       data-compact={compact() ? "true" : undefined}
       data-collapsed={collapsed() ? "true" : "false"}
     >
       <a class={styles.skip} href="#main">
         Skip to content
       </a>
-      <Show when={!reader()}>
+      <Show when={!focused()}>
         <aside
           id="site-sidebar"
           class={styles.sidebar}
@@ -173,6 +174,16 @@ export default function Shell(props: ParentProps) {
             </a>
             <a
               class="ui-button ui-button--quiet ui-button--toggle"
+              href="/practice"
+              aria-current={/^\/practice\/?$/.test(location.pathname) ? "page" : undefined}
+              aria-label="Practice"
+              title="Practice"
+            >
+              <Layers size={19} aria-hidden="true" />
+              <span class={styles.label}>Practice</span>
+            </a>
+            <a
+              class="ui-button ui-button--quiet ui-button--toggle"
               href="/import"
               aria-current={location.pathname === "/import" ? "page" : undefined}
               aria-label="Import"
@@ -208,7 +219,7 @@ export default function Shell(props: ParentProps) {
           </div>
         </aside>
       </Show>
-      <main id="main" class={[styles.main, { [styles.readerMain]: reader() }]} tabindex={-1}>
+      <main id="main" class={[styles.main, { [styles.readerMain]: focused() }]} tabindex={-1}>
         {props.children}
       </main>
     </div>

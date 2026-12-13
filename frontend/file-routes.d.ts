@@ -77,6 +77,18 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/practice/:id";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/practice/[id]"), Extract<"default", keyof typeof import("./src/routes/practice/[id]")>>>;
+      $$route?: undefined;
+    },
+    {
+      path: "/practice/";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/practice/index"), Extract<"default", keyof typeof import("./src/routes/practice/index")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/settings";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/settings"), Extract<"default", keyof typeof import("./src/routes/settings")>>>;
@@ -142,6 +154,14 @@ declare module "virtual:file-routes" {
       children?: undefined;
     },
     {
+      path: "/practice/";
+      id: "/practice/";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/practice/index"), Extract<"default", keyof typeof import("./src/routes/practice/index")>>>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
       path: "/items/:id/";
       id: "/items/:id/";
       page: true;
@@ -154,6 +174,14 @@ declare module "virtual:file-routes" {
       id: "/vocabulary";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/vocabulary"), Extract<"default", keyof typeof import("./src/routes/vocabulary")>>>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
+      path: "/practice/:id";
+      id: "/practice/:id";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/practice/[id]"), Extract<"default", keyof typeof import("./src/routes/practice/[id]")>>>;
       $$route?: undefined;
       children?: undefined;
     },

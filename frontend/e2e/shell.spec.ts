@@ -111,11 +111,11 @@ test("navigates between the Library, Editor and Vocabulary", async ({ page }) =>
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
 });
 
-test("exposes only MVP navigation and reading languages", async ({ page, request }) => {
+test("exposes supported navigation and reading languages", async ({ page, request }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/library$/);
   const links = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link");
-  await expect(links).toHaveText(["Library", "Vocabulary", "Settings"]);
+  await expect(links).toHaveText(["Library", "Vocabulary", "Practice", "Import", "Settings"]);
   const language = page.getByLabel("Reading language");
   await expect(language).toBeEnabled();
   expect(
@@ -127,7 +127,6 @@ test("exposes only MVP navigation and reading languages", async ({ page, request
   for (const path of [
     "/dashboard",
     "/generate",
-    "/practice",
     "/vocabulary/practice",
     "/islands",
     "/login",
