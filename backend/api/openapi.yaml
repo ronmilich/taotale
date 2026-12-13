@@ -54,7 +54,6 @@ paths:
   /practice/sessions:
     post:
       operationId: startPractice
-      x-contract-only: true
       summary: Recompute eligibility and start with a durable client session ID
       parameters:
         - {$ref: '#/components/parameters/PracticeKey'}
@@ -82,7 +81,6 @@ paths:
   /practice/sessions/current:
     get:
       operationId: getCurrentPractice
-      x-contract-only: true
       summary: Find the unfinished session across languages
       responses:
         '200':
@@ -94,13 +92,13 @@ paths:
               schema: {$ref: '#/components/schemas/PracticeCurrent'}
         '400': {$ref: '#/components/responses/PracticeError'}
         '403': {$ref: '#/components/responses/APIError'}
+        '413': {$ref: '#/components/responses/APIError'}
         '500': {$ref: '#/components/responses/APIError'}
         '503': {$ref: '#/components/responses/APIError'}
         '504': {$ref: '#/components/responses/APIError'}
   /practice/sessions/{sessionId}:
     get:
       operationId: getPracticeSession
-      x-contract-only: true
       summary: Recover authoritative state without acquiring control
       description: Supply the original mutation key to reconcile an unknown response. A retained receipt identifies its applied version. After expiry the durable start identity, current attempt and version remain authoritative. A missing receipt does not establish that a write failed.
       parameters:
@@ -117,6 +115,7 @@ paths:
         '400': {$ref: '#/components/responses/PracticeError'}
         '403': {$ref: '#/components/responses/APIError'}
         '404': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
         '500': {$ref: '#/components/responses/APIError'}
         '503': {$ref: '#/components/responses/APIError'}
         '504': {$ref: '#/components/responses/APIError'}
@@ -213,7 +212,6 @@ paths:
   /practice/sessions/{sessionId}/pause:
     post:
       operationId: pausePracticeSession
-      x-contract-only: true
       summary: Save the session for later
       parameters:
         - {$ref: '#/components/parameters/PracticeSessionId'}
@@ -243,7 +241,6 @@ paths:
   /practice/sessions/{sessionId}/resume:
     post:
       operationId: resumePracticeSession
-      x-contract-only: true
       summary: Resume the saved session
       parameters:
         - {$ref: '#/components/parameters/PracticeSessionId'}
@@ -273,7 +270,6 @@ paths:
   /practice/sessions/{sessionId}/end:
     post:
       operationId: endPracticeSession
-      x-contract-only: true
       summary: End the session permanently
       parameters:
         - {$ref: '#/components/parameters/PracticeSessionId'}
@@ -303,7 +299,6 @@ paths:
   /practice/sessions/{sessionId}/takeover:
     post:
       operationId: takeoverPracticeSession
-      x-contract-only: true
       summary: Explicitly transfer control at the observed epoch
       parameters:
         - {$ref: '#/components/parameters/PracticeSessionId'}
@@ -333,7 +328,6 @@ paths:
   /practice/sessions/{sessionId}/close-results:
     post:
       operationId: closeResultsPracticeSession
-      x-contract-only: true
       summary: Close the final rating correction window
       parameters:
         - {$ref: '#/components/parameters/PracticeSessionId'}
