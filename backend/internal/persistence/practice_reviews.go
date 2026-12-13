@@ -176,6 +176,19 @@ type practiceUndoV1 struct {
 }
 
 func advancePractice(ctx context.Context, q *queries.Queries, session queries.PracticeSession, card queries.PracticeSessionCard, memoryVersion, sequence int64, at pgtype.Timestamptz) (queries.PracticeSession, error) {
+	checkpoint, err := json.Marshal(practiceUndoV1{Version: 1, MemoryVersion: memoryVersion, PreviousExposure: card.LastExposureSequence})
+	if err != nil {
+		return session, err
+	}
+	return dispatchPractice(ctx, q, session, queries.AdvancePracticeSessionParams{
+		ID: session.ID, Status: session.Status, NextSequence: sequence + 1,
+		UndoAttemptID: session.CurrentAttemptID, UndoCheckpoint: checkpoint,
+	}, at)
+}
+
+// Ratings and invalidations use the same ordering and completion rules.
+// Only ratings allocate a sequence and open a new Undo window.
+func dispatchPractice(ctx context.Context, q *queries.Queries, session queries.PracticeSession, update queries.AdvancePracticeSessionParams, at pgtype.Timestamptz) (queries.PracticeSession, error) {
 	progress, err := q.GetPracticeProgress(ctx, session.ID)
 	if err != nil {
 		return session, err
@@ -187,13 +200,12 @@ func advancePractice(ctx context.Context, q *queries.Queries, session queries.Pr
 	counts := practice.QueueProgress{InitialSize: int(session.InitialSize), RatedInitial: int(progress.RatedInitial), RatedRetries: int(progress.RatedRetries)}
 	next := practice.Dispatch(counts, func(kind practice.AttemptKind, gap int) *queries.PracticeDispatchCandidatesRow {
 		for i, candidate := range candidates {
-			if candidate.PendingKind.String == string(kind) && sequence-candidate.Exposure >= int64(gap) {
+			if candidate.PendingKind.String == string(kind) && candidate.Gap >= int64(gap) {
 				return &candidates[i]
 			}
 		}
 		return nil
 	})
-	update := queries.AdvancePracticeSessionParams{ID: session.ID, Status: "ACTIVE", UndoAttemptID: session.CurrentAttemptID, NextSequence: sequence + 1}
 	if next != nil {
 		update.CurrentCardID = next.ID
 		update.AttemptKind = next.PendingKind
@@ -208,12 +220,7 @@ func advancePractice(ctx context.Context, q *queries.Queries, session queries.Pr
 			}
 			update.Status = "ENDED_EARLY"
 			update.UndoAttemptID = pgtype.UUID{}
-		}
-	}
-	if update.UndoAttemptID.Valid {
-		update.UndoCheckpoint, err = json.Marshal(practiceUndoV1{Version: 1, MemoryVersion: memoryVersion, PreviousExposure: card.LastExposureSequence})
-		if err != nil {
-			return session, err
+			update.UndoCheckpoint = nil
 		}
 	}
 	return q.AdvancePracticeSession(ctx, update)

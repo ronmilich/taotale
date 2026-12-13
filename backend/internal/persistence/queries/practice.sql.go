@@ -68,6 +68,8 @@ WITH matches AS (
 )
 SELECT count(DISTINCT id) AS matching_entries, count(*) AS eligible_cards,
        count(*) FILTER (WHERE due_at <= $1::timestamptz) AS due_cards,
+       count(*) FILTER (WHERE due_at < $1::timestamptz) AS overdue_cards,
+       count(due_at) AS practiced_cards,
        count(*) FILTER (WHERE due_at IS NULL AND status = 'LEARNING') AS new_learning
 FROM matches
 `
@@ -87,6 +89,8 @@ type CountPracticeMatchesRow struct {
 	MatchingEntries int64
 	EligibleCards   int64
 	DueCards        int64
+	OverdueCards    int64
+	PracticedCards  int64
 	NewLearning     int64
 }
 
@@ -106,6 +110,8 @@ func (q *Queries) CountPracticeMatches(ctx context.Context, arg CountPracticeMat
 		&i.MatchingEntries,
 		&i.EligibleCards,
 		&i.DueCards,
+		&i.OverdueCards,
+		&i.PracticedCards,
 		&i.NewLearning,
 	)
 	return i, err
@@ -118,7 +124,9 @@ SELECT s.id, s.language_code, s.workflow, s.direction, s.status, s.version,
            AND e.kind = 'INITIAL' AND e.effective_rating IS NOT NULL) AS rated_initial,
        (SELECT count(*) FROM public.review_events e WHERE e.session_id = s.id
            AND e.kind <> 'INITIAL' AND e.effective_rating IS NOT NULL) AS rated_retries,
-       count(*) FILTER (WHERE c.pending_kind IN ('RETRY_1','RETRY_2')) AS pending_retries,
+       (count(*) FILTER (WHERE c.pending_kind='RETRY_1') +
+       CASE WHEN count(*) FILTER (WHERE c.excluded_kind='INITIAL')=0
+            THEN count(*) FILTER (WHERE c.pending_kind='RETRY_2') ELSE 0 END)::bigint AS pending_retries,
        count(*) FILTER (WHERE c.excluded_kind = 'INITIAL') AS excluded_initial,
        count(*) FILTER (WHERE c.excluded_kind IN ('RETRY_1','RETRY_2')) AS excluded_retries
 FROM public.practice_sessions s

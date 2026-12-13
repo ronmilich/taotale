@@ -382,7 +382,12 @@ func (q *Queries) LockPracticeSession(ctx context.Context, arg LockPracticeSessi
 }
 
 const practiceDispatchCandidates = `-- name: PracticeDispatchCandidates :many
-WITH candidates AS (
+WITH recent AS (
+    -- An undone attempt can be excluded by an edit. Its reserved sequence
+    -- must never supply a spacing credit, even after a subsequent rating.
+    SELECT r.sequence FROM public.review_events r
+    WHERE r.session_id=$1 AND r.effective_rating IS NOT NULL ORDER BY r.sequence DESC LIMIT 3
+), candidates AS (
     (SELECT id,session_id,vocabulary_entry_id,initial_ordinal,pending_kind,last_exposure_sequence
      FROM public.practice_session_cards p WHERE p.session_id=$1 AND p.pending_kind='INITIAL'
      ORDER BY initial_ordinal LIMIT 1)
@@ -396,8 +401,9 @@ WITH candidates AS (
      ORDER BY last_exposure_sequence LIMIT 7)
 )
 SELECT c.id,c.initial_ordinal,c.pending_kind,
-       coalesce((SELECT max(other.last_exposure_sequence) FROM public.practice_session_cards other
-                 WHERE other.session_id=c.session_id AND other.vocabulary_entry_id=c.vocabulary_entry_id),0)::bigint AS exposure
+       (SELECT count(*) FROM recent WHERE recent.sequence >
+           (SELECT max(other.last_exposure_sequence) FROM public.practice_session_cards other
+            WHERE other.session_id=c.session_id AND other.vocabulary_entry_id=c.vocabulary_entry_id))::bigint AS gap
 FROM candidates c ORDER BY c.last_exposure_sequence
 `
 
@@ -405,7 +411,7 @@ type PracticeDispatchCandidatesRow struct {
 	ID             pgtype.UUID
 	InitialOrdinal int32
 	PendingKind    pgtype.Text
-	Exposure       int64
+	Gap            int64
 }
 
 // Only the three most recent entries can fail spacing. Each has at most
@@ -423,7 +429,7 @@ func (q *Queries) PracticeDispatchCandidates(ctx context.Context, sessionID pgty
 			&i.ID,
 			&i.InitialOrdinal,
 			&i.PendingKind,
-			&i.Exposure,
+			&i.Gap,
 		); err != nil {
 			return nil, err
 		}

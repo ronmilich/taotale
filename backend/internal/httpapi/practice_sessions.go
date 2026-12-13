@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/url"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -14,6 +15,7 @@ import (
 
 func registerPracticeSessions(r *gin.Engine, store *persistence.Library) {
 	group := r.Group("/api/v1/practice/sessions")
+	group.GET("/:sessionId/results", func(c *gin.Context) { practiceResults(c, store) })
 	group.POST("", func(c *gin.Context) { startPractice(c, store) })
 	group.GET("/current", func(c *gin.Context) {
 		if !hasLibrary(c, store) {
@@ -73,11 +75,50 @@ func practiceSummaryDTO(s *queries.GetUnfinishedPracticeRow) gin.H {
 			"pendingRetries": s.PendingRetries, "excludedInitial": s.ExcludedInitial, "excludedRetries": s.ExcludedRetries}}
 }
 
-func practiceSessionDTO(s persistence.PracticeSessionState) gin.H {
+func practiceStateSummary(s persistence.PracticeSessionState) gin.H {
 	r, p := s.Record, s.Progress
-	dto := practiceSummaryDTO(&queries.GetUnfinishedPracticeRow{ID: r.ID, LanguageCode: r.LanguageCode, Workflow: r.Workflow,
+	return practiceSummaryDTO(&queries.GetUnfinishedPracticeRow{ID: r.ID, LanguageCode: r.LanguageCode, Workflow: r.Workflow,
 		Direction: r.Direction, Status: r.Status, Version: r.Version, ControllerEpoch: r.ControllerEpoch, InitialSize: r.InitialSize,
 		RatedInitial: p.RatedInitial, RatedRetries: p.RatedRetries, PendingRetries: p.PendingRetries, ExcludedInitial: p.ExcludedInitial, ExcludedRetries: p.ExcludedRetries})
+}
+
+func practiceResults(c *gin.Context, store *persistence.Library) {
+	id, ok := resourceID(c, "sessionId", "SESSION_NOT_FOUND")
+	if !ok {
+		return
+	}
+	query, err := url.ParseQuery(c.Request.URL.RawQuery)
+	limit := 5
+	if err == nil && query.Has("limit") {
+		limit, err = strconv.Atoi(query.Get("limit"))
+	}
+	if err != nil || limit < 1 || limit > 100 || len(query["limit"]) > 1 || len(query["cursor"]) > 1 || query.Has("cursor") && query.Get("cursor") == "" {
+		fail(c, 400, "VALIDATION_ERROR", "Send one page size from 1 to 100 and a valid results cursor.")
+		return
+	}
+	if !hasLibrary(c, store) {
+		return
+	}
+	result, err := store.PracticeResults(c.Request.Context(), id, query.Get("cursor"), limit)
+	if err != nil {
+		failPractice(c, err)
+		return
+	}
+	recall := result.Recall()
+	session := result.Session
+	c.JSON(200, gin.H{
+		"session": practiceStateSummary(session), "initialRatings": result.Initial,
+		"firstSuccesses": recall.FirstSuccess.Count, "firstFailures": recall.FirstFailure.Count,
+		"recovered": result.Recovered, "finalSuccesses": recall.FinalSuccess.Count,
+		"untestedInitial":    int64(session.Record.InitialSize) - session.Progress.RatedInitial - session.Progress.ExcludedInitial,
+		"totalRatedAttempts": result.Attempts, "undoAttemptId": session.Record.UndoAttemptID,
+		"difficultTotal": result.DifficultTotal, "difficultCards": result.DifficultCards, "nextCursor": result.NextCursor,
+	})
+}
+
+func practiceSessionDTO(s persistence.PracticeSessionState) gin.H {
+	r := s.Record
+	dto := practiceStateSummary(s)
 	config := gin.H{"languageCode": r.LanguageCode, "direction": r.Direction, "workflow": r.Workflow, "size": r.RequestedSize}
 	if r.Workflow == practice.Custom {
 		config["filters"] = s.Filters

@@ -68,6 +68,10 @@ func (s Library) ConfirmVocabularyImport(ctx context.Context, key pgtype.UUID, b
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		session, err := lockVocabularyPractice(ctx, q)
+		if err != nil {
+			return err
+		}
 		if _, err := q.LockEnabledImportLanguage(ctx, batch.Language); err != nil {
 			return missing(err, ErrUnsupportedLanguage)
 		}
@@ -90,6 +94,7 @@ func (s Library) ConfirmVocabularyImport(ctx context.Context, key pgtype.UUID, b
 		slices.SortFunc(ordered, func(a, b ImportCandidate) int {
 			return strings.Compare(a.Content.NormalizedWordKey.String, b.Content.NormalizedWordKey.String)
 		})
+		var changed []pgtype.UUID
 		for _, candidate := range ordered {
 			word := existing[candidate.Content.NormalizedWordKey.String]
 			if candidate.ExpectedID.Valid {
@@ -101,6 +106,9 @@ func (s Library) ConfirmVocabularyImport(ctx context.Context, key pgtype.UUID, b
 				}
 				if err := updateImportWord(ctx, q, batch, candidate, word); err != nil {
 					return err
+				}
+				if candidate.Content.SetMeaning && candidate.Content.Meaning != word.Meaning {
+					changed = append(changed, word.ID)
 				}
 				record.UpdatedCount++
 			} else {
@@ -123,6 +131,9 @@ func (s Library) ConfirmVocabularyImport(ctx context.Context, key pgtype.UUID, b
 				record.CreatedIds = append(record.CreatedIds, row.ID)
 				record.SyncState = "PENDING"
 			}
+		}
+		if err := invalidatePractice(ctx, q, session, changed, "CONTENT_CHANGED"); err != nil {
+			return err
 		}
 		result, err = q.RecordImportExecution(ctx, record)
 		return err

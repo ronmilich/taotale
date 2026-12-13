@@ -22,6 +22,10 @@ M13 implements durable reveal and atomic rating. The [rating report](M13-practic
 
 M14 implements single-level Undo and corrected ratings. The [correction report](M14-practice-undo.md) describes the eligibility window, restored memory and queue, audit history, recovery after receipt expiry and PostgreSQL checks.
 
+M15 connects Vocabulary and Import writes to the Practice queue. The [integration report](M15-practice-vocabulary.md) covers the shared transaction, edit and deletion races, and the real importer acceptance test.
+
+M16 implements session results and reusable longitudinal statistics. The [results report](M16-practice-results.md) covers the calculations, reporting periods, difficult-card pagination and million-review fixture.
+
 ## 1. Strategy and constraints
 
 Release Import independently first; build Practice on the same vocabulary identity, shared mutation boundaries and existing local architecture. Validate FSRS early in an isolated spike (can run alongside Import after the audit), but do not ship speculative Practice schema or UI in the Import release. Keep Go/Gin, PostgreSQL/pgx/sqlc, OpenAPI 3.1, SolidJS/TypeScript, existing UI library, local single-owner deployment. No new infrastructure, duplicate vocabulary stores, or unapproved runtime dependencies. The FSRS dependency is subject to its explicit approval/validation gate.

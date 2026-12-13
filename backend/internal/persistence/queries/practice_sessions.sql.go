@@ -195,7 +195,9 @@ func (q *Queries) GetPracticeDisplayCard(ctx context.Context, arg GetPracticeDis
 }
 
 const getPracticeProgress = `-- name: GetPracticeProgress :one
-SELECT count(*) FILTER (WHERE c.pending_kind IN ('RETRY_1','RETRY_2')) AS pending_retries,
+SELECT (count(*) FILTER (WHERE c.pending_kind='RETRY_1') +
+       CASE WHEN count(*) FILTER (WHERE c.excluded_kind='INITIAL')=0
+            THEN count(*) FILTER (WHERE c.pending_kind='RETRY_2') ELSE 0 END)::bigint AS pending_retries,
        count(*) FILTER (WHERE c.excluded_kind = 'INITIAL') AS excluded_initial,
        count(*) FILTER (WHERE c.excluded_kind IN ('RETRY_1','RETRY_2')) AS excluded_retries,
        (SELECT count(*) FROM public.review_events e WHERE e.session_id = $1

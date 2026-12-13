@@ -243,7 +243,7 @@ export interface paths {
         };
         /**
          * Read effective results with a version-bound difficult-card cursor
-         * @description Return the aggregate over the complete fixed selection and one ranked page. Bind opaque cursors to the session and version. Reject stale cursors with VERSION_CONFLICT. A null nextCursor means the complete list was consumed.
+         * @description Return the aggregate over the complete fixed selection and one ranked page for completed or early-ended sessions. Bind opaque cursors to the session and version. Reject stale cursors with VERSION_CONFLICT. A null nextCursor means the complete list was consumed. For first and final recall and the rating distribution divide by ratedInitial. For recovery divide by firstFailures. A zero denominator means unavailable.
          */
         get: operations["getPracticeResults"];
         put?: never;
@@ -2492,6 +2492,7 @@ export interface operations {
             403: components["responses"]["APIError"];
             404: components["responses"]["PracticeError"];
             409: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
             500: components["responses"]["APIError"];
             503: components["responses"]["APIError"];
             504: components["responses"]["APIError"];

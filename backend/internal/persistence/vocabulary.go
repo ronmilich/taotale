@@ -94,6 +94,10 @@ func (s Library) PatchVocabulary(ctx context.Context, patch queries.UpdateVocabu
 	var language string
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		q := queries.New(tx)
+		session, err := lockVocabularyPractice(ctx, q)
+		if err != nil {
+			return err
+		}
 		row, err := q.GetVocabulary(ctx, patch.ID)
 		if err != nil {
 			return missing(err, ErrVocabularyNotFound)
@@ -104,9 +108,15 @@ func (s Library) PatchVocabulary(ctx context.Context, patch queries.UpdateVocabu
 				return err
 			}
 		}
+		revision := row.ContentRevision
 		row, err = q.UpdateVocabulary(ctx, patch)
 		if err != nil {
 			return missing(err, ErrVocabularyNotFound)
+		}
+		if row.ContentRevision != revision {
+			if err := invalidatePractice(ctx, q, session, []pgtype.UUID{row.ID}, "CONTENT_CHANGED"); err != nil {
+				return err
+			}
 		}
 		if topics != nil {
 			if err := q.ClearVocabularyTopics(ctx, row.ID); err != nil {
@@ -215,11 +225,21 @@ func (s Library) PreviewVocabulary(ctx context.Context, language string, keys []
 }
 
 func (s Library) DeleteVocabulary(ctx context.Context, id pgtype.UUID) error {
-	count, err := queries.New(s.Pool).DeleteVocabulary(ctx, id)
-	if err == nil && count == 0 {
-		return ErrVocabularyNotFound
-	}
-	return err
+	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		q := queries.New(tx)
+		session, err := lockVocabularyPractice(ctx, q)
+		if err != nil {
+			return err
+		}
+		count, err := q.DeleteVocabulary(ctx, id)
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return ErrVocabularyNotFound
+		}
+		return invalidatePractice(ctx, q, session, []pgtype.UUID{id}, "DELETED")
+	})
 }
 
 func checkVocabularySource(ctx context.Context, q *queries.Queries, itemID pgtype.UUID, language string) error {
@@ -370,6 +390,10 @@ func (s Library) BulkVocabulary(ctx context.Context, language string, ids []pgty
 	var count int64
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		q := queries.New(tx)
+		session, err := lockVocabularyPractice(ctx, q)
+		if err != nil {
+			return err
+		}
 		locked, err := q.LockVocabularySelection(ctx, queries.LockVocabularySelectionParams{LanguageCode: language, Ids: ids})
 		if err != nil {
 			return err
@@ -384,6 +408,9 @@ func (s Library) BulkVocabulary(ctx context.Context, language string, ids []pgty
 		}
 		if err == nil && count != int64(len(ids)) {
 			return ErrVocabularySelection
+		}
+		if err == nil && status == nil {
+			return invalidatePractice(ctx, q, session, ids, "DELETED")
 		}
 		return err
 	})

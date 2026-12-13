@@ -71,7 +71,7 @@ func TestOpenAPIConformance(t *testing.T) {
 			status := http.StatusOK
 			practiceMutation := false
 			switch operation {
-			case "getCurrentPractice", "getPracticeSession":
+			case "getCurrentPractice", "getPracticeSession", "getPracticeResults":
 				status = http.StatusServiceUnavailable
 			case "startPractice":
 				practiceMutation = true
@@ -215,10 +215,7 @@ func TestOpenAPIConformance(t *testing.T) {
 			assertAPIError(t, result, 413, "PAYLOAD_TOO_LARGE")
 		})
 	}
-	for key, route := range operations {
-		if strings.HasPrefix(route.Path, "/practice/") && route.Operation.Extensions["x-contract-only"] == true {
-			continue // M09 contract precedes the M10–16 handlers.
-		}
+	for key := range operations {
 		t.Errorf("OpenAPI route %s is missing from Gin", key)
 	}
 }

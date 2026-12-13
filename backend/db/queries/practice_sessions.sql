@@ -5,7 +5,9 @@ SELECT s.* FROM public.practice_sessions s WHERE s.id = $1 AND s.user_id = (SELE
 SELECT * FROM public.practice_session_cards WHERE session_id = $1 AND id = $2;
 
 -- name: GetPracticeProgress :one
-SELECT count(*) FILTER (WHERE c.pending_kind IN ('RETRY_1','RETRY_2')) AS pending_retries,
+SELECT (count(*) FILTER (WHERE c.pending_kind='RETRY_1') +
+       CASE WHEN count(*) FILTER (WHERE c.excluded_kind='INITIAL')=0
+            THEN count(*) FILTER (WHERE c.pending_kind='RETRY_2') ELSE 0 END)::bigint AS pending_retries,
        count(*) FILTER (WHERE c.excluded_kind = 'INITIAL') AS excluded_initial,
        count(*) FILTER (WHERE c.excluded_kind IN ('RETRY_1','RETRY_2')) AS excluded_retries,
        (SELECT count(*) FROM public.review_events e WHERE e.session_id = sqlc.arg(session_id)

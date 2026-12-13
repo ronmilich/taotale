@@ -356,9 +356,8 @@ paths:
   /practice/sessions/{sessionId}/results:
     get:
       operationId: getPracticeResults
-      x-contract-only: true
       summary: Read effective results with a version-bound difficult-card cursor
-      description: Return the aggregate over the complete fixed selection and one ranked page. Bind opaque cursors to the session and version. Reject stale cursors with VERSION_CONFLICT. A null nextCursor means the complete list was consumed.
+      description: Return the aggregate over the complete fixed selection and one ranked page for completed or early-ended sessions. Bind opaque cursors to the session and version. Reject stale cursors with VERSION_CONFLICT. A null nextCursor means the complete list was consumed. For first and final recall and the rating distribution divide by ratedInitial. For recovery divide by firstFailures. A zero denominator means unavailable.
       parameters:
         - {$ref: '#/components/parameters/PracticeSessionId'}
         - {in: query, name: cursor, schema: {type: string}}
@@ -375,6 +374,7 @@ paths:
         '403': {$ref: '#/components/responses/APIError'}
         '404': {$ref: '#/components/responses/PracticeError'}
         '409': {$ref: '#/components/responses/PracticeError'}
+        '413': {$ref: '#/components/responses/APIError'}
         '500': {$ref: '#/components/responses/APIError'}
         '503': {$ref: '#/components/responses/APIError'}
         '504': {$ref: '#/components/responses/APIError'}
