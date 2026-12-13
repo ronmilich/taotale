@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"bytes"
+	"encoding/json"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -29,15 +31,8 @@ func practiceSummary(c *gin.Context, store *persistence.Library) {
 		failLibrary(c, err)
 		return
 	}
-	var unfinished gin.H
-	if s := summary.Unfinished; s != nil {
-		unfinished = gin.H{"sessionId": s.ID, "languageCode": s.LanguageCode, "workflow": s.Workflow, "direction": s.Direction,
-			"status": s.Status, "version": s.Version, "controllerEpoch": s.ControllerEpoch,
-			"progress": gin.H{"initialSize": s.InitialSize, "ratedInitial": s.RatedInitial, "ratedRetries": s.RatedRetries,
-				"pendingRetries": s.PendingRetries, "excludedInitial": s.ExcludedInitial, "excludedRetries": s.ExcludedRetries}}
-	}
 	c.JSON(200, gin.H{"usableEntries": summary.UsableEntries, "dueCards": summary.DueCards, "eligibleNewCards": summary.EligibleNewCards,
-		"remainingAllowance": summary.RemainingAllowance, "unfinishedSession": unfinished})
+		"remainingAllowance": summary.RemainingAllowance, "unfinishedSession": practiceSummaryDTO(summary.Unfinished)})
 }
 
 type practiceFilters struct {
@@ -47,20 +42,30 @@ type practiceFilters struct {
 	MinimumFailures field[int]      `json:"minimumPreviousFailures"`
 }
 
-type practicePreviewInput struct {
-	Language  string           `json:"languageCode"`
-	Direction string           `json:"direction"`
-	Workflow  string           `json:"workflow"`
-	Size      string           `json:"size"`
-	Filters   *practiceFilters `json:"filters"`
+type practiceConfigInput struct {
+	Language  string          `json:"languageCode"`
+	Direction string          `json:"direction"`
+	Workflow  string          `json:"workflow"`
+	Size      string          `json:"size"`
+	Filters   json.RawMessage `json:"filters"`
 }
 
-func (input practicePreviewInput) config() (practice.Config, bool) {
+func (input practiceConfigInput) config() (practice.Config, bool) {
 	config := practice.DefaultConfig(input.Language, input.Workflow)
 	config.Direction, config.Size = input.Direction, input.Size
-	f := input.Filters
-	if input.Workflow != practice.Custom || !tts.SupportsLanguage(input.Language) || f == nil {
+	if !tts.SupportsLanguage(input.Language) {
 		return config, false
+	}
+	if input.Workflow == practice.Daily {
+		return config, input.Filters == nil && config.Valid()
+	}
+	var f practiceFilters
+	if input.Filters != nil {
+		decoder := json.NewDecoder(bytes.NewReader(input.Filters))
+		decoder.DisallowUnknownFields()
+		if bytes.Equal(input.Filters, []byte("null")) || decoder.Decode(&f) != nil {
+			return config, false
+		}
 	}
 	if f.Status.Set {
 		config.Status = defaultValue(f.Status.Value)
@@ -85,12 +90,12 @@ func practiceIDs(f field[[]string]) ([]pgtype.UUID, bool) {
 }
 
 func practicePreview(c *gin.Context, store *persistence.Library) {
-	input := practicePreviewInput{Filters: &practiceFilters{}}
+	var input practiceConfigInput
 	if !DecodeJSON(c, &input) {
 		return
 	}
 	config, ok := input.config()
-	if !ok {
+	if !ok || input.Workflow != practice.Custom {
 		fail(c, 400, "VALIDATION_ERROR", "Choose a supported language, direction, size and valid Custom filters.")
 		return
 	}

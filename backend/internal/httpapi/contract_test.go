@@ -69,7 +69,19 @@ func TestOpenAPIConformance(t *testing.T) {
 			operation := contractRoute.Operation.OperationID
 			var body string
 			status := http.StatusOK
+			practiceMutation := false
 			switch operation {
+			case "getCurrentPractice", "getPracticeSession":
+				status = http.StatusServiceUnavailable
+			case "startPractice":
+				practiceMutation = true
+				body, status = `{"sessionId":"`+contractID+`","config":{"languageCode":"ko-KR","workflow":"DAILY_REVIEW","direction":"RECOGNITION","size":"30"}}`, http.StatusServiceUnavailable
+			case "takeoverPracticeSession":
+				practiceMutation = true
+				body, status = `{"expectedVersion":1,"expectedControllerEpoch":1}`, http.StatusServiceUnavailable
+			case "pausePracticeSession", "resumePracticeSession", "endPracticeSession", "closeResultsPracticeSession":
+				practiceMutation = true
+				body, status = `{"expectedVersion":1,"controllerToken":"`+contractID+`"}`, http.StatusServiceUnavailable
 			case "getPracticeSummary":
 				url += "?languageCode=ko-KR&direction=RECOGNITION"
 				status = http.StatusServiceUnavailable
@@ -126,7 +138,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"name":"Example"}`, http.StatusServiceUnavailable
 			}
 			req := httptest.NewRequest(route.Method, url, strings.NewReader(body))
-			if operation == "generateDraftAudio" || operation == "generateRevisionAudio" || operation == "createTTSPreview" || operation == "publishPreview" || operation == "confirmVocabularyImport" {
+			if practiceMutation || operation == "generateDraftAudio" || operation == "generateRevisionAudio" || operation == "createTTSPreview" || operation == "publishPreview" || operation == "confirmVocabularyImport" {
 				req.Header.Set("Idempotency-Key", contractID)
 			}
 			if body != "" {

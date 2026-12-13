@@ -38,6 +38,9 @@ func (c *Cleaner) Close() {
 
 func (c *Cleaner) Pass(ctx context.Context) error {
 	q := queries.New(c.Pool)
+	if err := q.DeleteExpiredPracticeReceipts(ctx); err != nil {
+		return err
+	}
 	if err := q.DeleteExpiredPreviews(ctx, batchSize); err != nil {
 		return err
 	}

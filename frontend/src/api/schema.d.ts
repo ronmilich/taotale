@@ -2093,6 +2093,7 @@ export interface operations {
             };
             400: components["responses"]["PracticeError"];
             403: components["responses"]["APIError"];
+            413: components["responses"]["APIError"];
             500: components["responses"]["APIError"];
             503: components["responses"]["APIError"];
             504: components["responses"]["APIError"];
@@ -2124,6 +2125,7 @@ export interface operations {
             400: components["responses"]["PracticeError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["PracticeError"];
+            413: components["responses"]["APIError"];
             500: components["responses"]["APIError"];
             503: components["responses"]["APIError"];
             504: components["responses"]["APIError"];

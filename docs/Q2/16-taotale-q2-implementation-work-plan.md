@@ -16,6 +16,8 @@ M10 implements the Daily summary and Custom preview. Session admission can call 
 
 M11 provides the [in-memory repetition queue](../../backend/internal/practice/queue.go) for both workflows. It accepts the ordered M10 selection, keeps the same attempt UUID across restore, and preserves initial and retry assessments separately. The [queue tests](../../backend/internal/practice/queue_test.go) exercise Mixed spacing, exclusions, retry limits, and deterministic continuation from a checkpoint.
 
+M12 implements the eight practice session lifecycle operations. Admission fixes the initial card order and closes the preceding final Undo window in the same transaction. The [lifecycle report](M12-practice-lifecycle.md) describes how clients recover after a lost response, how control transfers between tabs, and which restart and concurrency checks passed.
+
 ## 1. Strategy and constraints
 
 Release Import independently first; build Practice on the same vocabulary identity, shared mutation boundaries and existing local architecture. Validate FSRS early in an isolated spike (can run alongside Import after the audit), but do not ship speculative Practice schema or UI in the Import release. Keep Go/Gin, PostgreSQL/pgx/sqlc, OpenAPI 3.1, SolidJS/TypeScript, existing UI library, local single-owner deployment. No new infrastructure, duplicate vocabulary stores, or unapproved runtime dependencies. The FSRS dependency is subject to its explicit approval/validation gate.
