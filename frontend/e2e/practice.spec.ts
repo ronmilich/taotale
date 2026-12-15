@@ -106,7 +106,7 @@ test("retries failed reads and discards an outdated Custom preview", async ({ pa
   await page.getByRole("link", { name: "Practice", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Could not load the practice summary");
   await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByText(/Due cards/)).toBeVisible();
+  await expect(page.getByText(/^\d+Due cards$/)).toBeVisible();
   await page.route("**/practice/preview", (route) => route.abort(), { times: 1 });
   await page.getByRole("button", { name: "Custom Practice", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Could not load the preview");
@@ -138,12 +138,7 @@ test("starts from a revalidated selection, resumes across languages and permanen
   page,
   request,
   context,
-}, info) => {
-  // Only one worker may own the installation's unfinished session.
-  test.skip(
-    info.config.workers > 1 && info.project.name !== "desktop",
-    "Single owner lifecycle runs once across both viewports.",
-  );
+}) => {
   const key = crypto.randomUUID().slice(0, 8);
   const languageCode = "zh-CN";
   const name = "Topic " + key;
@@ -207,6 +202,7 @@ test("starts from a revalidated selection, resumes across languages and permanen
     expect(starts).toHaveLength(2);
     expect(starts[0]).toBe(starts[1]);
     const url = page.url();
+    await page.getByRole("button", { name: "End Session" }).click();
     await page.getByRole("button", { name: "Save & Exit" }).click();
     await page.getByLabel("Reading language").selectOption("ko-KR");
     const unfinished = page.getByRole("region", { name: "Unfinished session" });
@@ -222,10 +218,13 @@ test("starts from a revalidated selection, resumes across languages and permanen
     other.once("dialog", (dialog) => dialog.accept());
     await other.getByRole("button", { name: "Resume" }).click();
     await expect(other).toHaveURL(url);
-    await other.getByRole("link", { name: "Back to Practice" }).click();
+    await other.getByRole("button", { name: "End Session" }).click();
+    await other.getByRole("button", { name: "Save & Exit" }).click();
     other.once("dialog", (dialog) => dialog.accept());
     await other.getByRole("button", { name: "End session" }).click();
-    await expect(other.getByText(/Session ended/)).toBeVisible();
+    await expect(other.getByRole("heading", { name: "Ended early" })).toBeVisible();
+    await expect(other.getByText("N/A").first()).toBeVisible();
+    await other.getByRole("link", { name: "Back to Practice" }).click();
     expect((await (await request.get(sessions + "/current")).json()).session).toBeNull();
     await other.getByLabel("Reading language").selectOption("zh-CN");
     await other.getByRole("radio", { name: /^10$/ }).check();
@@ -238,10 +237,13 @@ test("starts from a revalidated selection, resumes across languages and permanen
       direction: "RECOGNITION",
       size: "10",
     });
-    await other.getByRole("link", { name: "Back to Practice" }).click();
+    await other.getByRole("button", { name: "End Session" }).click();
+    await other.getByRole("button", { name: "Save & Exit" }).click();
     other.once("dialog", (dialog) => dialog.accept());
     await other.getByRole("button", { name: "End session" }).click();
-    await expect(other.getByText(/Session ended/)).toBeVisible();
+    await expect(other.getByRole("heading", { name: "Ended early" })).toBeVisible();
+    await expect(other.getByText("N/A").first()).toBeVisible();
+    await other.getByRole("link", { name: "Back to Practice" }).click();
   } finally {
     await request.delete(api + "/vocabulary/" + id);
     await request.delete(api + "/items/" + item);

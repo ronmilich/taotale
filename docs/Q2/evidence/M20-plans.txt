@@ -1,0 +1,149 @@
+PREPARE
+PREPARE
+PREPARE
+Aggregate  (cost=3752.71..3752.72 rows=1 width=48) (actual time=45.269..45.273 rows=1.00 loops=1)
+  Buffers: shared hit=3 read=712
+  InitPlan 1
+    ->  Index Scan using users_singleton_key on users  (cost=0.15..8.17 rows=435 width=16) (actual time=0.056..0.057 rows=1.00 loops=1)
+          Index Cond: (singleton = true)
+          Index Searches: 1
+          Buffers: shared read=2
+  ->  Sort  (cost=3249.55..3299.05 rows=19800 width=33) (actual time=39.668..40.798 rows=20000.00 loops=1)
+        Sort Key: v.id
+        Sort Method: quicksort  Memory: 1862kB
+        Buffers: shared hit=3 read=712
+        ->  Hash Left Join  (cost=966.00..1836.50 rows=19800 width=33) (actual time=10.549..32.573 rows=20000.00 loops=1)
+              Hash Cond: ((v.id = m.vocabulary_entry_id) AND (('RECOGNITION'::text) = m.direction))
+              Buffers: shared read=712
+              ->  Nested Loop  (cost=0.00..766.53 rows=19800 width=57) (actual time=0.157..14.270 rows=20000.00 loops=1)
+                    Buffers: shared read=246
+                    ->  Seq Scan on vocabulary_entries v  (cost=0.00..519.00 rows=9900 width=25) (actual time=0.148..9.455 rows=10000.00 loops=1)
+                          Filter: ((user_id = (InitPlan 1).col1) AND (language_code = 'zh-CN'::text) AND (status = 'LEARNING'::text) AND (btrim(word, ' '::text) <> ''::text) AND (btrim(meaning, ' '::text) <> ''::text))
+                          Buffers: shared read=246
+                    ->  Materialize  (cost=0.00..0.04 rows=2 width=32) (actual time=0.000..0.000 rows=2.00 loops=10000)
+                          Storage: Memory  Maximum Storage: 17kB
+                          ->  Append  (cost=0.00..0.03 rows=2 width=32) (actual time=0.001..0.004 rows=2.00 loops=1)
+                                ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.001 rows=1.00 loops=1)
+                                ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+              ->  Hash  (cost=666.00..666.00 rows=20000 width=37) (actual time=10.259..10.260 rows=20000.00 loops=1)
+                    Buckets: 32768  Batches: 1  Memory Usage: 1604kB
+                    Buffers: shared read=466
+                    ->  Seq Scan on practice_cards m  (cost=0.00..666.00 rows=20000 width=37) (actual time=0.060..5.219 rows=20000.00 loops=1)
+                          Buffers: shared read=466
+Planning:
+  Buffers: shared hit=332 read=34 dirtied=5
+Planning Time: 3.440 ms
+Execution Time: 45.781 ms
+Result  (cost=1844.66..2636.71 rows=19801 width=236) (actual time=14.317..61.287 rows=20000.00 loops=1)
+  Buffers: shared hit=718
+  CTE matches
+    ->  Hash Left Join  (cost=974.17..1844.66 rows=19800 width=157) (actual time=14.311..40.450 rows=20000.00 loops=1)
+          Hash Cond: ((v.id = m.vocabulary_entry_id) AND (('RECOGNITION'::text) = m.direction))
+          Buffers: shared hit=712
+          InitPlan 1
+            ->  Index Scan using users_singleton_key on users  (cost=0.15..8.17 rows=435 width=16) (actual time=0.010..0.010 rows=1.00 loops=1)
+                  Index Cond: (singleton = true)
+                  Index Searches: 1
+                  Buffers: shared hit=2
+          ->  Nested Loop  (cost=0.00..766.53 rows=19800 width=65) (actual time=0.032..15.132 rows=20000.00 loops=1)
+                Buffers: shared hit=246
+                ->  Seq Scan on vocabulary_entries v  (cost=0.00..519.00 rows=9900 width=33) (actual time=0.028..9.685 rows=10000.00 loops=1)
+                      Filter: ((user_id = (InitPlan 1).col1) AND (language_code = 'zh-CN'::text) AND (status = 'LEARNING'::text) AND (btrim(word, ' '::text) <> ''::text) AND (btrim(meaning, ' '::text) <> ''::text))
+                      Buffers: shared hit=246
+                ->  Materialize  (cost=0.00..0.04 rows=2 width=32) (actual time=0.000..0.000 rows=2.00 loops=10000)
+                      Storage: Memory  Maximum Storage: 17kB
+                      ->  Append  (cost=0.00..0.03 rows=2 width=32) (actual time=0.000..0.003 rows=2.00 loops=1)
+                            ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.001 rows=1.00 loops=1)
+                            ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.001 rows=1.00 loops=1)
+          ->  Hash  (cost=666.00..666.00 rows=20000 width=121) (actual time=13.945..13.945 rows=20000.00 loops=1)
+                Buckets: 32768  Batches: 1  Memory Usage: 3245kB
+                Buffers: shared hit=466
+                ->  Seq Scan on practice_cards m  (cost=0.00..666.00 rows=20000 width=121) (actual time=0.010..5.245 rows=20000.00 loops=1)
+                      Buffers: shared hit=466
+  ->  Append  (cost=0.00..495.03 rows=19801 width=220) (actual time=14.314..53.347 rows=20000.00 loops=1)
+        Buffers: shared hit=718
+        ->  CTE Scan on matches  (cost=0.00..396.00 rows=19800 width=220) (actual time=14.313..52.041 rows=20000.00 loops=1)
+              Storage: Memory  Maximum Storage: 3468kB
+              Buffers: shared hit=712
+        ->  Subquery Scan on "*SELECT* 2"  (cost=0.01..0.03 rows=1 width=220) (actual time=0.044..0.045 rows=0.00 loops=1)
+              Buffers: shared hit=6
+              ->  Limit  (cost=0.01..0.02 rows=1 width=252) (actual time=0.043..0.044 rows=0.00 loops=1)
+                    Buffers: shared hit=6
+                    ->  Sort  (cost=0.01..0.02 rows=0 width=252) (actual time=0.043..0.043 rows=0.00 loops=1)
+                          Sort Key: created_at, id, direction COLLATE "C"
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=6
+                          ->  Result  (cost=0.00..0.00 rows=0 width=252) (actual time=0.001..0.001 rows=0.00 loops=1)
+                                One-Time Filter: false
+Planning:
+  Buffers: shared hit=64 read=1 dirtied=1
+Planning Time: 0.989 ms
+Execution Time: 62.694 ms
+Aggregate  (cost=95852.77..95852.78 rows=1 width=40) (actual time=286.991..286.993 rows=1.00 loops=1)
+  Buffers: shared hit=38810 read=11596 dirtied=1543 written=836
+  InitPlan 1
+    ->  Aggregate  (cost=36113.98..36113.99 rows=1 width=8) (actual time=66.362..66.363 rows=1.00 loops=1)
+          Buffers: shared hit=18646 read=1473 written=23
+          ->  Index Scan using review_events_session_id_sequence_key on review_events e  (cost=0.42..36060.37 rows=21444 width=0) (actual time=0.691..65.196 rows=20000.00 loops=1)
+                Index Cond: (session_id = '507e01e6-6068-45fb-a0f9-adcc4e2349a1'::uuid)
+                Filter: ((effective_rating IS NOT NULL) AND (kind = 'INITIAL'::text))
+                Index Searches: 1
+                Buffers: shared hit=18646 read=1473 written=23
+  InitPlan 2
+    ->  Aggregate  (cost=36060.37..36060.38 rows=1 width=8) (actual time=11.438..11.439 rows=1.00 loops=1)
+          Buffers: shared hit=20119
+          ->  Index Scan using review_events_session_id_sequence_key on review_events e_1  (cost=0.42..36060.37 rows=1 width=0) (actual time=11.435..11.436 rows=0.00 loops=1)
+                Index Cond: (session_id = '507e01e6-6068-45fb-a0f9-adcc4e2349a1'::uuid)
+                Filter: ((effective_rating IS NOT NULL) AND (kind <> 'INITIAL'::text))
+                Rows Removed by Filter: 20000
+                Index Searches: 1
+                Buffers: shared hit=20119
+  ->  Bitmap Heap Scan on practice_session_cards c  (cost=816.97..23274.40 rows=20200 width=64) (actual time=91.528..204.471 rows=20000.00 loops=1)
+        Recheck Cond: (session_id = '507e01e6-6068-45fb-a0f9-adcc4e2349a1'::uuid)
+        Heap Blocks: exact=10000
+        Buffers: shared hit=45 read=10123 dirtied=1543 written=813
+        ->  Bitmap Index Scan on practice_session_cards_session_id_id_key  (cost=0.00..811.92 rows=20200 width=0) (actual time=90.186..90.186 rows=20000.00 loops=1)
+              Index Cond: (session_id = '507e01e6-6068-45fb-a0f9-adcc4e2349a1'::uuid)
+              Index Searches: 1
+              Buffers: shared read=168
+Planning:
+  Buffers: shared hit=251 read=16 dirtied=2
+Planning Time: 2.710 ms
+Execution Time: 287.139 ms
+BEGIN
+INSERT 0 1
+PREPARE
+Insert on practice_session_cards  (cost=2737.23..4237.18 rows=0 width=0) (actual time=4320.894..4320.897 rows=0.00 loops=1)
+  Buffers: shared hit=487900 read=12098 dirtied=19530 written=5322
+  WAL: records=151608 fpi=17246 bytes=111441917 buffers full=3463
+  ->  Subquery Scan on "*SELECT*"  (cost=2737.23..4237.18 rows=20000 width=277) (actual time=13.648..163.868 rows=20000.00 loops=1)
+        Buffers: shared hit=247
+        ->  Result  (cost=2737.23..4037.18 rows=20000 width=205) (actual time=13.647..155.221 rows=20000.00 loops=1)
+              Buffers: shared hit=247
+              ->  Incremental Sort  (cost=2737.23..3687.18 rows=20000 width=193) (actual time=13.645..38.787 rows=20000.00 loops=1)
+                    Sort Key: v.id, selected.direction
+                    Presorted Key: v.id
+                    Full-sort Groups: 625  Sort Method: quicksort  Average Memory: 29kB  Peak Memory: 29kB
+                    Buffers: shared hit=247
+                    ->  Merge Join  (cost=2737.18..3137.18 rows=20000 width=193) (actual time=13.605..25.175 rows=20000.00 loops=1)
+                          Merge Cond: (selected.entry_id = v.id)
+                          Buffers: shared hit=244
+                          ->  Sort  (cost=1728.79..1778.79 rows=20000 width=52) (actual time=8.139..9.660 rows=20000.00 loops=1)
+                                Sort Key: selected.entry_id
+                                Sort Method: quicksort  Memory: 1784kB
+                                ->  Subquery Scan on selected  (cost=0.00..300.02 rows=20000 width=52) (actual time=0.004..4.153 rows=20000.00 loops=1)
+                                      ->  ProjectSet  (cost=0.00..100.02 rows=20000 width=52) (actual time=0.003..2.611 rows=20000.00 loops=1)
+                                            ->  Result  (cost=0.00..0.01 rows=1 width=0) (actual time=0.000..0.001 rows=1.00 loops=1)
+                          ->  Sort  (cost=1008.39..1033.39 rows=10000 width=105) (actual time=5.462..7.392 rows=10000.00 loops=1)
+                                Sort Key: v.id
+                                Sort Method: quicksort  Memory: 1321kB
+                                Buffers: shared hit=244
+                                ->  Seq Scan on vocabulary_entries v  (cost=0.00..344.00 rows=10000 width=105) (actual time=0.027..2.609 rows=10000.00 loops=1)
+                                      Buffers: shared hit=244
+Planning:
+  Buffers: shared hit=140
+Planning Time: 53.781 ms
+Trigger for constraint practice_session_cards_session_id_fkey: time=258.150 calls=20000
+Trigger practice_selection_identity: time=924.751 calls=20000
+Execution Time: 4581.443 ms
+ROLLBACK

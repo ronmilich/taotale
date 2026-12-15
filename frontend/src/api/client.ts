@@ -18,6 +18,8 @@ export type PracticeStart = components["schemas"]["PracticeStart"];
 export type SessionMutation = components["schemas"]["PracticeMutationResult"];
 export type PracticeSession = components["schemas"]["PracticeSession"];
 export type PracticeSessionSummary = components["schemas"]["PracticeSessionSummary"];
+export type PracticeRating = components["schemas"]["PracticeRating"];
+export type PracticeResults = components["schemas"]["PracticeResults"];
 export type VocabularyEntry = components["schemas"]["VocabularyEntry"];
 export type VocabularyDetail = components["schemas"]["VocabularyDetail"];
 export type VocabularyStatus = components["schemas"]["VocabularyStatus"];
@@ -96,35 +98,36 @@ function sessionPath(id: string) {
   return `/practice/sessions/${encodeURIComponent(id)}`;
 }
 
-export function getPracticeSession(id: string, signal: AbortSignal) {
-  return readJSON<PracticeSession>(sessionPath(id), signal);
+export function getPracticeSession(id: string, signal: AbortSignal, mutationKey?: string) {
+  const query = mutationKey ? "?" + new URLSearchParams({ mutationKey }) : "";
+  return readJSON<PracticeSession>(sessionPath(id) + query, signal);
+}
+
+export function getPracticeResults(id: string, signal: AbortSignal, cursor?: string) {
+  const query = cursor ? "?" + new URLSearchParams({ cursor, limit: "100" }) : "";
+  return readJSON<PracticeResults>(sessionPath(id) + "/results" + query, signal);
 }
 
 export function startPractice(body: PracticeStart, key: string) {
   return keyedPost<SessionMutation>("/practice/sessions", body, key, AbortSignal.timeout(15_000));
 }
 
-export function changePracticeSession(
-  id: string,
-  action: "resume" | "end" | "pause",
-  body: components["schemas"]["PracticeCommand"],
-  key: string,
-) {
+export type PracticeChange = {
+  id: string;
+  key: string;
+} & (
+  | {
+      action: "resume" | "end" | "pause" | "close-results";
+      body: components["schemas"]["PracticeCommand"];
+    }
+  | { action: "takeover"; body: components["schemas"]["PracticeTakeover"] }
+  | { action: "reveal" | "undo"; body: components["schemas"]["PracticeAttemptCommand"] }
+  | { action: "rate"; body: components["schemas"]["PracticeRate"] }
+);
+
+export function changePracticeSession({ id, action, body, key }: PracticeChange) {
   return keyedPost<SessionMutation>(
     `${sessionPath(id)}/${action}`,
-    body,
-    key,
-    AbortSignal.timeout(15_000),
-  );
-}
-
-export function takeOverPractice(
-  id: string,
-  body: components["schemas"]["PracticeTakeover"],
-  key: string,
-) {
-  return keyedPost<SessionMutation>(
-    `${sessionPath(id)}/takeover`,
     body,
     key,
     AbortSignal.timeout(15_000),

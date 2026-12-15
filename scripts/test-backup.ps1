@@ -18,10 +18,10 @@ function Docker {
     & docker.exe @args
     if ($LASTEXITCODE) { throw "Docker exited $LASTEXITCODE." }
 }
-function Request($port, $route, $method = 'GET', $data, $idempotency = $false) {
+function Request($port, $route, $method = 'GET', $data, $idempotency = $false, $key = [guid]::NewGuid().ToString()) {
     $options = @{ UseBasicParsing=$true; Uri="http://127.0.0.1:$port/api/v1$route"; Method=$method }
     if ($data) { $options.Body = [Text.Encoding]::UTF8.GetBytes(($data|ConvertTo-Json -Depth 7 -Compress)); $options.ContentType = 'application/json' }
-    if ($idempotency) { $options.Headers = @{'Idempotency-Key' = [guid]::NewGuid().ToString()} }
+    if ($idempotency) { $options.Headers = @{'Idempotency-Key' = $key} }
     Invoke-RestMethod @options
 }
 function Wait-Ready($port) {
@@ -71,6 +71,17 @@ try {
             audioPath = $audioPath; audioHash = (AssetHash "http://127.0.0.1:18445/api/v1$audioPath")
         }
     }
+    # Keep a confirmed review, its Undo checkpoint and the opposite prompt live across restore.
+    $start = @{sessionId=[guid]::NewGuid().ToString();config=@{languageCode='zh-CN';workflow='CUSTOM';direction='MIXED';size='ALL';filters=@{status='LEARNING'}}}
+    $sessionPath = "/practice/sessions/$($start.sessionId)"
+    $started = Request 18445 '/practice/sessions' POST $start $true
+    $command = @{controllerToken=$started.controllerToken;expectedVersion=$started.session.version;attemptId=$started.session.currentAttempt.attemptId}
+    $revealed = Request 18445 "$sessionPath/reveal" POST $command $true
+    $command.expectedVersion = $revealed.session.version
+    $command.rating = 'HARD'
+    $rateKey = [guid]::NewGuid().ToString()
+    $rated = Request 18445 "$sessionPath/rate" POST $command $true $rateKey
+    if ($rated.session.status -ne 'ACTIVE' -or $rated.session.undoAttemptId -ne $command.attemptId -or $rated.session.progress.ratedInitial -ne 1) { throw 'Practice fixture incomplete.' }
     $coverHash = AssetHash "http://127.0.0.1:18445/api/v1/storage/images/$($cover.id)"
     $script = Join-Path $workspace 'scripts/backup-data.ps1'
     $out = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $script -Backup -Path $bundle -EnvFile $envfile
@@ -89,6 +100,18 @@ try {
     }
     if ((AssetHash "http://127.0.0.1:18446/api/v1/storage/images/$($cover.id)") -cne $coverHash) { throw 'Restored cover differs.' }
     Write-Host "Verified Mandarin and Korean Reader payloads, vocabulary, notes, favorites, topics, audio, and cover bytes. Bundle is at $bundle."
+    $replayed = Request 18446 "$sessionPath/rate" POST $command $true $rateKey
+    if ($replayed.appliedVersion -ne $rated.appliedVersion -or
+        ($replayed.session | ConvertTo-Json -Depth 12 -Compress) -cne ($rated.session | ConvertTo-Json -Depth 12 -Compress)) { throw 'Restored review replay diverged.' }
+    try {
+        Request 18446 "$sessionPath/rate" POST $command $true
+        throw 'Restored session accepted a stale version.'
+    } catch {
+        if ([int]$_.Exception.Response.StatusCode -ne 409) { throw }
+    }
+    $undo = Request 18446 "$sessionPath/undo" POST @{controllerToken=$started.controllerToken;expectedVersion=$rated.session.version;attemptId=$command.attemptId} $true
+    if ($undo.session.currentAttempt.phase -ne 'REVEALED' -or $undo.session.currentAttempt.attemptId -ne $command.attemptId -or $undo.session.progress.ratedInitial -ne 0) { throw 'Restored Undo checkpoint failed.' }
+    Write-Host 'Verified active Practice, retained review receipt, version fence and Undo.'
     $checksums = Join-Path $bundle 'media.sha256'
     $original = [IO.File]::ReadAllBytes($checksums)
     try {

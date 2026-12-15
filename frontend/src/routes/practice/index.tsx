@@ -1,25 +1,18 @@
 import { ArrowRight, CalendarDays, SlidersHorizontal } from "@lucide/solid";
 import { Title } from "@solidjs/meta";
-import { useNavigate } from "@solidjs/router";
+import { useLocation, useNavigate } from "@solidjs/router";
 import { Show, createDeferred, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import {
   ApiError,
   practicePreview,
   practiceSummary,
-  startPractice,
   type PracticeConfig,
   type PracticeSessionSummary,
-  type PracticeStart,
 } from "../../api/client";
 import { requestSignal } from "../../api/reactive";
 import CustomFilters from "../../features/practice/CustomFilters";
 import SetupOptions from "../../features/practice/SetupOptions";
-import {
-  command,
-  controllerFor,
-  rememberController,
-  takeControl,
-} from "../../features/practice/controller";
+import { command, controllerFor, submit, unresolved } from "../../features/practice/controller";
 import {
   customFilters,
   initialFilters,
@@ -51,7 +44,10 @@ export default function Practice() {
   const language = preferences.language;
   const languageName = (code: Language) =>
     preferences.languages()?.find((item) => item.code === code)?.displayName ?? code;
-  const [workflow, setWorkflow] = createSignal<Workflow>("DAILY_REVIEW");
+  const location = useLocation();
+  const [workflow, setWorkflow] = createSignal<Workflow>(() =>
+    location.query.mode === "custom" ? "CUSTOM" : "DAILY_REVIEW",
+  );
   const custom = () => workflow() === "CUSTOM";
   const [settings, setSettings] = createSignal(() => readSettings(language(), workflow()));
   function changeSettings(value: Settings) {
@@ -74,7 +70,15 @@ export default function Practice() {
   const reload = () => setRevision((value) => value + 1);
   const [busy, setBusy] = createSignal(false);
   const [notice, setNotice] = createSignal("");
-  const [uncertain, setUncertain] = createSignal<{ body: PracticeStart; key: string }>();
+  const [uncertain, setUncertain] = createSignal(() => unresolved());
+  const pendingStart = () => {
+    const intent = uncertain();
+    return intent?.action === "start" ? intent.body : undefined;
+  };
+  const pendingChange = () => {
+    const intent = uncertain();
+    return intent && intent.action !== "start" ? intent.id : undefined;
+  };
   let disposed = false;
   onCleanup(() => {
     disposed = true;
@@ -133,12 +137,7 @@ export default function Practice() {
   };
 
   function enter(session: PracticeSessionSummary) {
-    if (session.status === "ACTIVE" && controllerFor(session)) {
-      if (!disposed) navigate(`/practice/${session.sessionId}`);
-    } else {
-      setNotice("The session changed. Check its current status before continuing.");
-      reload();
-    }
+    if (!disposed) navigate(`/practice/${session.sessionId}`);
   }
 
   const canStart = () =>
@@ -146,10 +145,12 @@ export default function Practice() {
   async function start() {
     if (busy()) return;
     let intent = uncertain();
+    if (intent && intent.action !== "start") return;
     if (!intent) {
       const value = config();
       if (!value || !canStart()) return;
       intent = {
+        action: "start",
         body: { sessionId: crypto.randomUUID(), config: value },
         key: crypto.randomUUID(),
       };
@@ -157,13 +158,12 @@ export default function Practice() {
     setBusy(true);
     setNotice("");
     try {
-      const result = await startPractice(intent.body, intent.key);
-      rememberController(result);
-      setUncertain(undefined);
-      enter(result.session);
+      const session = await submit(intent);
+      setUncertain(null);
+      enter(session);
     } catch (error) {
-      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-        setUncertain(undefined);
+      if (error instanceof ApiError && !unresolved()) {
+        setUncertain(null);
         setNotice(
           error.code === "NO_ELIGIBLE_CARDS"
             ? "The selection changed. Check the updated counts."
@@ -196,15 +196,18 @@ export default function Practice() {
     setBusy(true);
     setNotice("");
     try {
-      const current = transfer ? await takeControl(session) : session;
-      if (action === "end") {
-        await command(current, "end");
-        setNotice("Session ended. Your ratings have been saved.");
-        reload();
-      } else {
-        enter(current.status === "PAUSED" ? await command(current, "resume") : current);
-      }
+      const current = transfer ? await submit(command(session, "takeover")) : session;
+      enter(
+        action === "end" || current.status === "PAUSED"
+          ? await submit(command(current, action))
+          : current,
+      );
     } catch {
+      if (unresolved()) {
+        setUncertain(unresolved());
+        enter(session);
+        return;
+      }
       setNotice("Could not confirm the session change. Check the latest progress and try again.");
       reload();
     } finally {
@@ -250,12 +253,18 @@ export default function Practice() {
       <Show when={notice()}>
         <p role="status">{notice()}</p>
       </Show>
-      <Show when={uncertain()}>
+      <Show when={pendingChange()}>
+        {(id) => (
+          <p role="alert">
+            A session change needs confirmation. <a href={`/practice/${id()}`}>Check session</a>
+          </p>
+        )}
+      </Show>
+      <Show when={pendingStart()}>
         {(intent) => (
           <div role="alert" class={[styles.panel, styles.row]}>
-            Could not confirm starting {languageName(intent().body.config.languageCode)} ·{" "}
-            {workflows[intent().body.config.workflow]}. Retry the original request to check its
-            outcome.
+            Could not confirm starting {languageName(intent().config.languageCode)} ·{" "}
+            {workflows[intent().config.workflow]}. Retry the original request to check its outcome.
             <button class="ui-button" type="button" disabled={busy()} onClick={() => void start()}>
               Retry start
             </button>
