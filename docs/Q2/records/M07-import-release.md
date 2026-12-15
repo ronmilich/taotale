@@ -1,6 +1,6 @@
 # M07 Vocabulary Import release report
 
-**2026-12-11 · Gate B technical acceptance passed.** All 19 Import criteria passed on the running application or its production Gin handlers backed by disposable PostgreSQL. The Import Center runs independently of Practice. Human migration, data-integrity and UX sign-off remains pending. [Acceptance criteria](taotale-q2-01-vocabulary-import.md#10-acceptance-criteria)
+**2026-12-11 · Gate B technical acceptance passed.** All 19 Import criteria passed on the running application or its production Gin handlers backed by disposable PostgreSQL. The Import Center runs independently of Practice. Human migration, data-integrity and UX sign-off remains pending. [Acceptance criteria](../specifications/taotale-q2-01-vocabulary-import.md#10-acceptance-criteria)
 
 | Release component | Version tested |
 | --- | --- |
@@ -36,7 +36,7 @@ The PostgreSQL tests call the registered Gin routes, including contract checks a
 | VI-AC18 | Both viewport projects checked review, edit and results focus, keyboard selection, Escape, dirty-navigation and reload guards, live status/alert semantics, and textual classifications. Human assistive-technology and UX review is outstanding. |
 | VI-AC19 | Both built-in examples passed real preview. Browser clipboard checks verified the selected language’s reading guidance, supported fields and omission instructions. Request capture observed same-origin traffic and zero calls to Custom Lists or an AI provider. |
 
-Backend evidence is in the [preview tests](../../backend/internal/httpapi/vocabulary_import_preview_test.go), [confirmation tests](../../backend/internal/httpapi/vocabulary_import_confirm_test.go) and [synchronization tests](../../backend/internal/httpapi/vocabulary_import_sync_test.go). Browser coverage is in the [review](../../frontend/e2e/import.spec.ts), [confirmation](../../frontend/e2e/import-confirm.spec.ts) and [acceptance](../../frontend/e2e/import-acceptance.spec.ts) suites.
+Backend evidence is in the [preview tests](../../../backend/internal/httpapi/vocabulary_import_preview_test.go), [confirmation tests](../../../backend/internal/httpapi/vocabulary_import_confirm_test.go) and [synchronization tests](../../../backend/internal/httpapi/vocabulary_import_sync_test.go). Browser coverage is in the [review](../../../frontend/e2e/import.spec.ts), [confirmation](../../../frontend/e2e/import-confirm.spec.ts) and [acceptance](../../../frontend/e2e/import-acceptance.spec.ts) suites.
 
 ## 500-entry benchmark
 
@@ -53,7 +53,7 @@ All six samples passed. M07 specifies no latency threshold. The separate Postgre
 
 Restored the populated revision 11 QA dump to a fresh database and started the current executable. All 13 pre-existing data tables matched their ordered, per-row digests after upgrade, including 30,024 vocabulary entries and 30,005 references. All 11 original migration records survived. Startup added migrations 12 and 13 and the receipt table was empty.
 
-Confirmed a mixed import on the upgraded database with a Topic and a matching published item. The receipt reported one create, one update, one skip, one processed word, one matched item and one new reference. Stopped the app, ran `pg_dump -Fc` and restored into a separate empty database with `pg_restore --exit-on-error`. The full snapshot SHA-256 was `285e1c92797a174bd07ba35de7592b0464cde16f8258eab80d525847aac7da69` on both databases. Starting the app on the restore and replaying the original body and key returned the same completed receipt. The digest still matched after replay. This rehearsal covered PostgreSQL Import state. The existing paired backup procedure also covers media files. [Snapshot query](../../scripts/backup-snapshot.sql) · [Paired backup and restore](../../README.md#back-up-and-restore-on-windows)
+Confirmed a mixed import on the upgraded database with a Topic and a matching published item. The receipt reported one create, one update, one skip, one processed word, one matched item and one new reference. Stopped the app, ran `pg_dump -Fc` and restored into a separate empty database with `pg_restore --exit-on-error`. The full snapshot SHA-256 was `285e1c92797a174bd07ba35de7592b0464cde16f8258eab80d525847aac7da69` on both databases. Starting the app on the restore and replaying the original body and key returned the same completed receipt. The digest still matched after replay. This rehearsal covered PostgreSQL Import state. The existing paired backup procedure also covers media files. [Snapshot query](../../../scripts/backup-snapshot.sql) · [Paired backup and restore](../../../README.md#back-up-and-restore-on-windows)
 
 ## Reproduce the checks
 

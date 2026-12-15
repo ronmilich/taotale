@@ -4,29 +4,29 @@
 **Status:** Proposed engineering roadmap; no implementation or test pass is claimed.  
 **Scope:** Q2 Feature 01 — Vocabulary Import via JSON (VI-01–08); Feature 02 — Vocabulary Practice & Spaced Repetition (VP-01–16).
 
-For M00–M06 implementation evidence, the owner’s VI-03 reading decision, and baseline test results, see the [repository audit and import contract review](M00-M01-integration.md).
+For M00–M06 implementation evidence, the owner’s VI-03 reading decision, and baseline test results, see the [repository audit and import contract review](../records/M00-M01-integration.md).
 
-The [M07 Import release report](M07-import-release.md) records the Gate B acceptance results, benchmark, upgrade and restore evidence, and outstanding human sign-off.
+The [M07 Import release report](../records/M07-import-release.md) records the Gate B acceptance results, benchmark, upgrade and restore evidence, and outstanding human sign-off.
 
-The [M08 FSRS-6 parity report](M08-fsrs-parity.md) records the verified Go dependency, replay format, reference vectors and installation calendar policy.
+The [M08 FSRS-6 parity report](../records/M08-fsrs-parity.md) records the verified Go dependency, replay format, reference vectors and installation calendar policy.
 
-The [M09 Practice schema and API report](M09-practice-contract.md) records revision 14, the 14 planned operations, receipt and fencing rules, and migration evidence.
+The [M09 Practice schema and API report](../records/M09-practice-contract.md) records revision 14, the 14 planned operations, receipt and fencing rules, and migration evidence.
 
-M10 implements the Daily summary and Custom preview. Session admission can call `Library.SelectInitial` inside its transaction to recompute the ordered cards. Set `TAOTALE_PRACTICE_TIMEZONE` to the installation’s IANA zone for the daily reset. It defaults to UTC. The [ordering tests](../../backend/internal/practice/selection_test.go) and [PostgreSQL integration tests](../../backend/internal/httpapi/practice_integration_test.go) cover selection, corrected history, DST, stale previews and all 20,000 directions of a 10,000-entry fixture.
+M10 implements the Daily summary and Custom preview. Session admission can call `Library.SelectInitial` inside its transaction to recompute the ordered cards. Set `TAOTALE_PRACTICE_TIMEZONE` to the installation’s IANA zone for the daily reset. It defaults to UTC. The [ordering tests](../../../backend/internal/practice/selection_test.go) and [PostgreSQL integration tests](../../../backend/internal/httpapi/practice_integration_test.go) cover selection, corrected history, DST, stale previews and all 20,000 directions of a 10,000-entry fixture.
 
-M11 provides the [in-memory repetition queue](../../backend/internal/practice/queue.go) for both workflows. It accepts the ordered M10 selection, keeps the same attempt UUID across restore, and preserves initial and retry assessments separately. The [queue tests](../../backend/internal/practice/queue_test.go) exercise Mixed spacing, exclusions, retry limits, and deterministic continuation from a checkpoint.
+M11 provides the [in-memory repetition queue](../../../backend/internal/practice/queue.go) for both workflows. It accepts the ordered M10 selection, keeps the same attempt UUID across restore, and preserves initial and retry assessments separately. The [queue tests](../../../backend/internal/practice/queue_test.go) exercise Mixed spacing, exclusions, retry limits, and deterministic continuation from a checkpoint.
 
-M12 implements the eight practice session lifecycle operations. Admission fixes the initial card order and closes the preceding final Undo window in the same transaction. The [lifecycle report](M12-practice-lifecycle.md) describes how clients recover after a lost response, how control transfers between tabs, and which restart and concurrency checks passed.
+M12 implements the eight practice session lifecycle operations. Admission fixes the initial card order and closes the preceding final Undo window in the same transaction. The [lifecycle report](../records/M12-practice-lifecycle.md) describes how clients recover after a lost response, how control transfers between tabs, and which restart and concurrency checks passed.
 
-M13 implements durable reveal and atomic rating. The [rating report](M13-practice-reviews.md) covers the queue and memory updates, receipt recovery after expiry, rollback tests and backend restart checks.
+M13 implements durable reveal and atomic rating. The [rating report](../records/M13-practice-reviews.md) covers the queue and memory updates, receipt recovery after expiry, rollback tests and backend restart checks.
 
-M14 implements single-level Undo and corrected ratings. The [correction report](M14-practice-undo.md) describes the eligibility window, restored memory and queue, audit history, recovery after receipt expiry and PostgreSQL checks.
+M14 implements single-level Undo and corrected ratings. The [correction report](../records/M14-practice-undo.md) describes the eligibility window, restored memory and queue, audit history, recovery after receipt expiry and PostgreSQL checks.
 
-M15 connects Vocabulary and Import writes to the Practice queue. The [integration report](M15-practice-vocabulary.md) covers the shared transaction, edit and deletion races, and the real importer acceptance test.
+M15 connects Vocabulary and Import writes to the Practice queue. The [integration report](../records/M15-practice-vocabulary.md) covers the shared transaction, edit and deletion races, and the real importer acceptance test.
 
-M16 implements session results and reusable longitudinal statistics. The [results report](M16-practice-results.md) covers the calculations, reporting periods, difficult-card pagination and million-review fixture.
+M16 implements session results and reusable longitudinal statistics. The [results report](../records/M16-practice-results.md) covers the calculations, reporting periods, difficult-card pagination and million-review fixture.
 
-M17 adds the Practice landing page, Daily Review and Custom setup, and cross-language session controls. The [setup report](M17-practice-setup.md) records the browser checks and the handoff to focused practice.
+M17 adds the Practice landing page, Daily Review and Custom setup, and cross-language session controls. The [setup report](../records/M17-practice-setup.md) records the browser checks and the handoff to focused practice.
 
 ## 1. Strategy and constraints
 

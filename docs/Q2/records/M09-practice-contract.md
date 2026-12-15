@@ -1,6 +1,6 @@
 # M09 Practice schema and API contract
 
-**Revision 14 and the Practice API contract passed technical review.** The source baseline was `feafa41026a8650d21008872b6a5ab5cd12026df` at revision 13. The 14 operations in OpenAPI are marked `x-contract-only`. As each handler lands, remove its marker and exercise it through the Gin conformance suite. [Migration](../../backend/db/migrations/0014_practice.sql) · [Canonical API](../../backend/api/openapi.yaml) · [Generated TypeScript](../../frontend/src/api/schema.d.ts)
+**Revision 14 and the Practice API contract passed technical review.** The source baseline was `feafa41026a8650d21008872b6a5ab5cd12026df` at revision 13. The 14 operations in OpenAPI are marked `x-contract-only`. As each handler lands, remove its marker and exercise it through the Gin conformance suite. [Migration](../../../backend/db/migrations/0014_practice.sql) · [Canonical API](../../../backend/api/openapi.yaml) · [Generated TypeScript](../../../frontend/src/api/schema.d.ts)
 
 ## Storage and transaction boundaries
 
@@ -44,6 +44,6 @@ Results aggregate over the full session. Compute first recall and final recall a
 
 The independent reviewer found gaps in current-answer preloading, retry-exclusion counts and closed final Undo. All three were fixed. The reviewer checked the resulting DDL and contract, ran the OpenAPI conformance test independently and reported no remaining blockers. Human migration and data-integrity sign-off remains pending.
 
-To reproduce the database checks, use the repository’s disposable `bash scripts/test-db.sh` harness. The revision 14 integrity fixture also runs individually against a migrated disposable database with `psql -X -v ON_ERROR_STOP=1 -f testdata/q2/practice-schema.sql`. It rolls its changes back. [Integrity fixture](../../testdata/q2/practice-schema.sql) · [Full-table comparison](../../scripts/backup-snapshot.sql)
+To reproduce the database checks, use the repository’s disposable `bash scripts/test-db.sh` harness. The revision 14 integrity fixture also runs individually against a migrated disposable database with `psql -X -v ON_ERROR_STOP=1 -f testdata/q2/practice-schema.sql`. It rolls its changes back. [Integrity fixture](../../../testdata/q2/practice-schema.sql) · [Full-table comparison](../../../scripts/backup-snapshot.sql)
 
 The backend Go suite, vet, sqlc generation/vet/diff, OpenAPI lint and regeneration check, frontend typecheck and all 11 frontend unit tests passed. One initial combined PostgreSQL vocabulary/import regression run failed. The failing assertion was unavailable in the truncated output. Three subsequent runs passed, including two consecutive uncached iterations with verbose logging.

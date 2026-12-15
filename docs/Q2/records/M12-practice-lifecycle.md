@@ -11,6 +11,6 @@ Start admits one active or paused session per owner across all languages. It sto
 
 ## Verification
 
-The PostgreSQL integration tests exercised concurrent cross-language Start, concurrent same-key pause, stale controllers, prompt and revealed recovery, permanent early end, explicit results closure, and Start replay after completion and receipt deletion. A forced receipt-write failure rolled back the whole admission and preserved the previous Undo window. All three tests passed three consecutive runs. [Lifecycle integration tests](../../backend/internal/httpapi/practice_sessions_integration_test.go)
+The PostgreSQL integration tests exercised concurrent cross-language Start, concurrent same-key pause, stale controllers, prompt and revealed recovery, permanent early end, explicit results closure, and Start replay after completion and receipt deletion. A forced receipt-write failure rolled back the whole admission and preserved the previous Undo window. All three tests passed three consecutive runs. [Lifecycle integration tests](../../../backend/internal/httpapi/practice_sessions_integration_test.go)
 
 A separate process-restart check paused a Daily session, stopped the backend, started a fresh process on the same database, and added vocabulary. The recovered session matched the paused state, replay returned the original Start version and controller, and resume preserved the original attempt and progress.

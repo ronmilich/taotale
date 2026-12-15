@@ -1,6 +1,6 @@
 # Q2 vocabulary integration audit and contract review
 
-Baseline commit `49d0bccf4d852c6b255312ec5dddef0f3e1bd3ef`, schema revision 11. Gate A covers VI-01–03/06/08 and the mutation boundary for VP-15/16.33. The OpenAPI operations are contracts for M02–04. Both feature specifications and the Q2 roadmap are in this directory.
+Baseline commit `49d0bccf4d852c6b255312ec5dddef0f3e1bd3ef`, schema revision 11. Gate A covers VI-01–03/06/08 and the mutation boundary for VP-15/16.33. The OpenAPI operations are contracts for M02–04. Both feature specifications and the Q2 implementation plan are linked from the [Q2 index](../README.md).
 
 ## M00 repository and dependency ledger
 

@@ -2,6 +2,8 @@
 
 The SolidJS app lives in [frontend](frontend/README.md), the Go service in [backend](backend/README.md), and the Compose stack in [infra](infra). The [roadmap](docs/Q1/taotale-roadmap.md) tracks milestone status.
 
+The [Q2 documentation index](docs/Q2/README.md) links the Import, Practice and Library Item Series specifications, work plans and milestone reports.
+
 ## Run locally on Windows
 
 Start Docker Desktop. On first setup, copy `infra/.env.example` to `infra/.env` and set `POSTGRES_PASSWORD`. Keep the same password when reusing the database volume.
@@ -26,7 +28,7 @@ To stop the stack and keep your database and recordings, run this from the root.
 
 Open **Import**, choose the learning language, then paste a JSON array or upload a UTF-8 `.json` file. **Load example** provides a working sample. Each row needs a `word` and may include `reading`, `meaning` and `note`. A batch can contain up to 500 rows and 1,000,000 UTF-8 bytes.
 
-Choose **Review import** to edit rows and assign existing Topics. New words start selected. Select an existing word to update it. Omitting a field preserves its value and supplying `null` clears it. **Import N words** saves the selection. If the save response is lost, keep the page open and choose **Recover import**. Results show the saved counts and the progress of Library matching separately. Automatic matching is available for Mandarin. [Import acceptance and release report](docs/Q2/M07-import-release.md)
+Choose **Review import** to edit rows and assign existing Topics. New words start selected. Select an existing word to update it. Omitting a field preserves its value and supplying `null` clears it. **Import N words** saves the selection. If the save response is lost, keep the page open and choose **Recover import**. Results show the saved counts and the progress of Library matching separately. Automatic matching is available for Mandarin. [Import acceptance and release report](docs/Q2/records/M07-import-release.md)
 
 ## Back up and restore on Windows
 
