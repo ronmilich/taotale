@@ -243,7 +243,7 @@ func registerLibrary(router *gin.Engine, store *persistence.Library, providerID 
 		if !ok || !hasLibrary(c, store) {
 			return
 		}
-		item, err := store.CreateItem(c.Request.Context(), input.Item, input.TopicIDs, input.PreviewID)
+		item, err := store.CreateDraft(c.Request.Context(), input)
 		writeItem(c, item, err, http.StatusCreated)
 	})
 	router.GET("/api/v1/items/:itemId", func(c *gin.Context) {
@@ -310,8 +310,12 @@ func registerLibrary(router *gin.Engine, store *persistence.Library, providerID 
 	})
 	router.DELETE("/api/v1/items/:itemId", func(c *gin.Context) {
 		id, ok := resourceID(c, "itemId", "ITEM_NOT_FOUND")
+		if !ok {
+			return
+		}
+		source, ok := deleteMembership(c)
 		if ok && hasLibrary(c, store) {
-			writeDeletion(c, store.DeleteItem(c.Request.Context(), id))
+			writeDeletion(c, store.DeleteItem(c.Request.Context(), id, source))
 		}
 	})
 }
@@ -319,12 +323,21 @@ func registerLibrary(router *gin.Engine, store *persistence.Library, providerID 
 func decodeNewItem(c *gin.Context, providerID string) (persistence.NewItem, bool) {
 	var input struct {
 		itemInput
-		Language string `json:"languageCode"`
+		Language string        `json:"languageCode"`
+		SeriesID field[string] `json:"seriesId"`
 	}
 	if !DecodeJSON(c, &input) {
 		return persistence.NewItem{}, false
 	}
 	patch, message := input.validate(providerID)
+	var seriesID pgtype.UUID
+	if input.SeriesID.Set {
+		var ok bool
+		seriesID, ok = parseID(defaultValue(input.SeriesID.Value))
+		if !ok {
+			message = "Send a valid Series ID."
+		}
+	}
 	if message == "" && !tts.SupportsLanguage(input.Language) {
 		message = "Choose a supported learning language."
 	}
@@ -335,7 +348,7 @@ func decodeNewItem(c *gin.Context, providerID string) (persistence.NewItem, bool
 		fail(c, http.StatusBadRequest, "VALIDATION_ERROR", message)
 		return persistence.NewItem{}, false
 	}
-	return persistence.NewItem{Item: queries.AddItemParams{
+	return persistence.NewItem{SeriesID: seriesID, Item: queries.AddItemParams{
 		LanguageCode: input.Language, Title: defaultValue(patch.Title), SourceText: defaultValue(patch.SourceText),
 		Description: defaultValue(patch.Description), Notes: defaultValue(patch.Notes), Difficulty: defaultValue(patch.Difficulty),
 		IsFavorite: defaultValue(input.IsFavorite.Value), VoiceID: defaultValue(patch.Voice), SpeakingRate: defaultValue(patch.Rate),
@@ -414,9 +427,15 @@ func failLibrary(c *gin.Context, err error) {
 	case errors.Is(err, persistence.ErrVocabularySelection):
 		fail(c, 404, "VOCABULARY_SELECTION_NOT_FOUND", "One or more selected entries are unavailable in this language.")
 	case errors.As(err, &conflict):
-		failDetails(c, 409, "VERSION_CONFLICT", "The item changed since it was loaded.", gin.H{"currentVersion": conflict.Current})
+		failDetails(c, 409, "VERSION_CONFLICT", "The resource changed since it was loaded.", gin.H{"currentVersion": conflict.Current})
 	case errors.As(err, &duplicate):
 		failDetails(c, 409, "DUPLICATE_TOPIC", "A topic already has that name.", gin.H{"existingId": duplicate.ID})
+	case errors.Is(err, persistence.ErrSeriesNotFound):
+		fail(c, 404, "SERIES_NOT_FOUND", "Series not found.")
+	case errors.Is(err, persistence.ErrMembership):
+		fail(c, 409, "MEMBERSHIP_CONFLICT", "Check the current Series membership and language before retrying.")
+	case errors.Is(err, persistence.ErrInvalidSeries):
+		fail(c, 400, "VALIDATION_ERROR", "Send valid, distinct chapter IDs.")
 	case errors.Is(err, persistence.ErrItemNotFound):
 		fail(c, 404, "ITEM_NOT_FOUND", "Resource not found.")
 	case errors.Is(err, persistence.ErrRevisionNotFound):

@@ -2,7 +2,7 @@
 
 **Roadmap:** Q2 · Feature 03\
 **Baseline:** 15 December 2026\
-**Status:** [M0 and M1 verification](../records/series-M0-M1.md) complete. M2–M8 remain open.\
+**Status:** [M0 and M1](../records/series-M0-M1.md) and [M2](../records/series-M2.md) complete. M3–M8 remain open.\
 **Authority:** [15 — Library Item Series final specification](../specifications/15-taotale-library-item-series.md), existing TaoTale specifications 01–14 where not amended by 15.
 
 ## 1. Delivery strategy
@@ -93,13 +93,13 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M2.1 Implement independent Series create/read/list/metadata update, fixed language, Topics, optional cover and focused Favorite. Reuse existing validators, staged media references, default/cleanup behavior; expected version and timestamp semantics.
-- [ ] M2.2 Implement atomic append of existing standalone item(s), selection-order append, validated same owner/language, reject duplicate/ineligible batch. Use parent row lock, item locks and deferred uniqueness where needed.
-- [ ] M2.3 Extend ordinary item create and direct publish with optional Series context. Reuse existing draft/READY/idempotency lifecycle and atomic membership; no placeholder or failed standalone fallback. Preserve membership on later draft publish/edit/revision.
-- [ ] M2.4 Implement focused detach/move/reorder, close source gaps, deterministic two-parent lock order, expected source/destination versions and membership rechecks. No-op same-position reorder or same-destination move without bumps. Entire ordered set validated.
-- [ ] M2.5 Extend ordinary item delete to close membership gap, preserve vocabulary entries and release only unused media. Implement Series delete by explicit detach all then delete; preserve item state and media, remove Series Topic joins; version-confirmed consequences.
-- [ ] M2.6 Add thin Gin endpoints and error mapping. Make version-sensitive requests explicit; no hidden overwrite. Return confirmed affected versions/state or coherent detail for refresh.
-- [ ] M2.7 Unit and real DB integration tests: append order, missing/cross-language/duplicate selection, invalid reorder sets, no-op writes, rollback after each intermediate failure, concurrent append/reorder/move/deletion, opposite moves lock order, parent gone during item save, stale membership/version, unchanged item fields and pinned audio. Test automatic Topic deletion and cover cleanup references.
+- [x] M2.1 Implement independent Series create/read/list/metadata update, fixed language, Topics, optional cover and focused Favorite. Reuse existing validators, staged media references, default/cleanup behavior; expected version and timestamp semantics.
+- [x] M2.2 Implement atomic append of existing standalone item(s), selection-order append, validated same owner/language, reject duplicate/ineligible batch. Use parent row lock, item locks and deferred uniqueness where needed.
+- [x] M2.3 Extend ordinary item create and direct publish with optional Series context. Reuse existing draft/READY/idempotency lifecycle and atomic membership; no placeholder or failed standalone fallback. Preserve membership on later draft publish/edit/revision.
+- [x] M2.4 Implement focused detach/move/reorder, close source gaps, deterministic two-parent lock order, expected source/destination versions and membership rechecks. No-op same-position reorder or same-destination move without bumps. Entire ordered set validated.
+- [x] M2.5 Extend ordinary item delete to close membership gap, preserve vocabulary entries and release only unused media. Implement Series delete by explicit detach all then delete; preserve item state and media, remove Series Topic joins; version-confirmed consequences.
+- [x] M2.6 Add thin Gin endpoints and error mapping. Make version-sensitive requests explicit; no hidden overwrite. Return confirmed affected versions/state or coherent detail for refresh.
+- [x] M2.7 Unit and real DB integration tests: append order, missing/cross-language/duplicate selection, invalid reorder sets, no-op writes, rollback after each intermediate failure, concurrent append/reorder/move/deletion, opposite moves lock order, parent gone during item save, stale membership/version, unchanged item fields and pinned audio. Test automatic Topic deletion and cover cleanup references.
 
 **Deliverables:** transaction-aware Go services and sqlc queries, API handlers, focused integration tests. No internal HTTP, separate collection framework or external calls inside transaction.
 

@@ -14,7 +14,7 @@ The original document numbers are retained. Documents 15 and 16 are numbered ind
 
 ## Milestone records
 
-Library Item Series has its own milestone sequence. See the [Series M0 audit and M1 migration report](records/series-M0-M1.md).
+Library Item Series has its own milestone sequence. See the [Series M0 audit and M1 migration report](records/series-M0-M1.md) and [M2 lifecycle and membership verification](records/series-M2.md).
 
 The following reports cover Import and Practice.
 

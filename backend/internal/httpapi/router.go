@@ -17,7 +17,7 @@ func Router(health HealthChecks, logger *slog.Logger, devOrigin string, catalog 
 	router := gin.New()
 	router.HandleMethodNotAllowed = true
 	router.RedirectTrailingSlash = false
-	router.Use(requestMetadata(logger), recoverRequest, localRequests(devOrigin), requestDeadline(RequestTimeout), limitJSON)
+	router.Use(requestMetadata(logger), recoverRequest, localRequests(devOrigin), requestDeadline(RequestTimeout), libraryJSONLimit(library))
 	router.NoRoute(func(c *gin.Context) {
 		if spa != nil && spa.serve(c) {
 			return
@@ -52,6 +52,7 @@ func Router(health HealthChecks, logger *slog.Logger, devOrigin string, catalog 
 		library = &store
 	}
 	registerLibrary(router, library, provider.ProviderID())
+	registerSeries(router, library)
 	registerPublication(router, library, provider.ProviderID())
 	registerRevisions(router, library, provider.ProviderID())
 	registerGenerations(router, library)

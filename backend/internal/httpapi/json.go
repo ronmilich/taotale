@@ -43,6 +43,9 @@ func limitJSON(c *gin.Context) {
 
 func failJSONLimit(c *gin.Context, limit int64) {
 	message := "JSON exceeds the 100 KiB limit."
+	if limit > MaxJSONBytes {
+		message = "JSON exceeds the allowed request size."
+	}
 	if limit == importEnvelopeBytes {
 		message = "Import JSON exceeds the 1,250,000-byte request limit."
 	}

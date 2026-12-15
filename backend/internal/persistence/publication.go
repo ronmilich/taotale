@@ -89,6 +89,7 @@ func (s Library) publicationAudio(ctx context.Context, q *queries.Queries, item 
 }
 
 type NewItem struct {
+	SeriesID  pgtype.UUID
 	Item      queries.AddItemParams
 	TopicIDs  []pgtype.UUID
 	PreviewID pgtype.UUID
@@ -103,8 +104,12 @@ func (input NewItem) intentHash() (string, error) {
 	type itemIntent struct {
 		queries.AddItemParams
 		CoverImageID *pgtype.UUID `json:",omitempty"`
+		SeriesID     *pgtype.UUID `json:",omitempty"`
 	}
 	item := itemIntent{AddItemParams: input.Item}
+	if input.SeriesID.Valid {
+		item.SeriesID = &input.SeriesID
+	}
 	if input.Item.CoverImageID.Valid {
 		item.CoverImageID = &input.Item.CoverImageID
 	}
@@ -123,6 +128,8 @@ func (input NewItem) intentHash() (string, error) {
 // These outcomes are durable for an admitted intent. Storage and media failures
 // roll back the entire transaction so the original request can be retried.
 var publicationErrors = map[string]error{
+	"SERIES_NOT_FOUND":     ErrSeriesNotFound,
+	"MEMBERSHIP_CONFLICT":  ErrMembership,
 	"PREVIEW_NOT_FOUND":    ErrPreviewNotFound,
 	"PREVIEW_MISMATCH":     ErrPreviewMismatch,
 	"AUDIO_NOT_READY":      ErrAudioNotReady,
@@ -168,7 +175,7 @@ func (s Library) PublishPreview(ctx context.Context, key pgtype.UUID, input NewI
 				return ErrPublicationIncomplete
 			}
 			writes := queries.New(savepoint)
-			item, err := s.insertDraft(ctx, writes, input.Item, input.TopicIDs, input.PreviewID)
+			item, err := s.insertDraft(ctx, writes, input)
 			if err != nil {
 				return err
 			}

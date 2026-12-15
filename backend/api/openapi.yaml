@@ -766,11 +766,9 @@ paths:
         - name: expectedSeriesId
           in: query
           description: Confirm membership together with expectedSeriesVersion when deleting a chapter.
-          x-contract-only: true
           schema: {type: string, format: uuid}
         - name: expectedSeriesVersion
           in: query
-          x-contract-only: true
           schema: {$ref: '#/components/schemas/SeriesVersion'}
       responses:
         '400': {$ref: '#/components/responses/Series400'}
@@ -1797,7 +1795,6 @@ paths:
   /series:
     get:
       operationId: listSeries
-      x-contract-only: true
       summary: Find Series for one learning language
       description: Search Series titles. Return newest first, breaking ties by descending ID.
       parameters:
@@ -1821,7 +1818,6 @@ paths:
         '504': {$ref: '#/components/responses/APIError'}
     post:
       operationId: createSeries
-      x-contract-only: true
       summary: Create an empty Series and assign Topics
       description: Titles may repeat. Only enabled languages and owned covers and Topics are accepted.
       x-max-body-bytes: 102400
@@ -1850,7 +1846,6 @@ paths:
   /series/{seriesId}:
     get:
       operationId: getSeries
-      x-contract-only: true
       summary: Read a Series and all chapters in position order
       description: Return one coherent snapshot including draft positions.
       parameters:
@@ -1872,7 +1867,6 @@ paths:
         '504': {$ref: '#/components/responses/APIError'}
     patch:
       operationId: updateSeries
-      x-contract-only: true
       summary: Edit versioned Series metadata
       description: Omission preserves values. Null clears nullable fields and an empty topicIds array clears all Topics. Language and membership are immutable here.
       parameters:
@@ -1902,7 +1896,6 @@ paths:
         '504': {$ref: '#/components/responses/APIError'}
     delete:
       operationId: deleteSeries
-      x-contract-only: true
       summary: Detach all chapters and delete the Series
       description: Preserve ordinary items, audio and vocabulary. Reject a stale version.
       parameters:
@@ -1921,7 +1914,6 @@ paths:
   /series/{seriesId}/favorite:
     put:
       operationId: setSeriesFavorite
-      x-contract-only: true
       summary: Set the Series Favorite flag
       description: Does not change version, timestamps or chapter Favorites.
       parameters:
@@ -1952,7 +1944,6 @@ paths:
   /series/{seriesId}/items:
     post:
       operationId: addSeriesItems
-      x-contract-only: true
       summary: Append standalone items atomically in selection order
       description: Reject duplicate, foreign, associated or cross-language items. N is the number of eligible standalone items in this language. Reload affected details once on success.
       parameters:
@@ -1983,7 +1974,6 @@ paths:
   /series/{seriesId}/order:
     put:
       operationId: reorderSeriesItems
-      x-contract-only: true
       summary: Replace the full chapter order
       description: Require the exact current membership set, including drafts. N is the current member count. Unchanged order preserves the version. Reload detail once on success.
       parameters:
@@ -2014,7 +2004,6 @@ paths:
   /items/{itemId}/series:
     put:
       operationId: setItemSeries
-      x-contract-only: true
       summary: Append, transfer or detach a single item
       description: Use null IDs and null versions together for absent parents. Compare current membership and both affected versions. A move appends and closes the source gap. Reload each affected detail once.
       parameters:
@@ -3549,7 +3538,6 @@ components:
         seriesId:
           type: string
           format: uuid
-          x-contract-only: true
           description: Append the new draft or direct publication to this owned same-language Series in the creation transaction.
         previewGenerationId:
           type: string

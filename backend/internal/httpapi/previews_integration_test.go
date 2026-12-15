@@ -325,7 +325,10 @@ func TestPreviewAudioPostgres(t *testing.T) {
 		direct := func(key, body string) *httptest.ResponseRecorder { return call("POST", "/items/publish", key, body) }
 		id := admit(previewKey, firstBody)
 		asset := ready(id)
-		body, wrong := save(id, "你好。"), save(id, " 你好。")
+		parent := object(call("POST", "/series", "", `{"languageCode":"zh-CN","title":"Direct publication"}`), 201)["id"].(string)
+		inSeries := func(body string) string { return strings.TrimSuffix(body, "}") + `,"seriesId":"` + parent + `"}` }
+		standalone := save(id, "你好。")
+		body, wrong := inSeries(standalone), inSeries(save(id, " 你好。"))
 		assertAPIError(t, direct("", body), 400, "VALIDATION_ERROR")
 		assertAPIError(t, direct(previewKey, body), 409, "IDEMPOTENCY_KEY_REUSED")
 		assertAPIError(t, direct(mismatchKey, wrong), 409, "PREVIEW_MISMATCH")
@@ -348,6 +351,28 @@ func TestPreviewAudioPostgres(t *testing.T) {
 		}
 		assertAPIError(t, direct(otherKey, body), 404, "PREVIEW_NOT_FOUND")
 		assertAPIError(t, direct(mismatchKey, wrong), 409, "PREVIEW_MISMATCH")
+		assertAPIError(t, direct(publishKey, standalone), 409, "IDEMPOTENCY_KEY_REUSED")
+		detail := object(call("GET", "/series/"+parent, "", ""), 200)
+		summary := detail["series"].(map[string]any)
+		if summary["version"] != float64(2) || summary["publishedItemCount"] != float64(1) || summary["durationIncomplete"] != false || summary["suggestedItemId"] != first["itemId"] {
+			t.Fatal(detail)
+		}
+		target := object(call("POST", "/series", "", `{"languageCode":"zh-CN","title":"Move target"}`), 201)["id"].(string)
+		object(call("PUT", path+"/series", "", fmt.Sprintf(`{"expectedSeriesId":%q,"expectedSourceVersion":2,"seriesId":%q,"expectedDestinationVersion":1}`, parent, target)), 200)
+		moved := object(call("GET", path, "", ""), 200)
+		if moved["audioAssetId"] != asset || moved["series"].(map[string]any)["id"] != target || moved["updatedAt"] != published["updatedAt"] {
+			t.Fatal(moved)
+		}
+		if res := call("DELETE", "/series/"+parent+"?expectedVersion=3", "", ""); res.Code != 204 {
+			t.Fatal(res.Body)
+		}
+		if res := call("DELETE", "/series/"+target+"?expectedVersion=2", "", ""); res.Code != 204 {
+			t.Fatal(res.Body)
+		}
+		detached := object(call("GET", path, "", ""), 200)
+		if detached["series"] != nil || detached["audioAssetId"] != asset || detached["version"] != published["version"] || detached["sourceText"] != published["sourceText"] {
+			t.Fatal(detached)
+		}
 		if res := call("DELETE", path, "", ""); res.Code != 204 {
 			t.Fatal(res.Code)
 		}

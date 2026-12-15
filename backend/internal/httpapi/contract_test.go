@@ -65,7 +65,7 @@ func TestOpenAPIConformance(t *testing.T) {
 			t.Errorf("implemented operation %s must remove x-contract-only", key)
 		}
 		t.Run(key, func(t *testing.T) {
-			url := "http://127.0.0.1" + strings.NewReplacer(":itemId", contractID, ":revisionId", contractID, ":topicId", contractID, ":generationId", contractID, ":imageId", contractID, ":vocabularyId", contractID, ":importId", contractID, ":sessionId", contractID).Replace(route.Path)
+			url := "http://127.0.0.1" + strings.NewReplacer(":seriesId", contractID, ":itemId", contractID, ":revisionId", contractID, ":topicId", contractID, ":generationId", contractID, ":imageId", contractID, ":vocabularyId", contractID, ":importId", contractID, ":sessionId", contractID).Replace(route.Path)
 			operation := contractRoute.Operation.OperationID
 			var body string
 			status := http.StatusOK
@@ -96,7 +96,17 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"workflow":"CUSTOM","languageCode":"ko-KR","direction":"MIXED","size":"ALL"}`, http.StatusServiceUnavailable
 			case "listTTSVoices":
 				url += "?languageCode=ko-KR"
-			case "listItems", "listVocabulary", "getVocabularyStats":
+			case "createSeries":
+				body, status = `{"languageCode":"ko-KR","title":"Book"}`, 503
+			case "updateSeries":
+				body, status = `{"expectedVersion":1,"title":"Book"}`, 503
+			case "addSeriesItems":
+				body, status = `{"expectedVersion":1,"itemIds":["`+contractID+`"]}`, 503
+			case "reorderSeriesItems":
+				body, status = `{"expectedVersion":1,"orderedItemIds":[]}`, 503
+			case "setItemSeries":
+				body, status = `{"expectedSeriesId":null,"expectedSourceVersion":null,"seriesId":null,"expectedDestinationVersion":null}`, 503
+			case "listSeries", "listItems", "listVocabulary", "getVocabularyStats":
 				url += "?languageCode=ko-KR"
 				status = http.StatusServiceUnavailable
 			case "lookupVocabulary":
@@ -114,7 +124,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"itemId":"`+contractID+`"}`, http.StatusServiceUnavailable
 			case "bulkVocabulary":
 				body, status = `{"languageCode":"ko-KR","action":"delete","ids":["`+contractID+`"]}`, http.StatusServiceUnavailable
-			case "getItem", "deleteItem", "deleteTopic", "generateDraftAudio", "getDraftGeneration",
+			case "getSeries", "getItem", "deleteItem", "deleteTopic", "generateDraftAudio", "getDraftGeneration",
 				"getTTSPreview", "streamTTSPreview", "downloadTTSPreview", "getCoverImage", "openRevision", "getRevision",
 				"getVocabulary", "deleteVocabulary", "getItemVocabulary", "syncItemVocabulary", "unlinkVocabularyReference",
 				"retryVocabularyImportSync":
@@ -130,7 +140,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"languageCode":"zh-CN"}`, http.StatusServiceUnavailable
 			case "publishPreview":
 				body, status = `{"languageCode":"zh-CN","title":"Title","sourceText":"你好。","previewGenerationId":"`+contractID+`"}`, http.StatusServiceUnavailable
-			case "discardRevision":
+			case "deleteSeries", "discardRevision":
 				url += "?expectedVersion=1"
 				status = http.StatusServiceUnavailable
 			case "publishRevision":
@@ -139,7 +149,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"expectedVersion":1}`, http.StatusServiceUnavailable
 			case "patchItem":
 				body, status = `{"expectedVersion":1,"notes":"Example"}`, http.StatusServiceUnavailable
-			case "setItemFavorite":
+			case "setSeriesFavorite", "setItemFavorite":
 				body, status = `{"isFavorite":false}`, http.StatusServiceUnavailable
 			case "createTopic", "patchTopic":
 				body, status = `{"name":"Example"}`, http.StatusServiceUnavailable
@@ -218,15 +228,6 @@ func TestOpenAPIConformance(t *testing.T) {
 	// Remove each M1 declaration here and its marker when registering the route.
 	planned := map[string]string{
 		"GET /api/v1/library":                      "listLibrary",
-		"GET /api/v1/series":                       "listSeries",
-		"POST /api/v1/series":                      "createSeries",
-		"GET /api/v1/series/:seriesId":             "getSeries",
-		"PATCH /api/v1/series/:seriesId":           "updateSeries",
-		"DELETE /api/v1/series/:seriesId":          "deleteSeries",
-		"PUT /api/v1/series/:seriesId/favorite":    "setSeriesFavorite",
-		"POST /api/v1/series/:seriesId/items":      "addSeriesItems",
-		"PUT /api/v1/series/:seriesId/order":       "reorderSeriesItems",
-		"PUT /api/v1/items/:itemId/series":         "setItemSeries",
 		"PUT /api/v1/items/:itemId/reading-status": "setItemReadingStatus",
 		"POST /api/v1/import/library":              "importLibrary",
 	}

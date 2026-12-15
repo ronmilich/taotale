@@ -32,6 +32,86 @@ func (q *Queries) AddSeriesTopics(ctx context.Context, arg AddSeriesTopicsParams
 	return result.RowsAffected(), nil
 }
 
+const advanceSeriesVersion = `-- name: AdvanceSeriesVersion :one
+UPDATE public.library_series s SET version = version + 1, updated_at = clock_timestamp()
+WHERE s.id = $1 AND s.user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+RETURNING version
+`
+
+func (q *Queries) AdvanceSeriesVersion(ctx context.Context, id pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, advanceSeriesVersion, id)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
+}
+
+const assignSeriesItems = `-- name: AssignSeriesItems :execrows
+UPDATE public.library_items i SET series_id = $1::uuid,
+    series_position = ordered.position::int + $2::int
+FROM unnest($3::uuid[]) WITH ORDINALITY AS ordered(id, position)
+WHERE i.id = ordered.id AND i.user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+  AND (i.series_id, i.series_position) IS DISTINCT FROM
+      ($1::uuid, ordered.position::int + $2::int)
+`
+
+type AssignSeriesItemsParams struct {
+	SeriesID   pgtype.UUID
+	StartAfter int32
+	ItemIds    []pgtype.UUID
+}
+
+func (q *Queries) AssignSeriesItems(ctx context.Context, arg AssignSeriesItemsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, assignSeriesItems, arg.SeriesID, arg.StartAfter, arg.ItemIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const clearSeriesTopics = `-- name: ClearSeriesTopics :exec
+DELETE FROM public.series_topics st USING public.library_series s, public.users u
+WHERE st.series_id = s.id AND u.id = s.user_id AND u.singleton AND s.id = $1
+`
+
+func (q *Queries) ClearSeriesTopics(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, clearSeriesTopics, id)
+	return err
+}
+
+const closeSeriesGap = `-- name: CloseSeriesGap :exec
+UPDATE public.library_items i SET series_position = i.series_position - 1
+WHERE i.series_id = $1::uuid AND i.series_position > $2::int
+  AND i.user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+`
+
+type CloseSeriesGapParams struct {
+	SeriesID pgtype.UUID
+	Position int32
+}
+
+func (q *Queries) CloseSeriesGap(ctx context.Context, arg CloseSeriesGapParams) error {
+	_, err := q.db.Exec(ctx, closeSeriesGap, arg.SeriesID, arg.Position)
+	return err
+}
+
+const countSeries = `-- name: CountSeries :one
+SELECT count(*) FROM public.library_series s JOIN public.users u ON u.id = s.user_id
+WHERE u.singleton AND s.language_code = $1
+  AND s.title ILIKE $2::text
+`
+
+type CountSeriesParams struct {
+	LanguageCode string
+	Pattern      string
+}
+
+func (q *Queries) CountSeries(ctx context.Context, arg CountSeriesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countSeries, arg.LanguageCode, arg.Pattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createLibrarySeries = `-- name: CreateLibrarySeries :one
 INSERT INTO public.library_series (user_id, language_code, title, description, cover_image_id, is_favorite)
 SELECT u.id, l.code, $1, $2, $3, $4
@@ -56,6 +136,61 @@ func (q *Queries) CreateLibrarySeries(ctx context.Context, arg CreateLibrarySeri
 		arg.IsFavorite,
 		arg.LanguageCode,
 	)
+	var i LibrarySeries
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.LanguageCode,
+		&i.Title,
+		&i.Description,
+		&i.CoverImageID,
+		&i.IsFavorite,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const deleteSeries = `-- name: DeleteSeries :execrows
+DELETE FROM public.library_series s
+WHERE s.id = $1 AND s.user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+`
+
+func (q *Queries) DeleteSeries(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSeries, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const detachSeriesItems = `-- name: DetachSeriesItems :execrows
+UPDATE public.library_items i SET series_id = NULL, series_position = NULL
+WHERE i.series_id = $1::uuid AND ($2::uuid IS NULL OR i.id = $2::uuid)
+  AND i.user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+`
+
+type DetachSeriesItemsParams struct {
+	SeriesID pgtype.UUID
+	ItemID   pgtype.UUID
+}
+
+func (q *Queries) DetachSeriesItems(ctx context.Context, arg DetachSeriesItemsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, detachSeriesItems, arg.SeriesID, arg.ItemID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getLibrarySeries = `-- name: GetLibrarySeries :one
+SELECT s.id, s.user_id, s.language_code, s.title, s.description, s.cover_image_id, s.is_favorite, s.version, s.created_at, s.updated_at FROM public.library_series s JOIN public.users u ON u.id = s.user_id
+WHERE u.singleton AND s.id = $1
+`
+
+func (q *Queries) GetLibrarySeries(ctx context.Context, id pgtype.UUID) (LibrarySeries, error) {
+	row := q.db.QueryRow(ctx, getLibrarySeries, id)
 	var i LibrarySeries
 	err := row.Scan(
 		&i.ID,
@@ -206,4 +341,300 @@ func (q *Queries) LockLibrarySeries(ctx context.Context, seriesIds []pgtype.UUID
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockSeriesItems = `-- name: LockSeriesItems :many
+SELECT i.id, i.language_code, i.series_id, i.series_position
+FROM public.library_items i JOIN public.users u ON u.id = i.user_id
+WHERE u.singleton AND (i.series_id = $1::uuid OR i.id = ANY($2::uuid[]))
+ORDER BY i.id FOR UPDATE OF i
+`
+
+type LockSeriesItemsParams struct {
+	SourceID pgtype.UUID
+	ItemIds  []pgtype.UUID
+}
+
+type LockSeriesItemsRow struct {
+	ID             pgtype.UUID
+	LanguageCode   string
+	SeriesID       pgtype.UUID
+	SeriesPosition pgtype.Int4
+}
+
+// Lock all source members and/or specific candidates, after locking the parents.
+func (q *Queries) LockSeriesItems(ctx context.Context, arg LockSeriesItemsParams) ([]LockSeriesItemsRow, error) {
+	rows, err := q.db.Query(ctx, lockSeriesItems, arg.SourceID, arg.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockSeriesItemsRow
+	for rows.Next() {
+		var i LockSeriesItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LanguageCode,
+			&i.SeriesID,
+			&i.SeriesPosition,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pageSeries = `-- name: PageSeries :many
+SELECT s.id, s.language_code, s.title, s.version
+FROM public.library_series s JOIN public.users u ON u.id = s.user_id
+WHERE u.singleton AND s.language_code = $1
+  AND s.title ILIKE $2::text
+ORDER BY s.created_at DESC, s.id DESC
+LIMIT $4::int OFFSET $3::bigint
+`
+
+type PageSeriesParams struct {
+	LanguageCode string
+	Pattern      string
+	PageOffset   int64
+	PageSize     int32
+}
+
+type PageSeriesRow struct {
+	ID           pgtype.UUID
+	LanguageCode string
+	Title        string
+	Version      int32
+}
+
+func (q *Queries) PageSeries(ctx context.Context, arg PageSeriesParams) ([]PageSeriesRow, error) {
+	rows, err := q.db.Query(ctx, pageSeries,
+		arg.LanguageCode,
+		arg.Pattern,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PageSeriesRow
+	for rows.Next() {
+		var i PageSeriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LanguageCode,
+			&i.Title,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const seriesChapterDetails = `-- name: SeriesChapterDetails :many
+SELECT i.id, i.series_position, i.title, i.difficulty, i.published_at, i.reading_status, i.is_favorite,
+       i.active_audio_asset_id, a.duration_ms, a.storage_key, a.byte_size
+FROM public.library_items i JOIN public.users u ON u.id = i.user_id
+LEFT JOIN public.audio_assets a ON a.id = i.active_audio_asset_id AND a.user_id = u.id AND a.language_code = i.language_code
+WHERE u.singleton AND i.series_id = $1::uuid
+ORDER BY i.series_position
+`
+
+type SeriesChapterDetailsRow struct {
+	ID                 pgtype.UUID
+	SeriesPosition     pgtype.Int4
+	Title              pgtype.Text
+	Difficulty         pgtype.Text
+	PublishedAt        pgtype.Timestamptz
+	ReadingStatus      pgtype.Text
+	IsFavorite         bool
+	ActiveAudioAssetID pgtype.UUID
+	DurationMs         pgtype.Int8
+	StorageKey         pgtype.Text
+	ByteSize           pgtype.Int8
+}
+
+func (q *Queries) SeriesChapterDetails(ctx context.Context, seriesID pgtype.UUID) ([]SeriesChapterDetailsRow, error) {
+	rows, err := q.db.Query(ctx, seriesChapterDetails, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SeriesChapterDetailsRow
+	for rows.Next() {
+		var i SeriesChapterDetailsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SeriesPosition,
+			&i.Title,
+			&i.Difficulty,
+			&i.PublishedAt,
+			&i.ReadingStatus,
+			&i.IsFavorite,
+			&i.ActiveAudioAssetID,
+			&i.DurationMs,
+			&i.StorageKey,
+			&i.ByteSize,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const seriesRequestCount = `-- name: SeriesRequestCount :one
+SELECT count(i.id) FROM public.library_series s JOIN public.users u ON u.id = s.user_id
+LEFT JOIN public.library_items i ON i.user_id = u.id AND i.language_code = s.language_code
+    AND CASE WHEN $1::boolean THEN i.series_id = s.id ELSE i.series_id IS NULL END
+WHERE u.singleton AND s.id = $2
+GROUP BY s.id
+`
+
+type SeriesRequestCountParams struct {
+	Reorder  bool
+	SeriesID pgtype.UUID
+}
+
+func (q *Queries) SeriesRequestCount(ctx context.Context, arg SeriesRequestCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, seriesRequestCount, arg.Reorder, arg.SeriesID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const seriesTail = `-- name: SeriesTail :one
+SELECT COALESCE(max(i.series_position), 0)::integer AS last_position
+FROM public.library_items i JOIN public.users u ON u.id = i.user_id
+WHERE u.singleton AND i.series_id = $1::uuid
+`
+
+func (q *Queries) SeriesTail(ctx context.Context, seriesID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, seriesTail, seriesID)
+	var last_position int32
+	err := row.Scan(&last_position)
+	return last_position, err
+}
+
+const seriesTopicDetails = `-- name: SeriesTopicDetails :many
+SELECT t.id, t.name, t.system_key, t.light_background, t.light_text, t.dark_background, t.dark_text,
+    (SELECT count(*) FROM public.item_topics it WHERE it.user_id = t.user_id AND it.topic_id = t.id) AS usage_count,
+    (SELECT count(*) FROM public.vocabulary_topics vt WHERE vt.user_id = t.user_id AND vt.topic_id = t.id) AS vocabulary_usage_count
+FROM public.series_topics st
+JOIN public.library_series s ON s.id = st.series_id
+JOIN public.users u ON u.id = s.user_id
+JOIN public.topics t ON t.id = st.topic_id AND t.user_id = s.user_id
+WHERE u.singleton AND s.id = $1
+ORDER BY t.name_key, t.id
+`
+
+type SeriesTopicDetailsRow struct {
+	ID                   pgtype.UUID
+	Name                 string
+	SystemKey            pgtype.Text
+	LightBackground      string
+	LightText            string
+	DarkBackground       string
+	DarkText             string
+	UsageCount           int64
+	VocabularyUsageCount int64
+}
+
+func (q *Queries) SeriesTopicDetails(ctx context.Context, id pgtype.UUID) ([]SeriesTopicDetailsRow, error) {
+	rows, err := q.db.Query(ctx, seriesTopicDetails, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SeriesTopicDetailsRow
+	for rows.Next() {
+		var i SeriesTopicDetailsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.SystemKey,
+			&i.LightBackground,
+			&i.LightText,
+			&i.DarkBackground,
+			&i.DarkText,
+			&i.UsageCount,
+			&i.VocabularyUsageCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setSeriesFavorite = `-- name: SetSeriesFavorite :one
+UPDATE public.library_series s SET is_favorite = $1
+WHERE s.id = $2 AND s.user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+RETURNING is_favorite
+`
+
+type SetSeriesFavoriteParams struct {
+	IsFavorite bool
+	ID         pgtype.UUID
+}
+
+func (q *Queries) SetSeriesFavorite(ctx context.Context, arg SetSeriesFavoriteParams) (bool, error) {
+	row := q.db.QueryRow(ctx, setSeriesFavorite, arg.IsFavorite, arg.ID)
+	var is_favorite bool
+	err := row.Scan(&is_favorite)
+	return is_favorite, err
+}
+
+const updateSeriesMetadata = `-- name: UpdateSeriesMetadata :one
+UPDATE public.library_series s
+SET title = $1, description = $2, cover_image_id = $3,
+    version = version + 1, updated_at = clock_timestamp()
+WHERE s.id = $4 AND s.user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+RETURNING id, user_id, language_code, title, description, cover_image_id, is_favorite, version, created_at, updated_at
+`
+
+type UpdateSeriesMetadataParams struct {
+	Title        string
+	Description  pgtype.Text
+	CoverImageID pgtype.UUID
+	ID           pgtype.UUID
+}
+
+func (q *Queries) UpdateSeriesMetadata(ctx context.Context, arg UpdateSeriesMetadataParams) (LibrarySeries, error) {
+	row := q.db.QueryRow(ctx, updateSeriesMetadata,
+		arg.Title,
+		arg.Description,
+		arg.CoverImageID,
+		arg.ID,
+	)
+	var i LibrarySeries
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.LanguageCode,
+		&i.Title,
+		&i.Description,
+		&i.CoverImageID,
+		&i.IsFavorite,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

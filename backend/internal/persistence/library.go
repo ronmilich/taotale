@@ -33,7 +33,7 @@ var (
 
 type VersionConflict struct{ Current int32 }
 
-func (e *VersionConflict) Error() string { return "item version conflict" }
+func (e *VersionConflict) Error() string { return "version conflict" }
 
 type DuplicateTopic struct{ ID pgtype.UUID }
 
@@ -50,10 +50,14 @@ type Item struct {
 
 // Write transactions serialize updates to an item and its topic associations.
 func (s Library) CreateItem(ctx context.Context, input queries.AddItemParams, topics []pgtype.UUID, previewID pgtype.UUID) (Item, error) {
+	return s.CreateDraft(ctx, NewItem{Item: input, TopicIDs: topics, PreviewID: previewID})
+}
+
+func (s Library) CreateDraft(ctx context.Context, draft NewItem) (Item, error) {
 	var result Item
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		q := queries.New(tx)
-		row, err := s.insertDraft(ctx, q, input, topics, previewID)
+		row, err := s.insertDraft(ctx, q, draft)
 		if err != nil {
 			return err
 		}
@@ -63,21 +67,43 @@ func (s Library) CreateItem(ctx context.Context, input queries.AddItemParams, to
 	return result, err
 }
 
-func (s Library) insertDraft(ctx context.Context, q *queries.Queries, input queries.AddItemParams, topics []pgtype.UUID, previewID pgtype.UUID) (queries.LibraryItem, error) {
-	if err := s.claimCover(ctx, q, input.CoverImageID); err != nil {
+func (s Library) insertDraft(ctx context.Context, q *queries.Queries, draft NewItem) (queries.LibraryItem, error) {
+	if draft.SeriesID.Valid {
+		parents, err := lockParents(ctx, q, draft.SeriesID)
+		if err != nil {
+			return queries.LibraryItem{}, err
+		}
+		if parents[draft.SeriesID].LanguageCode != draft.Item.LanguageCode {
+			return queries.LibraryItem{}, ErrMembership
+		}
+	}
+	if err := s.claimCover(ctx, q, draft.Item.CoverImageID); err != nil {
 		return queries.LibraryItem{}, err
 	}
-	row, err := q.AddItem(ctx, input)
+	row, err := q.AddItem(ctx, draft.Item)
 	if err != nil {
 		return row, missing(err, ErrUnsupportedLanguage)
 	}
-	if err := insertItemTopics(ctx, q, row.ID, topics); err != nil {
+	if err := insertItemTopics(ctx, q, row.ID, draft.TopicIDs); err != nil {
 		return row, err
 	}
-	if previewID.Valid {
-		err = s.claimPreview(ctx, q, row, previewID)
+	if draft.PreviewID.Valid {
+		if err := s.claimPreview(ctx, q, row, draft.PreviewID); err != nil {
+			return row, err
+		}
 	}
-	return row, err
+	if draft.SeriesID.Valid {
+		position, err := appendMembers(ctx, q, draft.SeriesID, []pgtype.UUID{row.ID})
+		if err != nil {
+			return row, err
+		}
+		row.SeriesID = draft.SeriesID
+		row.SeriesPosition = pgtype.Int4{Int32: position, Valid: true}
+		if _, err = q.AdvanceSeriesVersion(ctx, draft.SeriesID); err != nil {
+			return row, err
+		}
+	}
+	return row, nil
 }
 
 type ItemPatch struct {

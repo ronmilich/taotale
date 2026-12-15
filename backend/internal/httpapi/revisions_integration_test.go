@@ -31,7 +31,8 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	const draftKey = "aa340000-0000-4000-b000-000000000001"
 	const failedKey = "aa340000-0000-4000-b000-000000000002"
 	const readyKey = "aa340000-0000-4000-b000-000000000003"
-	draft := jsonCall("POST", "/items", "", `{"languageCode":"zh-CN","title":"Original","sourceText":"你好。"}`, 201)
+	parent := jsonCall("POST", "/series", "", `{"languageCode":"zh-CN","title":"Revision parent"}`, 201)["id"].(string)
+	draft := jsonCall("POST", "/items", "", `{"seriesId":"`+parent+`","languageCode":"zh-CN","title":"Original","sourceText":"你好。"}`, 201)
 	itemID := draft["id"].(string)
 	item := "/items/" + itemID
 	revisions := item + "/revisions"
@@ -184,6 +185,13 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	}
 	assertAPIError(t, call("GET", rev, "", ""), 404, "REVISION_NOT_FOUND")
 	assertAPIError(t, call("GET", originalURL, "", ""), 404, "AUDIO_NOT_FOUND")
+	summary := jsonCall("GET", "/series/"+parent, "", "", 200)["series"].(map[string]any)
+	if summary["version"] != float64(2) || summary["suggestedItemId"] != itemID || summary["readingStatus"] != "completed" || view["series"].(map[string]any)["id"] != parent {
+		t.Fatal(summary)
+	}
+	if res := call("DELETE", "/series/"+parent+"?expectedVersion=2", "", ""); res.Code != 204 {
+		t.Fatal(res.Body)
+	}
 
 	// Discarding a playable candidate releases its private file. The active
 	// recording stays accessible, including when both have identical inputs.
