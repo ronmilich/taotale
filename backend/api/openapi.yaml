@@ -3627,12 +3627,12 @@ components:
     Item:
       type: object
       additionalProperties: false
-      required: [id, languageCode, title, sourceText, description, notes, difficulty, isFavorite, voiceId, speakingRate, topicIds, status, publishedAt, version, createdAt, updatedAt, audioStatus, audioAssetId, audioGenerationId]
+      required: [id, languageCode, title, sourceText, description, notes, difficulty, isFavorite, voiceId, speakingRate, topicIds, status, publishedAt, version, createdAt, updatedAt, audioStatus, audioAssetId, audioGenerationId, seriesContext]
       properties:
         readingStatus: {$ref: '#/components/schemas/NullableReadingStatus'}
         series: {$ref: '#/components/schemas/ItemSeriesSummary'}
         seriesContext:
-          description: Ordered navigation on item detail. Null for standalone items and list responses.
+          description: On item detail, the ordered chapter references and immediate neighbors (including drafts) come from the same snapshot as the item. Null for standalone items, list entries and mutation responses.
           $ref: '#/components/schemas/SeriesContext'
         id: {type: string, format: uuid}
         languageCode: {type: string, enum: [zh-CN, ko-KR]}

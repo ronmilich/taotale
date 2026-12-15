@@ -1,4 +1,5 @@
 import { ChevronDown, FileCog, FileText, NotebookPen, Volume2 } from "@lucide/solid";
+import { useLocation } from "@solidjs/router";
 import { For, Show, createMemo, type ParentProps } from "solid-js";
 import type { LearningLanguage } from "../../api/client";
 import TopicPicker from "../topics/TopicPicker";
@@ -31,6 +32,7 @@ type DraftFormProps = {
 };
 
 export function DraftForm(props: DraftFormProps) {
+  const location = useLocation();
   const languageName = createMemo(() => {
     const code = props.values.languageCode;
     return (
@@ -180,7 +182,11 @@ export function DraftForm(props: DraftFormProps) {
                     />
                   </div>
                 </div>
-                <a class={["ui-button", styles.fieldAction]} href={href()}>
+                <a
+                  class={["ui-button", styles.fieldAction]}
+                  href={href()}
+                  state={JSON.stringify(location.state)}
+                >
                   Edit Text &amp; Voice
                 </a>
               </section>

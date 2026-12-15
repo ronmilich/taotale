@@ -12,11 +12,13 @@ import {
   createUniqueId,
   flush,
   isPending,
+  onCleanup,
   onSettled,
   refresh,
 } from "solid-js";
 import {
   draftAudioURLs,
+  getItem,
   getItemVocabulary,
   patchVocabulary,
   type Item,
@@ -38,6 +40,7 @@ import styles from "./ReaderArticle.module.css";
 import ReaderActions from "./ReaderActions";
 import ReaderPlayer, { type Recording, type Seek } from "./ReaderPlayer";
 import ReaderVocabulary from "./ReaderVocabulary";
+import { SeriesHeader, SeriesFooter } from "./SeriesNavigation";
 import { formatTime, playbackResumeKey } from "./playback";
 import { readTranscriptSelection, selectionError, type TranscriptSelection } from "./selection";
 import { transcriptRuns } from "./transcript";
@@ -59,12 +62,47 @@ export default function ReaderArticle(props: {
   language: Language;
   source: string;
   item?: Item;
-  retry?: () => void;
-  loading?: boolean;
 }) {
   const [mediaFailed, setMediaFailed] = createSignal(false);
+  const [retrying, setRetrying] = createSignal(false);
+  const [recovered, setRecovered] = createSignal<Item["transcript"]>();
+  const [recordingChanged, setRecordingChanged] = createSignal(false);
+  const lifetime = new AbortController();
+  onCleanup(() => lifetime.abort());
+  // A retry may repair timing data. Never mix a new revision with the mounted
+  // text or replace the navigation snapshot, Notes or manual status override.
+  async function retryMedia() {
+    const item = props.item;
+    if (!item || retrying()) return;
+    setRetrying(true);
+    try {
+      const latest = await getItem(
+        item.id,
+        AbortSignal.any([lifetime.signal, AbortSignal.timeout(15_000)]),
+      );
+      if (lifetime.signal.aborted) return;
+      if (
+        latest.id !== item.id ||
+        latest.status !== "published" ||
+        latest.sourceText !== item.sourceText ||
+        latest.audioAssetId !== item.audioAssetId
+      ) {
+        setRecordingChanged(true);
+        return;
+      }
+      if (latest.audioStatus === "READY" && latest.transcript) {
+        setRecovered(latest.transcript);
+        setMediaFailed(false);
+      }
+    } catch {
+      // Keep reading and allow another retry.
+    } finally {
+      if (!lifetime.signal.aborted) setRetrying(false);
+    }
+  }
   const reading = useReadingStatus(() => props.item);
   const libraryReturn = useLibraryReturn();
+  const library = () => libraryReturn(`/library?languageCode=${props.language}`);
   const [active, setActive] = createSignal(-1);
   const [seek, setSeek] = createSignal<Seek>();
   const [selection, setSelection] = createSignal<TranscriptSelection>();
@@ -130,7 +168,8 @@ export default function ReaderArticle(props: {
   const display = () => preferences.reader().vocabularyDisplay;
   let transcript!: HTMLDivElement;
   let paper!: HTMLDivElement;
-  const runs = createMemo(() => transcriptRuns(props.source, props.item?.transcript));
+  const timing = () => recovered() ?? props.item?.transcript;
+  const runs = createMemo(() => transcriptRuns(props.source, timing()));
   const textRuns = createMemo(() => runs() ?? [{ text: props.source }]);
   const view = createMemo(() => {
     const confirmed = projection()?.view;
@@ -175,11 +214,13 @@ export default function ReaderArticle(props: {
   );
   const recording = createMemo<Recording | undefined>(() => {
     const item = props.item;
-    if (item?.audioStatus !== "READY" || !item.audioAssetId || !item.transcript || !runs()) return;
+    const data = timing();
+    if (!item?.audioAssetId || (item.audioStatus !== "READY" && !recovered()) || !data || !runs())
+      return;
     return {
       ...draftAudioURLs(item.id, item.audioAssetId),
       assetId: item.audioAssetId,
-      transcript: item.transcript,
+      transcript: data,
       resumeKey: playbackResumeKey(item.id, item.audioAssetId),
     };
   });
@@ -327,11 +368,14 @@ export default function ReaderArticle(props: {
       data-vocabulary-open={vocabularyOpen() ? "true" : undefined}
     >
       <Title>{props.title} · TaoTale</Title>
-      <a class={styles.back} href={libraryReturn(`/library?languageCode=${props.language}`)}>
+      <a class={styles.back} href={library()}>
         <ArrowLeft size={16} aria-hidden="true" /> Back to Library
       </a>
       <div class={styles.workspace}>
         <div class={styles.paper} ref={paper}>
+          <Show when={props.item?.seriesContext}>
+            {(context) => <SeriesHeader context={context()} library={library()} />}
+          </Show>
           <header class={styles.intro}>
             <div class={styles.titleBlock}>
               <h1>{props.title}</h1>
@@ -461,6 +505,9 @@ export default function ReaderArticle(props: {
               }}
             </For>
           </div>
+          <Show when={props.item?.seriesContext}>
+            {(context) => <SeriesFooter context={context()} library={library()} />}
+          </Show>
           <Show when={!selecting() && !collection() && selectionPosition()}>
             {(position) => (
               <div
@@ -543,15 +590,21 @@ export default function ReaderArticle(props: {
               keyed
               fallback={
                 <>
-                  <p role="status">Audio unavailable. You can keep reading.</p>
-                  <button
-                    type="button"
-                    class="ui-button"
-                    disabled={props.loading}
-                    onClick={() => props.retry?.()}
-                  >
-                    {props.loading ? "Retrying…" : "Retry"}
-                  </button>
+                  <p role="status">
+                    {recordingChanged()
+                      ? "The recording changed. Reload to read the latest version."
+                      : "Audio unavailable. You can keep reading."}
+                  </p>
+                  <Show when={!recordingChanged()}>
+                    <button
+                      type="button"
+                      class="ui-button"
+                      disabled={retrying()}
+                      onClick={() => void retryMedia()}
+                    >
+                      {retrying() ? "Retrying…" : "Retry"}
+                    </button>
+                  </Show>
                 </>
               }
             >

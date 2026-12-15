@@ -100,7 +100,8 @@ func TestSeriesProjectionPostgres(t *testing.T) {
 	if page["total"] != float64(5) {
 		t.Fatal(page)
 	}
-	member := page["items"].([]any)[1].(map[string]any)
+	items := page["items"].([]any)
+	member := items[1].(map[string]any)
 	if member["series"].(map[string]any)["title"] != "Book" || member["readingStatus"] != "in_progress" || member["seriesContext"] != nil {
 		t.Fatal(member)
 	}
@@ -108,5 +109,27 @@ func TestSeriesProjectionPostgres(t *testing.T) {
 	nav := detail["seriesContext"].(map[string]any)
 	if nav["totalItems"] != float64(4) || nav["position"] != float64(2) || nav["previousItem"].(map[string]any)["publicationStatus"] != "draft" || nav["nextItem"].(map[string]any)["readingStatus"] != "completed" {
 		t.Fatal(nav)
+	}
+	chapters := nav["chapters"].([]any)
+	if nav["id"] != parent || nav["title"] != "Book" || len(chapters) != 4 {
+		t.Fatal(nav)
+	}
+	for i, raw := range chapters {
+		ref := raw.(map[string]any)
+		want := items[i].(map[string]any)
+		if len(ref) != 5 || ref["id"] != want["id"] || ref["title"] != want["title"] ||
+			ref["position"] != float64(i+1) || ref["publicationStatus"] != want["status"] || ref["readingStatus"] != want["readingStatus"] {
+			t.Fatalf("unexpected chapter %d: %v", i+1, ref)
+		}
+	}
+	first := get("/items/{itemId}", "/items/"+items[0].(map[string]any)["id"].(string))["seriesContext"].(map[string]any)
+	last := get("/items/{itemId}", "/items/"+items[3].(map[string]any)["id"].(string))["seriesContext"].(map[string]any)
+	if first["previousItem"] != nil || last["nextItem"] != nil ||
+		first["nextItem"].(map[string]any)["id"] != member["id"] || last["previousItem"].(map[string]any)["id"] != items[2].(map[string]any)["id"] {
+		t.Fatal(first, last)
+	}
+	standalone := get("/items/{itemId}", "/items/"+items[4].(map[string]any)["id"].(string))
+	if standalone["seriesContext"] != nil || standalone["series"] != nil {
+		t.Fatal(standalone)
 	}
 }

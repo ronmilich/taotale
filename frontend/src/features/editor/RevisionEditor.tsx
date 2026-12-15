@@ -1,5 +1,10 @@
 import { Title } from "@solidjs/meta";
-import { useBeforeLeave, useNavigate, type BeforeLeaveEventArgs } from "@solidjs/router";
+import {
+  useBeforeLeave,
+  useLocation,
+  useNavigate,
+  type BeforeLeaveEventArgs,
+} from "@solidjs/router";
 import {
   Errored,
   Loading,
@@ -38,6 +43,7 @@ function speech(revision: Speech): Speech {
 }
 
 export default function RevisionEditor(props: { itemId: string }) {
+  const location = useLocation();
   const readerURL = () => `/items/${encodeURIComponent(props.itemId)}`;
   const opened = createMemo(() => openRevision(props.itemId, requestSignal()), {
     ssrSource: "client",
@@ -48,10 +54,10 @@ export default function RevisionEditor(props: { itemId: string }) {
       <header class={styles.header}>
         <h1>Edit Text &amp; Voice</h1>
         <div class={styles.actions}>
-          <a class="ui-button" href={`${readerURL()}/edit`}>
+          <a class="ui-button" href={`${readerURL()}/edit`} state={JSON.stringify(location.state)}>
             Back to Edit Article
           </a>
-          <a class="ui-button" href={readerURL()}>
+          <a class="ui-button" href={readerURL()} state={JSON.stringify(location.state)}>
             Back to Reader
           </a>
         </div>
@@ -80,6 +86,7 @@ export default function RevisionEditor(props: { itemId: string }) {
 
 function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const readerURL = () => `/items/${encodeURIComponent(props.itemId)}`;
   const [revision, setRevision] = createSignal(() => props.initial);
   const [values, setValues] = createSignal(() => speech(props.initial));
@@ -207,7 +214,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
   function finish(url: string) {
     if (!mounted) return;
     leaving = true;
-    navigate(url, { replace: true });
+    navigate(url, { replace: true, state: location.state });
   }
 
   async function publish() {

@@ -2,7 +2,7 @@
 
 **Roadmap:** Q2 · Feature 03\
 **Baseline:** 15 December 2026\
-**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md), [M4](../records/series-M4.md) and [M5](../records/series-M5.md) complete. M6–M8 remain open.\
+**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md), [M4](../records/series-M4.md), [M5](../records/series-M5.md) and [M6](../records/series-M6.md) complete. M7–M8 remain open.\
 **Authority:** [15 — Library Item Series final specification](../specifications/15-taotale-library-item-series.md), existing TaoTale specifications 01–14 where not amended by 15.
 
 ## 1. Delivery strategy
@@ -164,12 +164,12 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M6.1 Extend item detail with coherent lightweight `seriesContext` (parent, true position/count, strict adjacent refs, full ordered lightweight chapter refs). Standalone null. No separate navigation service or additional full-content fetch.
-- [ ] M6.2 Add compact contextual header, linked parent, Previous/Next, end-of-transcript Next/last Series link and accessible chapter picker. Show draft block explanation; no skipping. Direct published selection after drafts allowed.
-- [ ] M6.3 Key full item-specific Reader lifecycle by item UUID. Honor existing dirty Notes guard; outgoing resume save, audio/listener/request cleanup; incoming exact text/audio/timings and own resume; no autoplay. Keep existing preferences and unrelated interaction behavior.
-- [ ] M6.4 Freeze mounted Series navigation snapshot; no polling/focus revalidation/automatic target substitution. Fresh mount/reload refreshes. Follow displayed UUID; stale deleted/draft/parent recovery via ordinary route handling. Own status remains authoritative without replacing navigation snapshot.
-- [ ] M6.5 Integrate shared Start/Continue/Read again targets from card/details and status controls, with no automatic next on end. Preserve browser history and explicit Library/parent links.
-- [ ] M6.6 E2E tests: first/last, draft adjacency in both directions, picker direct, direct URL, item move/detach/reorder in another tab, stale destination delete, old response cancellation, dirty guard canceled navigation, asset-pinned resume, missing media fallback, source revision status preservation, no autoplay/audio end navigation, no remount for Favorite/theme/Notes/status.
+- [x] M6.1 Extend item detail with coherent lightweight `seriesContext` (parent, true position/count, strict adjacent refs, full ordered lightweight chapter refs). Standalone null. No separate navigation service or additional full-content fetch.
+- [x] M6.2 Add compact contextual header, linked parent, Previous/Next, end-of-transcript Next/last Series link and accessible chapter picker. Show draft block explanation; no skipping. Direct published selection after drafts allowed.
+- [x] M6.3 Key full item-specific Reader lifecycle by item UUID. Honor existing dirty Notes guard; outgoing resume save, audio/listener/request cleanup; incoming exact text/audio/timings and own resume; no autoplay. Keep existing preferences and unrelated interaction behavior.
+- [x] M6.4 Freeze mounted Series navigation snapshot; no polling/focus revalidation/automatic target substitution. Fresh mount/reload refreshes. Follow displayed UUID; stale deleted/draft/parent recovery via ordinary route handling. Own status remains authoritative without replacing navigation snapshot.
+- [x] M6.5 Integrate shared Start/Continue/Read again targets from card/details and status controls, with no automatic next on end. Preserve browser history and explicit Library/parent links.
+- [x] M6.6 E2E tests: first/last, draft adjacency in both directions, picker direct, direct URL, item move/detach/reorder in another tab, stale destination delete, old response cancellation, dirty guard canceled navigation, asset-pinned resume, missing media fallback, source revision status preservation, no autoplay/audio end navigation, no remount for Favorite/theme/Notes/status.
 
 **Deliverables:** API projection, Reader contextual components, lifecycle integration and navigation/playback tests.
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ReadingStatus } from "../../api/client";
@@ -35,6 +35,19 @@ it("labels drafts without exposing a setter", () => {
   expect(view.getByText("Draft")).toBeVisible();
   expect(view.queryByRole("button")).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("cancels an outstanding reconciliation read when the article unmounts", async () => {
+  const { fetch, choose } = fixture();
+  const read = Promise.withResolvers<Response>();
+  fetch.mockRejectedValueOnce(new Error("lost response")).mockReturnValueOnce(read.promise);
+  choose("Completed");
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  const signal = fetch.mock.calls[1][1]?.signal;
+  expect(signal?.aborted).toBe(false);
+  cleanup();
+  expect(signal?.aborted).toBe(true);
+  read.resolve(receipt("completed"));
 });
 
 it("serializes a manual reset after a delayed start, dropping queued and future automatic changes", async () => {

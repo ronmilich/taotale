@@ -1,4 +1,4 @@
-import { createSignal, type Accessor } from "solid-js";
+import { createSignal, onCleanup, type Accessor } from "solid-js";
 import {
   ApiError,
   getItem,
@@ -34,13 +34,22 @@ export function useReadingStatus(
   const [status, setStatus] = createSignal(() => item()?.readingStatus ?? null);
   const [pending, setPending] = createSignal(false);
   const [failure, setFailure] = createSignal<Failure>();
+  // Finish already requested writes against their original item. A disposed
+  // control no longer needs a reconciliation read or a projection refresh.
+  const lifetime = new AbortController();
+  onCleanup(() => lifetime.abort());
   let manual = false;
   let running: ReadingStatusChange | undefined;
   let next: ReadingStatusChange | undefined;
 
   async function reconcile(id: string, change: ReadingStatusChange) {
+    if (lifetime.signal.aborted) return;
     try {
-      const latest = await getItem(id, AbortSignal.timeout(15_000));
+      const latest = await getItem(
+        id,
+        AbortSignal.any([lifetime.signal, AbortSignal.timeout(15_000)]),
+      );
+      if (lifetime.signal.aborted) return;
       const current = confirmedStatus(id, latest);
       setStatus(current);
       onConfirmed?.();
@@ -49,7 +58,7 @@ export function useReadingStatus(
         setFailure({ change, uncertain: false });
       }
     } catch {
-      setFailure({ change, uncertain: true });
+      if (!lifetime.signal.aborted) setFailure({ change, uncertain: true });
     }
   }
 
@@ -70,10 +79,12 @@ export function useReadingStatus(
         await reconcile(id, change);
       } else {
         const result = await setItemReadingStatus(id, change);
+        if (lifetime.signal.aborted) return;
         setStatus(confirmedStatus(id, result));
         onConfirmed?.();
       }
     } catch (error) {
+      if (lifetime.signal.aborted) return;
       if (
         error instanceof ApiError &&
         error.status >= 400 &&

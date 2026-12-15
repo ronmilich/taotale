@@ -2130,8 +2130,8 @@ export interface components {
         Item: {
             readingStatus?: components["schemas"]["NullableReadingStatus"];
             series?: components["schemas"]["ItemSeriesSummary"];
-            /** @description Ordered navigation on item detail. Null for standalone items and list responses. */
-            seriesContext?: components["schemas"]["SeriesContext"];
+            /** @description On item detail, the ordered chapter references and immediate neighbors (including drafts) come from the same snapshot as the item. Null for standalone items, list entries and mutation responses. */
+            seriesContext: components["schemas"]["SeriesContext"];
             /** Format: uuid */
             id: string;
             /** @enum {string} */
