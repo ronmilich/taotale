@@ -49,7 +49,7 @@ func previewVocabularyImport(c *gin.Context, store *persistence.Library) {
 	}
 	language, entries, issue := parseImportPreview(body)
 	if issue != nil {
-		failImportPreview(c, *issue)
+		failImportValidation(c, *issue)
 		return
 	}
 	rawRows, err := importArrayRows(entries)
@@ -58,10 +58,10 @@ func previewVocabularyImport(c *gin.Context, store *persistence.Library) {
 		fail(c, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", err.Error())
 		return
 	case errors.Is(err, errImportRowCount):
-		failImportPreview(c, importIssue{"/entries", "ROW_LIMIT", err.Error()})
+		failImportValidation(c, importIssue{"/entries", "ROW_LIMIT", err.Error()})
 		return
 	case err != nil:
-		failImportPreview(c, importIssue{"/entries", "INVALID_TYPE", "Send a vocabulary array."})
+		failImportValidation(c, importIssue{"/entries", "INVALID_TYPE", "Send a vocabulary array."})
 		return
 	}
 	if !hasLibrary(c, store) {
@@ -88,7 +88,7 @@ func previewVocabularyImport(c *gin.Context, store *persistence.Library) {
 
 	existing, err := store.PreviewVocabulary(c.Request.Context(), language, keys)
 	if errors.Is(err, persistence.ErrUnsupportedLanguage) {
-		failImportPreview(c, unsupportedImportLanguage())
+		failImportValidation(c, unsupportedImportLanguage())
 		return
 	}
 	if err != nil {
@@ -188,12 +188,4 @@ func parseImportPreview(body []byte) (language string, entries json.RawMessage, 
 		}
 	}
 	return language, entries, nil
-}
-
-func unsupportedImportLanguage() importIssue {
-	return importIssue{"/languageCode", "INVALID_LANGUAGE", "Choose an enabled learning language."}
-}
-
-func failImportPreview(c *gin.Context, issue importIssue) {
-	failDetails(c, http.StatusBadRequest, "VALIDATION_ERROR", issue.Message, gin.H{"issues": []importIssue{issue}})
 }

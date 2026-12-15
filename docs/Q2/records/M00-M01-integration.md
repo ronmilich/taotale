@@ -2,6 +2,15 @@
 
 Baseline commit `49d0bccf4d852c6b255312ec5dddef0f3e1bd3ef`, schema revision 11. Gate A covers VI-01–03/06/08 and the mutation boundary for VP-15/16.33. The OpenAPI operations are contracts for M02–04. Both feature specifications and the Q2 implementation plan are linked from the [Q2 index](../README.md).
 
+## M00–M01 verification on 2026-12-15
+
+The original implementation landed in `69cfd81`. This review started from `c53c266` with schema revision 14. The 10 December ledger below records the original design. The following details reflect the implemented Import and Practice integration.
+
+- [Confirmation](../../../backend/internal/persistence/vocabulary_import.go) checks the idempotency key and returns matching receipts before validating mutable data. For a fresh import, [Practice coordination](../../../backend/internal/persistence/practice_vocabulary.go) locks the owner and mutable session before the language, Topics and vocabulary rows. Meaning changes invalidate affected attempts in the same transaction. Reading and note changes preserve the queue.
+- [Preview](../../../backend/internal/httpapi/vocabulary_import_preview.go) and [confirmation](../../../backend/internal/httpapi/vocabulary_import_confirm.go) share the [entry decoder](../../../backend/internal/httpapi/vocabulary_import.go) and [vocabulary validator](../../../backend/internal/httpapi/vocabulary.go). Confirmation now returns the original zero-based review ID and all issues reported by the decoder for the first invalid selected entry. Paths are relative to that entry. Unsupported and disabled languages return `INVALID_LANGUAGE` at `/languageCode` without a row ID. The existing [OpenAPI](../../../backend/api/openapi.yaml) and generated client already support these details.
+- With FFmpeg 7.1 on PATH, `go test -count=1 ./...` and `go vet ./...` passed. The contract tests cover omission, null, supplied values, metadata snapshots, multibyte limits, streamed bodies, row IDs and escaped JSON Pointer paths. Frontend `pnpm api:check`, `pnpm typecheck` and all 15 unit tests passed.
+- On an isolated PostgreSQL 18.4 cluster, the vocabulary CRUD, 10,000-entry scale, import preview, confirmation, synchronization and Practice import suites passed. The [populated Q2 fixture](../../../testdata/q2/vocabulary-baseline.sql) committed successfully. The separate Windows `TestVocabularyMatchingPostgres` baseline still failed during audio generation before publication. The import synchronization suite verified ordinary item matching independently.
+
 ## M00 repository and dependency ledger
 
 | Area | Repository evidence and decision |

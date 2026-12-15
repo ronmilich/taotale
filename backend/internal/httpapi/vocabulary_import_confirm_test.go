@@ -77,6 +77,44 @@ func TestVocabularyImportConfirmValidation(t *testing.T) {
 	assertAPIError(t, res, 413, "PAYLOAD_TOO_LARGE")
 }
 
+func TestVocabularyImportConfirmIssues(t *testing.T) {
+	f := newConfirmFixture(t, nil)
+	for _, id := range []int{0, 7} {
+		row := createRow(id, "字")
+		row["entry"] = map[string]any{"word": "字", "reading": 42, "a/b~": true}
+		body := confirmBody(row)
+		body["reviewedCount"] = 8
+		result := f.check(t, fixtureUUID(), body, 400)
+		details := result["error"].(map[string]any)["details"].(map[string]any)
+		issues := details["issues"].([]any)
+		if details["rowId"] != float64(id) || len(issues) != 2 {
+			t.Fatal(details)
+		}
+		want := map[string]string{"/reading": "INVALID_TYPE", "/a~1b~0": "UNKNOWN_FIELD"}
+		for _, value := range issues {
+			issue := value.(map[string]any)
+			path := issue["path"].(string)
+			if issue["code"] != want[path] {
+				t.Fatal(issue)
+			}
+			delete(want, path)
+		}
+	}
+	f.checkInvalidLanguage(t, "fr-FR")
+}
+
+func (f confirmFixture) checkInvalidLanguage(t *testing.T, language string) {
+	t.Helper()
+	body := confirmBody(createRow(0, "字"))
+	body["languageCode"] = language
+	result := f.check(t, fixtureUUID(), body, 400)
+	details := result["error"].(map[string]any)["details"].(map[string]any)
+	issue := details["issues"].([]any)[0].(map[string]any)
+	if details["rowId"] != nil || issue["path"] != "/languageCode" || issue["code"] != "INVALID_LANGUAGE" {
+		t.Fatal(details)
+	}
+}
+
 type confirmFixture struct {
 	pool  *pgxpool.Pool
 	api   http.Handler
@@ -139,16 +177,36 @@ func (f confirmFixture) word(t *testing.T, word string) queries.VocabularyEntry 
 	return row
 }
 
-func TestVocabularyImportConfirmPostgres(t *testing.T) {
-	pool, _ := libraryTestDatabase(t)
-	store := &persistence.Library{Pool: pool}
+func newConfirmFixture(t *testing.T, pool *pgxpool.Pool) confirmFixture {
+	t.Helper()
+	var store *persistence.Library
+	if pool != nil {
+		store = &persistence.Library{Pool: pool}
+	}
 	api := Router(HealthChecks{}, slog.New(slog.DiscardHandler), "", nil, nil, tts.Mock{}, store)
 	spec, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	path := spec.Paths.Find(confirmPath)
-	f := confirmFixture{pool, api, store, &routers.Route{Spec: spec, Path: confirmPath, PathItem: path, Operation: path.Post}}
+	return confirmFixture{pool, api, store, &routers.Route{Spec: spec, Path: confirmPath, PathItem: path, Operation: path.Post}}
+}
+
+func TestVocabularyImportConfirmPostgres(t *testing.T) {
+	pool, _ := libraryTestDatabase(t)
+	f := newConfirmFixture(t, pool)
+	t.Run("disabled language", func(t *testing.T) {
+		const setEnabled = "UPDATE public.learning_languages SET enabled = $1 WHERE code = 'ko-KR'"
+		if _, err := pool.Exec(t.Context(), setEnabled, false); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if _, err := pool.Exec(t.Context(), setEnabled, true); err != nil {
+				t.Error(err)
+			}
+		}()
+		f.checkInvalidLanguage(t, "ko-KR")
+	})
 	t.Run("mixed batch and replay", f.mixedReplay)
 	t.Run("500 creates at the byte limit", func(t *testing.T) {
 		suffix := fixtureUUID()

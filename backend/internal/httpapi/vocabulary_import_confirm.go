@@ -27,6 +27,15 @@ func confirmVocabularyImport(c *gin.Context, store *persistence.Library) {
 		return
 	}
 	batch, err := parseImportConfirmation(raw)
+	var invalid *importRowError
+	if errors.As(err, &invalid) {
+		failDetails(c, 400, "VALIDATION_ERROR", invalid.Error(), gin.H{"rowId": invalid.rowID, "issues": invalid.issues})
+		return
+	}
+	if errors.Is(err, persistence.ErrUnsupportedLanguage) {
+		failImportValidation(c, unsupportedImportLanguage())
+		return
+	}
 	if errors.Is(err, errImportArraySize) {
 		fail(c, 413, "PAYLOAD_TOO_LARGE", err.Error())
 		return
@@ -39,6 +48,10 @@ func confirmVocabularyImport(c *gin.Context, store *persistence.Library) {
 		return
 	}
 	receipt, err := store.ConfirmVocabularyImport(c.Request.Context(), key, batch)
+	if errors.Is(err, persistence.ErrUnsupportedLanguage) {
+		failImportValidation(c, unsupportedImportLanguage())
+		return
+	}
 	var conflict *persistence.ImportConflict
 	if errors.As(err, &conflict) {
 		path := "/entry/word"
@@ -138,8 +151,11 @@ func parseImportConfirmation(raw json.RawMessage) (persistence.VocabularyImport,
 	if err != nil {
 		return batch, err
 	}
-	if len(fields) != 5 || !tts.SupportsLanguage(batch.Language) || batch.ReviewedCount < 1 || batch.ReviewedCount > importEntryLimit {
+	if len(fields) != 5 || batch.ReviewedCount < 1 || batch.ReviewedCount > importEntryLimit {
 		return batch, errors.New("Supply all confirmation fields, a supported language, and a review count from 1 to 500.")
+	}
+	if !tts.SupportsLanguage(batch.Language) {
+		return batch, persistence.ErrUnsupportedLanguage
 	}
 	td := json.NewDecoder(bytes.NewReader(rawTopics))
 	if token, _ := td.Token(); token != json.Delim('[') {
@@ -212,6 +228,15 @@ func readImportSelection(rawRows json.RawMessage, reviewedCount int) ([]importSe
 	return selected, nil
 }
 
+type importRowError struct {
+	rowID  int
+	issues []importIssue
+}
+
+func (e *importRowError) Error() string {
+	return fmt.Sprintf("Row %d %s: %s", e.rowID, e.issues[0].Path, e.issues[0].Message)
+}
+
 func prepareImportIntent(batch persistence.VocabularyImport, topicNames []string, selected []importSelection) (persistence.VocabularyImport, error) {
 	slices.SortFunc(selected, func(a, b importSelection) int { return cmp.Compare(*a.RowID, *b.RowID) })
 	keys := make(map[string]bool, len(selected))
@@ -223,7 +248,7 @@ func prepareImportIntent(batch persistence.VocabularyImport, topicNames []string
 		}
 		content, issues := decodeImportEntry(row.Entry)
 		if len(issues) != 0 {
-			return batch, fmt.Errorf("Row %d %s: %s", id, issues[0].Path, issues[0].Message)
+			return batch, &importRowError{rowID: id, issues: issues}
 		}
 		patch, _ := content.validatedContent()
 		candidate := persistence.ImportCandidate{RowID: id, Content: patch, MetadataToken: row.MetadataToken}

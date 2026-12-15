@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/gin-gonic/gin"
 )
 
 const (
@@ -24,6 +27,14 @@ type importIssue struct {
 	Path    string `json:"path"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
+}
+
+func unsupportedImportLanguage() importIssue {
+	return importIssue{"/languageCode", "INVALID_LANGUAGE", "Choose an enabled learning language."}
+}
+
+func failImportValidation(c *gin.Context, issue importIssue) {
+	failDetails(c, http.StatusBadRequest, "VALIDATION_ERROR", issue.Message, gin.H{"issues": []importIssue{issue}})
 }
 
 func importFieldPath(name string) string {
