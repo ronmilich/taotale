@@ -2,7 +2,7 @@
 
 **Roadmap:** Q2 · Feature 03\
 **Baseline:** 15 December 2026\
-**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md) and [M4](../records/series-M4.md) complete. M5–M8 remain open.\
+**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md), [M4](../records/series-M4.md) and [M5](../records/series-M5.md) complete. M6–M8 remain open.\
 **Authority:** [15 — Library Item Series final specification](../specifications/15-taotale-library-item-series.md), existing TaoTale specifications 01–14 where not amended by 15.
 
 ## 1. Delivery strategy
@@ -145,14 +145,14 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M5.1 Implement coherent Series details projection with ordered lightweight summaries (no full source/audio); `/series/:seriesId` by stored language. Shared continuation/progress policy, loading, error/retry and empty/draft-only guidance.
-- [ ] M5.2 Unified Create control (New Item fast path, New Series); shared `SeriesMetadataDialog` for create/edit. Reuse cover upload, Topic selector, form validation, dirty guard/focus, version handling. Create navigates to details; no wizard.
-- [ ] M5.3 Series overview and chapter rows with numbers, title/difficulty/duration/status/Favorite, direct reading action; drafts open existing Editor. Every published row selectable; no filters/sort/search on list.
-- [ ] M5.4 Local management mode, Done exits mode. Add chapters → ordinary Editor with Series context; preserve input if save/parent failure. Existing saved item menu add/move/remove actions, explicit destination/confirmation, no permanent membership form field.
-- [ ] M5.5 Searchable multi-select existing standalone items; preserve selection across pages, show order/count, atomic append. Reuse existing filter/search behavior.
-- [ ] M5.6 Accessible reorder handle with mouse/touch/keyboard/non-drag pick-and-place; optimistic changed drop, one atomic request, no write while dragging/no-op drop, block conflicting pending mutations, rollback/reconcile/version conflict. Use M0 capability decision. No separate visible up/down controls.
-- [ ] M5.7 Confirm Series deletion with current count/consequences, reconfirm stale version, preserve all member data; ordinary member delete includes consequences. Targeted invalidation and Library return/clamping.
-- [ ] M5.8 Component/E2E tests for create/edit shared dialog, management toggle without writes, create chapter draft/direct publish, add selection, all membership actions, reorder accessibility/failure, empty/draft-only, independent status/Favorite, deletion and stale version/dirty input.
+- [x] M5.1 Implement coherent Series details projection with ordered lightweight summaries (no full source/audio); `/series/:seriesId` by stored language. Shared continuation/progress policy, loading, error/retry and empty/draft-only guidance.
+- [x] M5.2 Unified Create control (New Item fast path, New Series); shared `SeriesMetadataDialog` for create/edit. Reuse cover upload, Topic selector, form validation, dirty guard/focus, version handling. Create navigates to details; no wizard.
+- [x] M5.3 Series overview and chapter rows with numbers, title/difficulty/duration/status/Favorite, direct reading action; drafts open existing Editor. Every published row selectable; no filters/sort/search on list.
+- [x] M5.4 Local management mode, Done exits mode. Add chapters → ordinary Editor with Series context; preserve input if save/parent failure. Existing saved item menu add/move/remove actions, explicit destination/confirmation, no permanent membership form field.
+- [x] M5.5 Searchable multi-select existing standalone items; preserve selection across pages, show order/count, atomic append. Reuse existing filter/search behavior.
+- [x] M5.6 Accessible reorder handle with mouse/touch/keyboard/non-drag pick-and-place; optimistic changed drop, one atomic request, no write while dragging/no-op drop, block conflicting pending mutations, rollback/reconcile/version conflict. Use M0 capability decision. No separate visible up/down controls.
+- [x] M5.7 Confirm Series deletion with current count/consequences, reconfirm stale version, preserve all member data; ordinary member delete includes consequences. Targeted invalidation and Library return/clamping.
+- [x] M5.8 Component/E2E tests for create/edit shared dialog, management toggle without writes, create chapter draft/direct publish, add selection, all membership actions, reorder accessibility/failure, empty/draft-only, independent status/Favorite, deletion and stale version/dirty input.
 
 **Deliverables:** details route, dialogs/components, management and Editor integration, browser evidence. No `/manage` route, generic bulk toolbar or direct import entry.
 

@@ -1,4 +1,5 @@
-import { LayoutGrid, List, Plus } from "@lucide/solid";
+import { LayoutGrid, List, Plus, ChevronDown } from "@lucide/solid";
+import SeriesMetadataDialog from "../features/series/SeriesMetadataDialog";
 import { Title } from "@solidjs/meta";
 import { useLocation, useNavigate } from "@solidjs/router";
 import {
@@ -50,6 +51,8 @@ export default function Library() {
   const navigate = useNavigate();
   const preferences = usePreferences();
   const topics = useTopics();
+  const [creating, setCreating] = createSignal(false);
+  let menu!: HTMLDivElement;
   const query = createMemo(() => new URLSearchParams(location.search));
   const requestedLanguage = createMemo(() => {
     const values = query().getAll("languageCode");
@@ -252,10 +255,56 @@ export default function Library() {
             <h1 id="library-title">Library</h1>
             <p>Your collection of reading and listening materials.</p>
           </div>
-          <a class={["ui-button ui-button--primary", styles.newArticle]} href="/create">
-            <Plus size={18} aria-hidden="true" />
-            New article
-          </a>
+          <div role="group" aria-label="Create" class={styles.create}>
+            <a
+              class={["ui-button ui-button--primary", styles.newArticle]}
+              href="/create"
+              state={language() ? JSON.stringify({ library: returnTo() }) : undefined}
+            >
+              <Plus size={18} aria-hidden="true" />
+              New article
+            </a>
+            <button
+              type="button"
+              class="ui-button ui-button--primary ui-button--icon"
+              popovertarget="create-menu"
+              aria-label="More creation options"
+              disabled={!language()}
+            >
+              <ChevronDown size={18} aria-hidden="true" />
+            </button>
+            <div ref={menu} id="create-menu" class="ui-dropdown ui-dropdown--menu" popover="auto">
+              <a
+                class="ui-button ui-button--quiet"
+                href="/create"
+                state={language() ? JSON.stringify({ library: returnTo() }) : undefined}
+              >
+                New Item
+              </a>
+              <button
+                type="button"
+                class="ui-button ui-button--quiet"
+                onClick={() => {
+                  menu.hidePopover();
+                  setCreating(true);
+                }}
+              >
+                New Series
+              </button>
+            </div>
+          </div>
+          <Show when={creating() && language()}>
+            {(code) => (
+              <SeriesMetadataDialog
+                mode="create"
+                languageCode={code()}
+                close={() => setCreating(false)}
+                saved={(series) =>
+                  navigate("/series/" + series.id, { state: { library: returnTo() } })
+                }
+              />
+            )}
+          </Show>
         </header>
         <LibraryFilters
           search={search()}

@@ -47,14 +47,14 @@ export function CardTopics(props: { topics: Topic[] }) {
   );
 }
 
-export function CardFavorite(props: { control: ReturnType<typeof useFavorite> }) {
+export function CardFavorite(props: { control: ReturnType<typeof useFavorite>; inline?: boolean }) {
   const label = () => (props.control.favorite() ? "Remove from Favorites" : "Favorite");
   return (
     <button
       type="button"
       class={[
         "ui-button ui-button--quiet ui-button--compact ui-button--icon ui-button--toggle",
-        styles.star,
+        { [styles.star]: !props.inline },
       ]}
       aria-label={label()}
       title={label()}

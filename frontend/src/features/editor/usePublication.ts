@@ -18,6 +18,8 @@ type Intent =
 export function usePublication(options: {
   audio: ReturnType<typeof useDraftAudio>;
   item: () => Item | null;
+  seriesId: () => string | undefined;
+  parentError: (error: ApiError) => void;
   values: () => DraftFields;
   baseline: () => DraftFields;
   dirty: () => boolean;
@@ -91,6 +93,7 @@ export function usePublication(options: {
             key: crypto.randomUUID(),
             body: {
               ...speech,
+              seriesId: options.seriesId(),
               previewGenerationId,
               title: values.title,
               description: values.description || null,
@@ -120,6 +123,7 @@ export function usePublication(options: {
         ((error.status >= 400 && error.status < 500) || error.code === "AUDIO_UNAVAILABLE")
       ) {
         setUncertain(undefined);
+        if (intent?.kind === "direct" && intent.body.seriesId) options.parentError(error);
         if (error.code === "VERSION_CONFLICT") options.review();
         if (error.code === "PREVIEW_NOT_FOUND") audio.releasePreview();
         if (["AUDIO_NOT_READY", "AUDIO_UNAVAILABLE", "PREVIEW_MISMATCH"].includes(error.code))

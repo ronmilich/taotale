@@ -23,6 +23,8 @@ import {
   coverURL,
   createItem,
   getItem,
+  getSeries,
+  type SeriesSummary,
   patchItem,
   type Item,
   type Topic,
@@ -30,6 +32,7 @@ import {
 import { refreshRequest, requestSignal } from "../../api/reactive";
 import { usePreferences } from "../../preferences/Preferences";
 import { useLibraryReturn } from "../library/return";
+import EditorMembership from "../series/EditorMembership";
 import { useTopics } from "../topics/TopicsProvider";
 import AudioPanel from "./AudioPanel";
 import CoverPicker from "./CoverPicker";
@@ -62,6 +65,14 @@ function draftIdFrom(search: string) {
   return ids.length === 1 && draftUUID.test(ids[0]) ? ids[0].toLowerCase() : invalidAddress;
 }
 
+function seriesIdFrom(search: string) {
+  const query = new URLSearchParams(search);
+  const ids = query.getAll("seriesId");
+  if (!ids.length) return null;
+  if (query.has("draftId") || ids.length !== 1 || !draftUUID.test(ids[0])) return invalidAddress;
+  return ids[0].toLowerCase();
+}
+
 type Conflict =
   | { phase: "unreviewed" | "loading" }
   | { phase: "error"; message: string }
@@ -83,6 +94,9 @@ export default function DraftEditor(props: { publishedId?: string }) {
   const subject = () => (metadata() ? "article" : "draft");
   const fields = () => (metadata() ? metadataFields : editableFields);
   const expectedStatus = () => (metadata() ? "published" : "draft");
+  const seriesId = createMemo(() => (metadata() ? null : seriesIdFrom(location.search)));
+  const [standalone, setStandalone] = createSignal(false);
+  const [parentFailed, setParentFailed] = createSignal(false);
   const requestedId = createMemo(() => {
     const publishedId = props.publishedId;
     if (publishedId === undefined) return draftIdFrom(location.search);
@@ -102,13 +116,33 @@ export default function DraftEditor(props: { publishedId?: string }) {
 
   type DraftLoad =
     | { id: string; item: Item }
-    | { id: null; item: null; defaults: DraftFields }
+    | { id: null; item: null; defaults: DraftFields; parent?: SeriesSummary }
     | { id: ReturnType<typeof requestedId>; message: string; retry?: boolean };
   const loaded = createMemo<DraftLoad | undefined>(
     () => {
       const id = requestedId();
+      const parentId = seriesId();
+      if (parentId === invalidAddress) return { id, message: "This chapter link is invalid." };
       if (id === invalidAddress) return { id, message: `This ${subject()} link is invalid.` };
       if (id === null) {
+        if (parentId) {
+          return getSeries(parentId, requestSignal(15000)).then(
+            ({ series }) => ({
+              id,
+              item: null,
+              defaults: emptyDraft(series.languageCode),
+              parent: series,
+            }),
+            (error: unknown) => ({
+              id,
+              message:
+                error instanceof ApiError && error.status === 404
+                  ? "This Series no longer exists."
+                  : "Could not load this Series.",
+              retry: true,
+            }),
+          );
+        }
         // Use the active language when starting a new draft, then keep that draft's language.
         return { id, item: null, defaults: emptyDraft(untrack(preferences.language)) };
       }
@@ -135,6 +169,14 @@ export default function DraftEditor(props: { publishedId?: string }) {
     const result = loaded();
     return result?.id === requestedId() ? result : undefined;
   });
+  const parent = createMemo(() => {
+    const result = current();
+    return !standalone() && result && "parent" in result ? result.parent : undefined;
+  });
+  function parentError(error: ApiError) {
+    if (parent() && ["SERIES_NOT_FOUND", "MEMBERSHIP_CONFLICT"].includes(error.code))
+      setParentFailed(true);
+  }
   const [draft, setDraft] = createStore<{
     item: Item | null;
     baseline: DraftFields;
@@ -211,6 +253,8 @@ export default function DraftEditor(props: { publishedId?: string }) {
   });
   const publication = usePublication({
     audio,
+    seriesId: () => parent()?.id,
+    parentError,
     item: () => draft.item,
     values: () => draft.values,
     baseline: () => draft.baseline,
@@ -252,17 +296,22 @@ export default function DraftEditor(props: { publishedId?: string }) {
     setConflict(null);
   }
 
-  createEffect(requestedId, (id) => {
-    if (id === locallyCreated?.id) return;
-    reviewRequest?.abort();
-    setCoverUploading(false);
-    setSavedThisSession(false);
-    setShowValidation(false);
-    setSaveError("");
-    setConflict(null);
-    audio.reset();
-    publication.clearMessage();
-  });
+  createEffect(
+    () => [requestedId(), seriesId()] as const,
+    ([id]) => {
+      setStandalone(false);
+      setParentFailed(false);
+      if (id === locallyCreated?.id) return;
+      reviewRequest?.abort();
+      setCoverUploading(false);
+      setSavedThisSession(false);
+      setShowValidation(false);
+      setSaveError("");
+      setConflict(null);
+      audio.reset();
+      publication.clearMessage();
+    },
+  );
   onCleanup(() => reviewRequest?.abort());
 
   async function save() {
@@ -296,6 +345,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
           )
         : await createItem({
             languageCode,
+            seriesId: parent()?.id,
             title: values.title || null,
             sourceText: values.sourceText,
             description: values.description || null,
@@ -308,6 +358,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
             previewGenerationId,
           });
     } catch (error) {
+      if (!item && error instanceof ApiError) parentError(error);
       if (error instanceof ApiError && error.code === "VERSION_CONFLICT") {
         setConflict({ phase: "unreviewed" });
       } else if (
@@ -387,7 +438,8 @@ export default function DraftEditor(props: { publishedId?: string }) {
       if (
         !metadata() &&
         destination.pathname === "/create" &&
-        draftIdFrom(destination.search) === requestedId()
+        draftIdFrom(destination.search) === requestedId() &&
+        seriesIdFrom(destination.search) === seriesId()
       ) {
         return;
       }
@@ -485,7 +537,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
                   </span>
                 </Show>
               </div>
-              <Show when={requestedId() === null && !metadata()}>
+              <Show when={requestedId() === null && !metadata() && !parent()}>
                 <p class={styles.subtitle}>Create reading material for your language library.</p>
               </Show>
             </div>
@@ -504,6 +556,30 @@ export default function DraftEditor(props: { publishedId?: string }) {
               </a>
             </Show>
           </header>
+          <Show when={parent()}>
+            {(series) => (
+              <p>
+                This chapter will be added at the end of{" "}
+                <a href={"/series/" + series().id} state={JSON.stringify(location.state)}>
+                  {series().title}
+                </a>{" "}
+                when saved or published.
+              </p>
+            )}
+          </Show>
+          <Show when={hasEditor() && draft.item}>
+            {(item) => (
+              <EditorMembership
+                item={item()}
+                disabled={saving() || publication.locked() || !!conflict()}
+                update={(series) =>
+                  setDraft((state) => {
+                    if (state.item?.id === item().id) state.item.series = series;
+                  })
+                }
+              />
+            )}
+          </Show>
           <Show when={!current() || isPending(loaded)}>
             <p role="status" class={styles.message}>
               Loading {subject()}…
@@ -537,7 +613,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
                 languages={preferences.languages()}
                 languageError={preferences.languageError()}
                 retryLanguages={preferences.retryLanguages}
-                saved={Boolean(draft.item)}
+                saved={Boolean(draft.item || parent())}
                 revisionHref={metadata() ? `${readerURL()}/edit?mode=revision` : undefined}
                 topics={topics}
                 saving={saving() || publication.locked()}
@@ -569,6 +645,27 @@ export default function DraftEditor(props: { publishedId?: string }) {
                 <p role="alert" class={styles.alert}>
                   {publication.message()}
                 </p>
+              </Show>
+              <Show when={parentFailed()}>
+                <div class={styles.alert} role="alert">
+                  <p>
+                    This Series is unavailable. Your edits are still here. You can keep working and
+                    save outside the Series.
+                  </p>
+                  <button
+                    type="button"
+                    class="ui-button"
+                    disabled={saving() || publication.locked()}
+                    onClick={() => {
+                      setStandalone(true);
+                      setParentFailed(false);
+                      setSaveError("");
+                      publication.clearMessage();
+                    }}
+                  >
+                    Continue as standalone
+                  </button>
+                </div>
               </Show>
               <Show when={conflict()}>
                 <section class={styles.review} aria-labelledby="draft-review">

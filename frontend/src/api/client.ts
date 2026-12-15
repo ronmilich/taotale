@@ -12,6 +12,11 @@ export type LibraryPage = JSONResult<operations["listLibrary"]>;
 export type LibraryItemSummary = components["schemas"]["LibraryItemSummary"];
 export type SeriesSummary = components["schemas"]["LibrarySeriesSummary"];
 export type SeriesDetails = components["schemas"]["LibrarySeriesDetails"];
+export type Chapter = SeriesDetails["chapters"][number];
+export type SeriesPage = components["schemas"]["SeriesPage"];
+export type Destination = SeriesPage["series"][number];
+export type SeriesMetadata = components["schemas"]["SeriesMetadataCreate"];
+type SeriesMutation = components["schemas"]["SeriesMutationResult"];
 export type WorkingRevision = components["schemas"]["WorkingRevision"];
 type RevisionPatch = operations["patchRevision"]["requestBody"]["content"]["application/json"];
 type RevisionPublication =
@@ -159,6 +164,66 @@ export function listLibrary(
 
 export function getSeries(id: string, signal: AbortSignal) {
   return readJSON<SeriesDetails>(`/series/${encodeURIComponent(id)}`, signal);
+}
+
+export function listSeries(
+  languageCode: Destination["languageCode"],
+  page: number,
+  q: string,
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({ languageCode, page: String(page), q });
+  return readJSON<SeriesPage>(`/series?${query}`, signal);
+}
+
+export function createSeries(body: SeriesMetadata) {
+  return writeJSON<SeriesSummary>("/series", "POST", body, AbortSignal.timeout(15_000));
+}
+
+export function updateSeries(id: string, body: components["schemas"]["SeriesMetadataPatch"]) {
+  return writeJSON<SeriesSummary>(
+    `/series/${encodeURIComponent(id)}`,
+    "PATCH",
+    body,
+    AbortSignal.timeout(15_000),
+  );
+}
+
+export function deleteSeries(series: SeriesSummary) {
+  return requestJSON<void>(
+    `/series/${encodeURIComponent(series.id)}?expectedVersion=${series.version}`,
+    {
+      method: "DELETE",
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+}
+
+export function appendChapters(id: string, body: components["schemas"]["AddSeriesItems"]) {
+  return writeJSON<SeriesMutation>(
+    `/series/${encodeURIComponent(id)}/items`,
+    "POST",
+    body,
+    AbortSignal.timeout(15_000),
+  );
+}
+
+export function reorderChapters(id: string, body: components["schemas"]["ReorderSeriesItems"]) {
+  return writeJSON<SeriesMutation>(
+    `/series/${encodeURIComponent(id)}/order`,
+    "PUT",
+    body,
+    AbortSignal.timeout(15_000),
+  );
+}
+
+export function setItemSeries(id: string, body: components["schemas"]["SetItemSeries"]) {
+  return writeJSON<SeriesMutation>(
+    itemPath(id) + "/series",
+    "PUT",
+    body,
+    AbortSignal.timeout(15_000),
+  );
 }
 
 export function setSeriesFavorite(id: string, isFavorite: boolean) {

@@ -7,6 +7,7 @@ import ReadingStatusControl from "./ReadingStatusControl";
 import { useReadingStatus } from "./useReadingStatus";
 import styles from "./Library.module.css";
 import { useFavorite } from "./useFavorite";
+import { MembershipActions, MembershipDialog } from "../series/Membership";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -40,6 +41,7 @@ export default function LibraryItemCard(props: {
   );
   const [downloading, setDownloading] = createSignal(false);
   const [downloadError, setDownloadError] = createSignal("");
+  const [membership, setMembership] = createSignal<"change" | "remove">();
   const menuId = createUniqueId();
   let menu!: HTMLElement;
   const recording = () => props.item.audioAssetId;
@@ -195,7 +197,22 @@ export default function LibraryItemCard(props: {
               <Trash2 size={16} aria-hidden="true" />
               {draft() ? "Delete draft" : "Delete article"}
             </button>
+            <MembershipActions
+              member={props.item}
+              open={(remove) => {
+                menu.hidePopover();
+                setMembership(remove ? "remove" : "change");
+              }}
+            />
           </section>
+          <Show when={membership()}>
+            <MembershipDialog
+              member={props.item}
+              remove={membership() === "remove"}
+              refresh={props.refresh}
+              close={() => setMembership(undefined)}
+            />
+          </Show>
         </div>
       </div>
       <Show when={favorite.pending() || favorite.failed() || downloadError() || props.deleteFailed}>

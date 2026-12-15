@@ -1,28 +1,18 @@
-import { BookOpen } from "@lucide/solid";
-import { useNavigate } from "@solidjs/router";
-import { createSignal, onCleanup, Show } from "solid-js";
-import { ApiError, getSeries, setSeriesFavorite, type SeriesSummary } from "../../api/client";
+import SeriesShortcut, { difficulty } from "../series/SeriesShortcut";
+import { Show } from "solid-js";
+import { setSeriesFavorite, type SeriesSummary } from "../../api/client";
 import { formatTime } from "../reader/playback";
-import { CardCover, CardFavorite, CardTopics, difficultyLabels } from "./CardParts";
+import { CardCover, CardFavorite, CardTopics } from "./CardParts";
 import styles from "./Library.module.css";
 import { ReadingStatusLabel } from "./ReadingStatusControl";
 import { progressLabel } from "./progress";
 import { useFavorite } from "./useFavorite";
-
-const actions = { new: "Start reading", in_progress: "Continue reading", completed: "Read again" };
-
-function difficulty(range: SeriesSummary["difficultyRange"]) {
-  if (!range) return "Unspecified";
-  const low = difficultyLabels[range.min];
-  return range.min === range.max ? low : `${low}–${difficultyLabels[range.max]}`;
-}
 
 export default function LibrarySeriesCard(props: {
   series: SeriesSummary;
   returnTo: string;
   refresh: () => Promise<unknown>;
 }) {
-  const navigate = useNavigate();
   const favorite = useFavorite(
     () => props.series,
     () => props.refresh(),
@@ -30,38 +20,6 @@ export default function LibrarySeriesCard(props: {
   );
   const href = () => `/series/${props.series.id}`;
   const returnState = () => ({ library: props.returnTo });
-  const [opening, setOpening] = createSignal(false);
-  const [message, setMessage] = createSignal("");
-  const lifetime = new AbortController();
-  onCleanup(() => lifetime.abort());
-
-  async function openReader() {
-    const { id, suggestedItemId } = props.series;
-    if (!suggestedItemId || opening()) return;
-    setOpening(true);
-    setMessage("");
-    try {
-      // Recheck only this shortcut on activation. A moved or deleted chapter
-      // may still have a perfectly valid standalone Reader URL.
-      const latest = await getSeries(
-        id,
-        AbortSignal.any([lifetime.signal, AbortSignal.timeout(15_000)]),
-      );
-      if (lifetime.signal.aborted) return;
-      if (latest.series.suggestedItemId !== suggestedItemId) {
-        setMessage("The suggested chapter changed. Review the updated Series.");
-        await props.refresh();
-        return;
-      }
-      navigate(`/items/${suggestedItemId}`, { state: returnState() });
-    } catch (error) {
-      if (lifetime.signal.aborted) return;
-      setMessage("Could not open this chapter. Open Series or try again.");
-      if (error instanceof ApiError && error.status === 404) await props.refresh();
-    } finally {
-      if (!lifetime.signal.aborted) setOpening(false);
-    }
-  }
 
   return (
     <article class={styles.card}>
@@ -137,24 +95,12 @@ export default function LibrarySeriesCard(props: {
           >
             Open Series
           </a>
-          <Show when={props.series.readingStatus}>
-            {(status) => (
-              <button
-                type="button"
-                class={["ui-button ui-button--text ui-button--compact", styles.read]}
-                disabled={opening()}
-                onClick={() => void openReader()}
-              >
-                <BookOpen size={16} aria-hidden="true" />
-                {opening() ? "Opening…" : actions[status()]}
-              </button>
-            )}
-          </Show>
+          <SeriesShortcut series={props.series} refresh={props.refresh} returnTo={props.returnTo} />
         </div>
       </div>
-      <Show when={favorite.failed() || message()}>
+      <Show when={favorite.failed()}>
         <div class={styles.feedback}>
-          <p role="alert">{message() || "Could not update favorite. Try again."}</p>
+          <p role="alert">Could not update favorite. Try again.</p>
         </div>
       </Show>
     </article>
