@@ -57,8 +57,38 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	if status := jsonCall("GET", item, "", "", 200)["readingStatus"]; status != "new" {
 		t.Fatalf("first publication reading status = %v", status)
 	}
-	if _, err := pool.Exec(t.Context(), "UPDATE library_items SET reading_status='completed' WHERE id=$1", itemID); err != nil {
-		t.Fatal(err)
+	statusPath := item + "/reading-status"
+	auto := func(asset, status string) string {
+		return fmt.Sprintf(`{"mode":"automatic","readingStatus":%q,"audioAssetId":%q}`, status, asset)
+	}
+	checkStatus := func(input, want string) {
+		t.Helper()
+		if r := jsonCall("PUT", statusPath, "", input, 200); r["id"] != itemID || r["readingStatus"] != want {
+			t.Fatalf("%s returned %v, want %s", input, r, want)
+		}
+	}
+	const reset = `{"mode":"manual","readingStatus":"new"}`
+	published := jsonCall("GET", item, "", "", 200)
+	start, end := auto(original, "in_progress"), auto(original, "completed")
+	checkStatus(start, "in_progress")
+	checkStatus(start, "in_progress")
+	checkStatus(end, "completed")
+	checkStatus(start, "completed")
+	checkStatus(reset, "new")
+	checkStatus(end, "completed")
+	checkStatus(`{"mode":"manual","readingStatus":"in_progress"}`, "in_progress")
+	checkStatus(reset, "new")
+	// Two tabs may finish and start in either order. Completion must stick.
+	race := make(chan *httptest.ResponseRecorder, 2)
+	for _, input := range []string{start, end} {
+		go func() { race <- call("PUT", statusPath, "", input) }()
+	}
+	for range 2 {
+		audioResult(t, <-race, 200)
+	}
+	if r := jsonCall("GET", item, "", "", 200); r["readingStatus"] != "completed" ||
+		r["version"] != published["version"] || r["updatedAt"] != published["updatedAt"] {
+		t.Fatal(r)
 	}
 	originalURL := item + "/audio?audioAssetId=" + original
 	reader := call("GET", originalURL, "", "")
@@ -192,6 +222,10 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	if res := call("DELETE", "/series/"+parent+"?expectedVersion=2", "", ""); res.Code != 204 {
 		t.Fatal(res.Body)
 	}
+	checkStatus(reset, "new")
+	checkStatus(start, "new")
+	checkStatus(end, "new")
+	checkStatus(auto(candidate, "completed"), "completed")
 
 	// Discarding a playable candidate releases its private file. The active
 	// recording stays accessible, including when both have identical inputs.

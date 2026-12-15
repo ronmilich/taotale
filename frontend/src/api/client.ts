@@ -2,6 +2,8 @@ import type { components, operations, paths } from "./schema";
 
 export type LearningLanguage = components["schemas"]["LearningLanguage"];
 export type Item = components["schemas"]["Item"];
+export type ReadingStatus = components["schemas"]["ReadingStatus"];
+export type ReadingStatusChange = components["schemas"]["SetReadingStatus"];
 export type ItemCreate = components["schemas"]["ItemCreate"];
 export type DirectPublication = components["schemas"]["DirectPublication"];
 export type ItemPatch = components["schemas"]["ItemPatch"];
@@ -377,6 +379,15 @@ export function coverURL(id: string) {
   return `/api/v1/storage/images/${encodeURIComponent(id)}`;
 }
 
+export function setItemReadingStatus(id: string, change: ReadingStatusChange) {
+  return writeJSON<JSONResult<operations["setItemReadingStatus"]>>(
+    `${itemPath(id)}/reading-status`,
+    "PUT",
+    change,
+    AbortSignal.timeout(15_000),
+  );
+}
+
 type FavoriteReceipt = JSONResult<operations["setItemFavorite"]>;
 
 export function setItemFavorite(id: string, isFavorite: boolean) {
@@ -510,7 +521,12 @@ function writeItem(
   return writeJSON<Item>(path, method, body, signal);
 }
 
-function writeJSON<T>(path: string, method: "POST" | "PATCH", body: object, signal?: AbortSignal) {
+function writeJSON<T>(
+  path: string,
+  method: "POST" | "PATCH" | "PUT",
+  body: object,
+  signal?: AbortSignal,
+) {
   return requestJSON<T>(path, {
     method,
     headers: { Accept: "application/json", "Content-Type": "application/json" },

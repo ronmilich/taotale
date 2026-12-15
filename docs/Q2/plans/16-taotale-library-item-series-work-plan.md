@@ -2,7 +2,7 @@
 
 **Roadmap:** Q2 · Feature 03\
 **Baseline:** 15 December 2026\
-**Status:** [M0 and M1](../records/series-M0-M1.md) and [M2](../records/series-M2.md) complete. M3–M8 remain open.\
+**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md) and [M3](../records/series-M3.md) complete. M4–M8 remain open.\
 **Authority:** [15 — Library Item Series final specification](../specifications/15-taotale-library-item-series.md), existing TaoTale specifications 01–14 where not amended by 15.
 
 ## 1. Delivery strategy
@@ -111,11 +111,11 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M3.1 Add focused manual status setter for published item; drafts reject. Initial publication sets `new` atomically. Preserve status on revised text/voice/audio publication, ordinary edits, Favorite and membership; no content version/updated_at changes from status alone.
-- [ ] M3.2 Add conditional automatic setter scoped to current active asset and allowed forward transition. Start only `new→in_progress`, end `new/in_progress→completed`; no stale asset mutation, no auto downgrade. Return confirmed state for no-op. No extra status-version column.
-- [ ] M3.3 Integrate existing ordinary Reader: one auto write when playback actually advances, native audio end completion, no write on open/resume/paused seek, no coverage threshold or unload dependency. Serialize pending manual/automatic writes; suppress future auto after manual choice during same mounted Reader. Across tabs preserve approved conditional semantics without promising global manual precedence.
-- [ ] M3.4 Build reusable `ReadingStatusControl` and common icon/label presentation for item cards, Reader and chapter rows. Draft availability label noneditable. Use existing UI-library menu/focus/feedback. No Editor/picker setter.
-- [ ] M3.5 Unit/DB/API/component tests for default/null status, actual playback versus restore, repeat playback, end, manual reset/complete with missing audio, delayed auto after manual choice, obsolete active asset, cross-tab conditional races, revision preservation, failed/unknown writes and no audio remount.
+- [x] M3.1 Add focused manual status setter for published item; drafts reject. Initial publication sets `new` atomically. Preserve status on revised text/voice/audio publication, ordinary edits, Favorite and membership; no content version/updated_at changes from status alone.
+- [x] M3.2 Add conditional automatic setter scoped to current active asset and allowed forward transition. Start only `new→in_progress`, end `new/in_progress→completed`; no stale asset mutation, no auto downgrade. Return confirmed state for no-op. No extra status-version column.
+- [x] M3.3 Integrate existing ordinary Reader: one auto write when playback actually advances, native audio end completion, no write on open/resume/paused seek, no coverage threshold or unload dependency. Serialize pending manual/automatic writes; suppress future auto after manual choice during same mounted Reader. Across tabs preserve approved conditional semantics without promising global manual precedence.
+- [x] M3.4 Build reusable `ReadingStatusControl` and common icon/label presentation for item cards, Reader and chapter rows. Draft availability label noneditable. Use existing UI-library menu/focus/feedback. No Editor/picker setter.
+- [x] M3.5 Unit/DB/API/component tests for default/null status, actual playback versus restore, repeat playback, end, manual reset/complete with missing audio, delayed auto after manual choice, obsolete active asset, cross-tab conditional races, revision preservation, failed/unknown writes and no audio remount.
 
 **Deliverables:** status endpoint, lifecycle integration, reusable status control, focused tests. No session/history/progress table.
 

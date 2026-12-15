@@ -313,6 +313,10 @@ test("preserves selections and play state, resumes per recording and restarts af
   const api = await publishedArticle(request, "ko-KR", korean);
   const item = (await (await request.get(api)).json()) as Item;
   const key = `taotale.playback.v1.${item.id}.${item.audioAssetId}`;
+  const changes: unknown[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith(`${api}/reading-status`)) changes.push(req.postDataJSON());
+  });
   const route = api.replace("/api/v1", "");
   await page.goto(route);
   const player = page.getByRole("region", { name: "Article audio" });
@@ -363,6 +367,8 @@ test("preserves selections and play state, resumes per recording and restarts af
   await page.keyboard.press("End");
   expect(await readTime()).toBeCloseTo(item.transcript!.durationMs / 1000, 3);
   await page.keyboard.press("Home");
+  await expect(page.getByRole("button", { name: "Reading status: Not started" })).toBeVisible();
+  expect(changes).toEqual([]);
   await play.click();
   await parts.nth(1).click();
   await expect
@@ -375,11 +381,16 @@ test("preserves selections and play state, resumes per recording and restarts af
     .toBe(true);
   await expect(play).toBeEnabled();
   await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.ended)).toBe(true);
+  await expect(page.getByRole("button", { name: "Reading status: Completed" })).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBeNull();
   await play.click();
   await expect(pause).toBeVisible();
   expect(await readTime()).toBeLessThan(second.startMs / 1000);
   await pause.click();
+  expect(changes).toEqual([
+    { mode: "automatic", readingStatus: "in_progress", audioAssetId: item.audioAssetId },
+    { mode: "automatic", readingStatus: "completed", audioAssetId: item.audioAssetId },
+  ]);
   const link = page.getByRole("link", { name: "Download Audio" });
   expect(await link.getAttribute("href")).toBe(
     `${api}/audio/download?audioAssetId=${item.audioAssetId}`,
@@ -442,12 +453,45 @@ test("keeps the transcript readable through corrupt timing and a missing recordi
   await failure;
   await expect(retry).toBeVisible();
   await expect(audio).toHaveCount(0);
+  await page.getByRole("button", { name: "Reading status: Not started" }).click();
+  await page.getByRole("button", { name: "Completed", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reading status: Completed" })).toBeFocused();
   expect(await transcript.textContent()).toBe(chinese);
   await retry.click();
   await expect
     .poll(() => audio.evaluate((element: HTMLAudioElement) => element.duration))
     .toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Reading status: Completed" })).toBeVisible();
   expect(await transcript.textContent()).toBe(chinese);
+});
+
+test("manual reset keeps the same recording playing and suppresses completion until remount", async ({
+  page,
+  request,
+}) => {
+  const api = await publishedArticle(request, "zh-CN", chinese.repeat(8));
+  await page.goto(api.replace("/api/v1", ""));
+  const audio = page.locator("audio");
+  const original = (await audio.elementHandle())!;
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  const progress = page.getByRole("button", { name: "Reading status: In progress" });
+  await progress.press("Enter");
+  await page.keyboard.press("Tab");
+  const reset = page.getByRole("button", { name: "Not started", exact: true });
+  await expect(reset).toBeFocused();
+  await reset.press("Enter");
+  await expect(page.getByRole("button", { name: "Reading status: Not started" })).toBeFocused();
+  expect(await original.evaluate((el: HTMLAudioElement) => el.isConnected && !el.paused)).toBe(
+    true,
+  );
+  await audio.evaluate((el: HTMLAudioElement) => {
+    el.currentTime = el.duration - 0.25;
+  });
+  await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.ended)).toBe(true);
+  expect((await (await request.get(api)).json()).readingStatus).toBe("new");
+  await page.reload();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(progress).toBeVisible();
 });
 
 test("keeps the recording and transcript mounted while changing favorite, notes and theme", async ({

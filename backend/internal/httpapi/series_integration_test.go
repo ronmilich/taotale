@@ -131,6 +131,31 @@ func TestSeriesLifecyclePostgres(t *testing.T) {
 	}()
 	draft("ko-KR", a, 409)
 	x, y, z, k := draft("zh-CN", "", 201), draft("zh-CN", "", 201), draft("zh-CN", a, 201), draft("ko-KR", "", 201)
+	statusPath := "/items/" + y + "/reading-status"
+	const complete = `{"mode":"manual","readingStatus":"completed"}`
+	call("PUT", "/items/"+fixtureUUID()+"/reading-status", complete, 404)
+	call("PUT", statusPath, complete, 409)
+	for _, invalid := range []string{
+		`{"mode":"manual","readingStatus":"completed","audioAssetId":null}`,
+		`{"mode":"automatic","readingStatus":"new","audioAssetId":"` + fixtureUUID() + `"}`,
+		`{"mode":"automatic","readingStatus":"completed","audioAssetId":"invalid"}`,
+		`{"mode":"automatic","readingStatus":"in_progress"}`,
+		`{"mode":"manual","readingStatus":"draft"}`,
+		`{"mode":"other","readingStatus":"new"}`,
+		`{"mode":"manual","readingStatus":"new","userId":"other"}`,
+	} {
+		call("PUT", statusPath, invalid, 400)
+	}
+	if r := call("GET", "/items/"+y, "", 200); r["readingStatus"] != nil {
+		t.Fatal(r)
+	}
+	// A published text with no recording still supports silent reading.
+	if _, err := pool.Exec(ctx, "UPDATE library_items SET published_at=now(), reading_status='new' WHERE id=$1", y); err != nil {
+		t.Fatal(err)
+	}
+	if r := call("PUT", statusPath, complete, 200); r["id"] != y || r["readingStatus"] != "completed" {
+		t.Fatal(r)
+	}
 	snapshot := func(id string) string {
 		t.Helper()
 		var s string

@@ -283,6 +283,40 @@ func registerLibrary(router *gin.Engine, store *persistence.Library, providerID 
 		item, err := store.PatchItem(c.Request.Context(), id, patch)
 		writeItem(c, item, err, http.StatusOK)
 	})
+	router.PUT("/api/v1/items/:itemId/reading-status", func(c *gin.Context) {
+		id, ok := resourceID(c, "itemId", "ITEM_NOT_FOUND")
+		if !ok {
+			return
+		}
+		var input map[string]string
+		if !DecodeJSON(c, &input) {
+			return
+		}
+		change := queries.SetReadingStatusParams{ItemID: id, Target: input["readingStatus"]}
+		forward := change.Target == "in_progress" || change.Target == "completed"
+		switch {
+		case input["mode"] == "manual" && len(input) == 2 && (forward || change.Target == "new"):
+			change.Manual = true
+		case input["mode"] == "automatic" && len(input) == 3 && forward:
+			change.AssetID, ok = parseID(input["audioAssetId"])
+			if !ok {
+				fail(c, 400, "VALIDATION_ERROR", "Automatic status changes require an audio asset ID.")
+				return
+			}
+		default:
+			fail(c, 400, "VALIDATION_ERROR", "Send a valid manual or automatic reading status change.")
+			return
+		}
+		if !hasLibrary(c, store) {
+			return
+		}
+		status, err := store.SetReadingStatus(c.Request.Context(), change)
+		if err != nil {
+			failLibrary(c, err)
+			return
+		}
+		c.JSON(200, gin.H{"id": id, "readingStatus": status})
+	})
 	router.PUT("/api/v1/items/:itemId/favorite", func(c *gin.Context) {
 		id, ok := resourceID(c, "itemId", "ITEM_NOT_FOUND")
 		if !ok {
@@ -441,7 +475,7 @@ func failLibrary(c *gin.Context, err error) {
 	case errors.Is(err, persistence.ErrRevisionNotFound):
 		fail(c, 404, "REVISION_NOT_FOUND", "Working revision not found.")
 	case errors.Is(err, persistence.ErrUnpublished):
-		fail(c, 409, "INVALID_ITEM_STATE", "Publish the item before opening a working revision.")
+		fail(c, 409, "INVALID_ITEM_STATE", "This action requires a published item.")
 	case errors.Is(err, persistence.ErrRevisionBase):
 		fail(c, 409, "REVISION_BASE_CHANGED", "The published recording has changed since this revision was opened.")
 	case errors.Is(err, media.Full):

@@ -28,6 +28,8 @@ import {
 import { refreshRequest, requestSignal } from "../../api/reactive";
 import { usePreferences } from "../../preferences/Preferences";
 import type { Language } from "../../preferences/storage";
+import ReadingStatusControl from "../library/ReadingStatusControl";
+import { useReadingStatus } from "../library/useReadingStatus";
 import TopicChip from "../topics/TopicChip";
 import { useTopics } from "../topics/TopicsProvider";
 import { annotateRuns, sameAnnotations, verifiedAnnotations } from "./annotations";
@@ -60,6 +62,7 @@ export default function ReaderArticle(props: {
   loading?: boolean;
 }) {
   const [mediaFailed, setMediaFailed] = createSignal(false);
+  const reading = useReadingStatus(() => props.item);
   const [active, setActive] = createSignal(-1);
   const [seek, setSeek] = createSignal<Seek>();
   const [selection, setSelection] = createSignal<TranscriptSelection>();
@@ -173,6 +176,7 @@ export default function ReaderArticle(props: {
     if (item?.audioStatus !== "READY" || !item.audioAssetId || !item.transcript || !runs()) return;
     return {
       ...draftAudioURLs(item.id, item.audioAssetId),
+      assetId: item.audioAssetId,
       transcript: item.transcript,
       resumeKey: playbackResumeKey(item.id, item.audioAssetId),
     };
@@ -332,6 +336,7 @@ export default function ReaderArticle(props: {
               <Show when={props.item}>
                 <div class={styles.metadata}>
                   <span>{props.language === "zh-CN" ? "Mandarin" : "Korean"}</span>
+                  <ReadingStatusControl control={reading} />
                   <Show when={props.item?.difficulty}>
                     {(level) => <span class={styles.difficulty}>{level()}</span>}
                   </Show>
@@ -551,6 +556,8 @@ export default function ReaderArticle(props: {
               {(asset) => (
                 <ReaderPlayer
                   recording={asset}
+                  onAdvanced={() => reading.automatic("in_progress", asset.assetId)}
+                  onEnded={() => reading.automatic("completed", asset.assetId)}
                   onSegment={setActive}
                   onSeekable={(action) => setSeek(() => action)}
                   onError={() => setMediaFailed(true)}

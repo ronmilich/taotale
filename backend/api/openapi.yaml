@@ -2034,7 +2034,6 @@ paths:
   /items/{itemId}/reading-status:
     put:
       operationId: setItemReadingStatus
-      x-contract-only: true
       summary: Set a published item’s reading status
       description: Manual changes may reset progress. Automatic changes require the current audio asset and only advance new to in_progress or new/in_progress to completed. Return current state on obsolete asset or redundant transition. Reject drafts.
       parameters:

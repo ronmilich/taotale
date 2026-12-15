@@ -6,6 +6,7 @@ import { bindPlayback, formatTime, type Transcript } from "./playback";
 import styles from "./ReaderArticle.module.css";
 
 export type Recording = {
+  assetId: string;
   src: string;
   download: string;
   resumeKey: string;
@@ -16,6 +17,8 @@ export type Seek = (ms: number) => void;
 export default function ReaderPlayer(props: {
   recording: Recording;
   onSegment(index: number): void;
+  onAdvanced(): void;
+  onEnded(): void;
   onSeekable(seek?: Seek): void;
   onError(): void;
 }) {
@@ -36,6 +39,8 @@ export default function ReaderPlayer(props: {
     binding = bindPlayback(audio, props.recording.transcript, props.recording.resumeKey, {
       position: setPosition,
       segment: props.onSegment,
+      advanced: props.onAdvanced,
+      ended: props.onEnded,
       playing: setPlaying,
       buffering: setBuffering,
       ready() {

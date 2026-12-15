@@ -149,6 +149,8 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"expectedVersion":1}`, http.StatusServiceUnavailable
 			case "patchItem":
 				body, status = `{"expectedVersion":1,"notes":"Example"}`, http.StatusServiceUnavailable
+			case "setItemReadingStatus":
+				body, status = `{"mode":"manual","readingStatus":"new"}`, http.StatusServiceUnavailable
 			case "setSeriesFavorite", "setItemFavorite":
 				body, status = `{"isFavorite":false}`, http.StatusServiceUnavailable
 			case "createTopic", "patchTopic":
@@ -227,9 +229,8 @@ func TestOpenAPIConformance(t *testing.T) {
 	}
 	// Remove each M1 declaration here and its marker when registering the route.
 	planned := map[string]string{
-		"GET /api/v1/library":                      "listLibrary",
-		"PUT /api/v1/items/:itemId/reading-status": "setItemReadingStatus",
-		"POST /api/v1/import/library":              "importLibrary",
+		"GET /api/v1/library":         "listLibrary",
+		"POST /api/v1/import/library": "importLibrary",
 	}
 	for key, route := range operations {
 		if route.Operation.Extensions["x-contract-only"] != true || planned[key] != route.Operation.OperationID {

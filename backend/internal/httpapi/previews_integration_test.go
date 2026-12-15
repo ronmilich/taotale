@@ -346,7 +346,7 @@ func TestPreviewAudioPostgres(t *testing.T) {
 		assertGone(previews + "/" + id)
 		path := "/items/" + first["itemId"].(string)
 		published := object(call("GET", path, "", ""), 200)
-		if published["status"] != "published" || published["audioAssetId"] != asset {
+		if published["status"] != "published" || published["audioAssetId"] != asset || published["readingStatus"] != "new" {
 			t.Fatal(published)
 		}
 		assertAPIError(t, direct(otherKey, body), 404, "PREVIEW_NOT_FOUND")

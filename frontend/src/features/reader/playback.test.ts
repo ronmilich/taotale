@@ -60,6 +60,8 @@ it("samples only during playback, writes resume periodically, and releases all l
     frame(now);
   }
   const view = {
+    advanced: vi.fn(),
+    ended: vi.fn(),
     position: vi.fn(),
     segment: vi.fn(),
     playing: vi.fn(),
@@ -75,7 +77,9 @@ it("samples only during playback, writes resume periodically, and releases all l
   fire("play");
   fire("playing");
   fire("playing");
+  expect(view.advanced).not.toHaveBeenCalled();
   for (let ms = 200; ms < 5000; ms += 200) tick(ms);
+  expect(view.advanced).toHaveBeenCalledTimes(1);
   expect(localStorage.getItem(key)).toBe(null);
   tick(5000);
   expect(readResume(key, 15000)).toBe(5000);
@@ -101,6 +105,8 @@ it("samples only during playback, writes resume periodically, and releases all l
   fire("play");
   fire("playing");
   binding.dispose();
+  expect(view.advanced).toHaveBeenCalledTimes(1);
+  expect(view.ended).not.toHaveBeenCalled();
   expect(frames.size).toBe(0);
   expect(audio.paused).toBe(true);
   expect(readResume(key, 15000)).toBe(12000);
@@ -114,4 +120,55 @@ it("samples only during playback, writes resume periodically, and releases all l
   expect(view.failed).not.toHaveBeenCalled();
   expect(frames.size).toBe(0);
   expect(readResume(key, 15000)).toBe(12000);
+});
+
+it("ignores restored and sought time, then reports the first advance and native end", () => {
+  const audio = document.createElement("audio");
+  const state = { paused: true, ended: false };
+  Object.defineProperties(audio, {
+    readyState: { value: 1 },
+    duration: { value: 15 },
+    paused: { get: () => state.paused },
+    ended: { get: () => state.ended },
+  });
+  vi.spyOn(audio, "pause").mockImplementation(() => {});
+  vi.spyOn(audio, "load").mockImplementation(() => {});
+  const view = {
+    position: vi.fn(),
+    segment: vi.fn(),
+    playing: vi.fn(),
+    buffering: vi.fn(),
+    advanced: vi.fn(),
+    ended: vi.fn(),
+    ready: vi.fn(),
+    failed: vi.fn(),
+  };
+  const fire = (name: string) => audio.dispatchEvent(new Event(name));
+  localStorage.setItem("resume", "8000");
+  const binding = bindPlayback(audio, timing, "resume", view);
+  expect(audio.currentTime).toBe(8);
+  fire("seeked");
+  fire("timeupdate");
+  binding.seek(15000);
+  fire("timeupdate");
+  fire("ended");
+  expect(view.ended).not.toHaveBeenCalled();
+  binding.seek(0);
+  state.paused = false;
+  fire("play");
+  binding.seek(9000);
+  fire("seeking");
+  fire("timeupdate");
+  fire("seeked");
+  fire("timeupdate");
+  expect(view.advanced).not.toHaveBeenCalled();
+  audio.currentTime = 9.001;
+  fire("timeupdate");
+  expect(view.advanced).toHaveBeenCalledTimes(1);
+  state.ended = state.paused = true;
+  fire("pause");
+  expect(view.ended).not.toHaveBeenCalled();
+  fire("ended");
+  expect(view.ended).toHaveBeenCalledTimes(1);
+  binding.dispose();
 });
