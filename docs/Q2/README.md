@@ -14,6 +14,10 @@ The original document numbers are retained. Documents 15 and 16 are numbered ind
 
 ## Milestone records
 
+Library Item Series has its own milestone sequence. See the [Series M0 audit and M1 migration report](records/series-M0-M1.md).
+
+The following reports cover Import and Practice.
+
 | Milestone | Report |
 | --- | --- |
 | M00–M01 | [Repository audit and import contract review](records/M00-M01-integration.md) |
@@ -28,7 +32,5 @@ The original document numbers are retained. Documents 15 and 16 are numbered ind
 | M17 | [Practice setup](records/M17-practice-setup.md) |
 | M18–M19 | [Practice sessions and results UI](records/M18-M19-practice-ui.md) |
 | M20 | [Integrated verification and open release gates](records/M20-release.md) |
-
-The milestone numbers above belong to the Import and Practice plan. Series has its own M0–M8 sequence in its work plan.
 
 Raw M20 evidence accompanies the reports in [records/evidence](records/evidence/): [browser samples](records/evidence/M20-browser.csv) and [query plans](records/evidence/M20-plans.txt).

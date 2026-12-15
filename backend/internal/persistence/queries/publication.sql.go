@@ -85,7 +85,7 @@ func (q *Queries) LockPublicationAudio(ctx context.Context, arg LockPublicationA
 
 const publishItem = `-- name: PublishItem :execrows
 UPDATE public.library_items
-SET published_at = statement_timestamp(), updated_at = statement_timestamp(), version = version + 1,
+SET published_at = statement_timestamp(), reading_status = 'new', updated_at = statement_timestamp(), version = version + 1,
     active_audio_asset_id = $1, voice_id = $2, speaking_rate = $3
 WHERE library_items.id = $4 AND published_at IS NULL AND version = $5
   AND user_id = (SELECT u.id FROM public.users u WHERE u.singleton)

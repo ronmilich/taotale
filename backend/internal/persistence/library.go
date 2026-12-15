@@ -41,9 +41,11 @@ func (e *DuplicateTopic) Error() string { return "duplicate topic name" }
 
 type Item struct {
 	queries.LibraryItem
-	TopicIDs   []pgtype.UUID
-	Audio      Candidate
-	Transcript *queries.GetTranscriptRow
+	SeriesTitle string
+	Chapters    []queries.GetSeriesChaptersRow
+	TopicIDs    []pgtype.UUID
+	Audio       Candidate
+	Transcript  *queries.GetTranscriptRow
 }
 
 // Write transactions serialize updates to an item and its topic associations.
@@ -193,6 +195,9 @@ func (s Library) GetItem(ctx context.Context, id pgtype.UUID) (Item, error) {
 			return missing(err, ErrItemNotFound)
 		}
 		result, err = s.loadItem(ctx, q, row)
+		if err == nil && row.SeriesID.Valid {
+			result.Chapters, err = q.GetSeriesChapters(ctx, row.SeriesID)
+		}
 		if err != nil || !row.PublishedAt.Valid || !result.Audio.AssetID.Valid {
 			return err
 		}
@@ -216,7 +221,8 @@ func (s Library) ListItems(ctx context.Context, params queries.PageItemsParams) 
 		q := queries.New(tx)
 		var err error
 		total, err = q.CountItems(ctx, queries.CountItemsParams{
-			LanguageCode: params.LanguageCode, TitlePattern: params.TitlePattern, Status: params.Status,
+			StandaloneOnly: params.StandaloneOnly,
+			LanguageCode:   params.LanguageCode, TitlePattern: params.TitlePattern, Status: params.Status,
 			Difficulty: params.Difficulty, FavoritesOnly: params.FavoritesOnly, TopicIds: params.TopicIds,
 		})
 		if err != nil {
@@ -243,12 +249,15 @@ func (s Library) loadItem(ctx context.Context, q *queries.Queries, row queries.L
 func (s Library) loadItems(ctx context.Context, q *queries.Queries, rows []queries.LibraryItem) ([]Item, error) {
 	items := make([]Item, len(rows))
 	ids := make([]pgtype.UUID, len(rows))
-	var drafts, published []pgtype.UUID
+	var drafts, published, parents []pgtype.UUID
 	positions := make(map[pgtype.UUID]int, len(rows))
 	for i, row := range rows {
 		ids[i] = row.ID
 		positions[row.ID] = i
 		items[i] = Item{LibraryItem: row, TopicIDs: []pgtype.UUID{}, Audio: Candidate{Status: "NOT_GENERATED"}}
+		if row.SeriesID.Valid {
+			parents = append(parents, row.SeriesID)
+		}
 		if !row.PublishedAt.Valid {
 			drafts = append(drafts, row.ID)
 		} else if row.ActiveAudioAssetID.Valid {
@@ -258,6 +267,19 @@ func (s Library) loadItems(ctx context.Context, q *queries.Queries, rows []queri
 	}
 	if len(rows) == 0 {
 		return items, nil
+	}
+	if len(parents) > 0 {
+		series, err := q.GetSeriesTitles(ctx, parents)
+		if err != nil {
+			return nil, err
+		}
+		titles := make(map[pgtype.UUID]string, len(series))
+		for _, parent := range series {
+			titles[parent.ID] = parent.Title
+		}
+		for i := range items {
+			items[i].SeriesTitle = titles[items[i].SeriesID]
+		}
 	}
 	joins, err := q.GetItemTopics(ctx, ids)
 	if err != nil {

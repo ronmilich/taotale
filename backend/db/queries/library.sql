@@ -40,6 +40,7 @@ WHERE library_items.id = $1 AND user_id = (SELECT u.id FROM public.users u WHERE
 -- name: PageItems :many
 SELECT * FROM public.library_items
 WHERE user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+  AND (NOT sqlc.arg(standalone_only)::boolean OR series_id IS NULL)
   AND language_code = sqlc.arg(language_code)
   AND (sqlc.arg(title_pattern)::text = '' OR title ILIKE sqlc.arg(title_pattern))
   AND (sqlc.arg(status)::text = 'all' OR (published_at IS NOT NULL) = (sqlc.arg(status) = 'published'))
@@ -61,6 +62,7 @@ LIMIT sqlc.arg(page_size)::int OFFSET sqlc.arg(page_offset)::bigint;
 -- name: CountItems :one
 SELECT count(*) FROM public.library_items
 WHERE user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+  AND (NOT sqlc.arg(standalone_only)::boolean OR series_id IS NULL)
   AND language_code = sqlc.arg(language_code)
   AND (sqlc.arg(title_pattern)::text = '' OR title ILIKE sqlc.arg(title_pattern))
   AND (sqlc.arg(status)::text = 'all' OR (published_at IS NOT NULL) = (sqlc.arg(status) = 'published'))

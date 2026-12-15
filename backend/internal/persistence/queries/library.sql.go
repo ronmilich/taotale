@@ -19,7 +19,7 @@ SELECT u.id, l.code, $1, $2, $3, $4,
        $5, $6, $7, $8, $9
 FROM public.users u CROSS JOIN public.learning_languages l
 WHERE u.singleton AND l.enabled AND l.code = $10
-RETURNING id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id
+RETURNING id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id, series_id, series_position, reading_status
 `
 
 type AddItemParams struct {
@@ -67,6 +67,9 @@ func (q *Queries) AddItem(ctx context.Context, arg AddItemParams) (LibraryItem, 
 		&i.UpdatedAt,
 		&i.ActiveAudioAssetID,
 		&i.CoverImageID,
+		&i.SeriesID,
+		&i.SeriesPosition,
+		&i.ReadingStatus,
 	)
 	return i, err
 }
@@ -103,29 +106,32 @@ func (q *Queries) ClearItemTopics(ctx context.Context, itemID pgtype.UUID) error
 const countItems = `-- name: CountItems :one
 SELECT count(*) FROM public.library_items
 WHERE user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
-  AND language_code = $1
-  AND ($2::text = '' OR title ILIKE $2)
-  AND ($3::text = 'all' OR (published_at IS NOT NULL) = ($3 = 'published'))
-  AND ($4::text = '' OR COALESCE(difficulty, 'unspecified') = $4)
-  AND (NOT $5::boolean OR is_favorite)
-  AND (COALESCE(cardinality($6::uuid[]), 0) = 0 OR EXISTS (
+  AND (NOT $1::boolean OR series_id IS NULL)
+  AND language_code = $2
+  AND ($3::text = '' OR title ILIKE $3)
+  AND ($4::text = 'all' OR (published_at IS NOT NULL) = ($4 = 'published'))
+  AND ($5::text = '' OR COALESCE(difficulty, 'unspecified') = $5)
+  AND (NOT $6::boolean OR is_favorite)
+  AND (COALESCE(cardinality($7::uuid[]), 0) = 0 OR EXISTS (
       SELECT 1 FROM public.item_topics it
       WHERE it.item_id = library_items.id AND it.user_id = library_items.user_id
-        AND it.topic_id = ANY($6::uuid[])
+        AND it.topic_id = ANY($7::uuid[])
   ))
 `
 
 type CountItemsParams struct {
-	LanguageCode  string
-	TitlePattern  string
-	Status        string
-	Difficulty    string
-	FavoritesOnly bool
-	TopicIds      []pgtype.UUID
+	StandaloneOnly bool
+	LanguageCode   string
+	TitlePattern   string
+	Status         string
+	Difficulty     string
+	FavoritesOnly  bool
+	TopicIds       []pgtype.UUID
 }
 
 func (q *Queries) CountItems(ctx context.Context, arg CountItemsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countItems,
+		arg.StandaloneOnly,
 		arg.LanguageCode,
 		arg.TitlePattern,
 		arg.Status,
@@ -152,7 +158,7 @@ func (q *Queries) DeleteItem(ctx context.Context, id pgtype.UUID) (int64, error)
 }
 
 const getItem = `-- name: GetItem :one
-SELECT id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id FROM public.library_items
+SELECT id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id, series_id, series_position, reading_status FROM public.library_items
 WHERE library_items.id = $1 AND user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
 `
 
@@ -177,6 +183,9 @@ func (q *Queries) GetItem(ctx context.Context, id pgtype.UUID) (LibraryItem, err
 		&i.UpdatedAt,
 		&i.ActiveAudioAssetID,
 		&i.CoverImageID,
+		&i.SeriesID,
+		&i.SeriesPosition,
+		&i.ReadingStatus,
 	)
 	return i, err
 }
@@ -213,7 +222,7 @@ func (q *Queries) GetItemTopics(ctx context.Context, itemIds []pgtype.UUID) ([]G
 }
 
 const lockItem = `-- name: LockItem :one
-SELECT id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id FROM public.library_items
+SELECT id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id, series_id, series_position, reading_status FROM public.library_items
 WHERE library_items.id = $1 AND user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
 FOR UPDATE
 `
@@ -239,6 +248,9 @@ func (q *Queries) LockItem(ctx context.Context, id pgtype.UUID) (LibraryItem, er
 		&i.UpdatedAt,
 		&i.ActiveAudioAssetID,
 		&i.CoverImageID,
+		&i.SeriesID,
+		&i.SeriesPosition,
+		&i.ReadingStatus,
 	)
 	return i, err
 }
@@ -272,41 +284,44 @@ func (q *Queries) LockOwnedTopics(ctx context.Context, topicIds []pgtype.UUID) (
 }
 
 const pageItems = `-- name: PageItems :many
-SELECT id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id FROM public.library_items
+SELECT id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id, series_id, series_position, reading_status FROM public.library_items
 WHERE user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
-  AND language_code = $1
-  AND ($2::text = '' OR title ILIKE $2)
-  AND ($3::text = 'all' OR (published_at IS NOT NULL) = ($3 = 'published'))
-  AND ($4::text = '' OR COALESCE(difficulty, 'unspecified') = $4)
-  AND (NOT $5::boolean OR is_favorite)
-  AND (COALESCE(cardinality($6::uuid[]), 0) = 0 OR EXISTS (
+  AND (NOT $1::boolean OR series_id IS NULL)
+  AND language_code = $2
+  AND ($3::text = '' OR title ILIKE $3)
+  AND ($4::text = 'all' OR (published_at IS NOT NULL) = ($4 = 'published'))
+  AND ($5::text = '' OR COALESCE(difficulty, 'unspecified') = $5)
+  AND (NOT $6::boolean OR is_favorite)
+  AND (COALESCE(cardinality($7::uuid[]), 0) = 0 OR EXISTS (
       SELECT 1 FROM public.item_topics it
       WHERE it.item_id = library_items.id AND it.user_id = library_items.user_id
-        AND it.topic_id = ANY($6::uuid[])
+        AND it.topic_id = ANY($7::uuid[])
   ))
 ORDER BY
-    CASE WHEN $7::text = 'title_asc' THEN lower(title) END ASC NULLS LAST,
-    CASE WHEN $7 = 'title_desc' THEN lower(title) END DESC NULLS LAST,
-    CASE WHEN $7 = 'oldest' THEN created_at END ASC,
-    CASE WHEN $7 = 'newest' THEN created_at END DESC,
+    CASE WHEN $8::text = 'title_asc' THEN lower(title) END ASC NULLS LAST,
+    CASE WHEN $8 = 'title_desc' THEN lower(title) END DESC NULLS LAST,
+    CASE WHEN $8 = 'oldest' THEN created_at END ASC,
+    CASE WHEN $8 = 'newest' THEN created_at END DESC,
     id DESC
-LIMIT $9::int OFFSET $8::bigint
+LIMIT $10::int OFFSET $9::bigint
 `
 
 type PageItemsParams struct {
-	LanguageCode  string
-	TitlePattern  string
-	Status        string
-	Difficulty    string
-	FavoritesOnly bool
-	TopicIds      []pgtype.UUID
-	SortOrder     string
-	PageOffset    int64
-	PageSize      int32
+	StandaloneOnly bool
+	LanguageCode   string
+	TitlePattern   string
+	Status         string
+	Difficulty     string
+	FavoritesOnly  bool
+	TopicIds       []pgtype.UUID
+	SortOrder      string
+	PageOffset     int64
+	PageSize       int32
 }
 
 func (q *Queries) PageItems(ctx context.Context, arg PageItemsParams) ([]LibraryItem, error) {
 	rows, err := q.db.Query(ctx, pageItems,
+		arg.StandaloneOnly,
 		arg.LanguageCode,
 		arg.TitlePattern,
 		arg.Status,
@@ -342,6 +357,9 @@ func (q *Queries) PageItems(ctx context.Context, arg PageItemsParams) ([]Library
 			&i.UpdatedAt,
 			&i.ActiveAudioAssetID,
 			&i.CoverImageID,
+			&i.SeriesID,
+			&i.SeriesPosition,
+			&i.ReadingStatus,
 		); err != nil {
 			return nil, err
 		}
@@ -385,7 +403,7 @@ SET title = $1, source_text = $2, description = $3,
     version = version + 1, updated_at = clock_timestamp()
 WHERE library_items.id = $9 AND user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
   AND version = $10
-RETURNING id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id
+RETURNING id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id, series_id, series_position, reading_status
 `
 
 type UpdateItemParams struct {
@@ -433,6 +451,9 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Library
 		&i.UpdatedAt,
 		&i.ActiveAudioAssetID,
 		&i.CoverImageID,
+		&i.SeriesID,
+		&i.SeriesPosition,
+		&i.ReadingStatus,
 	)
 	return i, err
 }

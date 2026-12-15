@@ -13,8 +13,8 @@ BEGIN
     END IF;
     SELECT id INTO STRICT owner_id FROM public.users WHERE singleton;
     SELECT id INTO STRICT history_id FROM public.topics WHERE user_id = owner_id AND system_key = 'history';
-    INSERT INTO public.library_items (id, user_id, language_code, title, source_text, published_at)
-    VALUES (item_id, owner_id, 'zh-CN', 'Q2 fixture', '财政与赋税', now());
+    INSERT INTO public.library_items (id, user_id, language_code, title, source_text, published_at, reading_status)
+    VALUES (item_id, owner_id, 'zh-CN', 'Q2 fixture', '财政与赋税', now(), 'new');
     INSERT INTO public.vocabulary_entries
         (id, user_id, language_code, word, normalized_word_key, reading, meaning, note, status)
     VALUES

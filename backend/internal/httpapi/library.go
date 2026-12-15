@@ -173,7 +173,14 @@ func itemResponse(item persistence.Item) gin.H {
 		"topicIds": item.TopicIDs, "version": r.Version, "status": status, "publishedAt": r.PublishedAt,
 		"createdAt": r.CreatedAt.Time.UTC(), "updatedAt": r.UpdatedAt.Time.UTC(),
 		"audioStatus": item.Audio.Status, "audioAssetId": item.Audio.AssetID, "audioGenerationId": item.Audio.ID,
-		"coverImageId": r.CoverImageID,
+		"coverImageId":  r.CoverImageID,
+		"readingStatus": r.ReadingStatus, "series": nil, "seriesContext": nil,
+	}
+	if r.SeriesID.Valid {
+		response["series"] = gin.H{"id": r.SeriesID, "title": item.SeriesTitle, "position": r.SeriesPosition}
+		if len(item.Chapters) > 0 {
+			response["seriesContext"] = seriesContext(item)
+		}
 	}
 	if r.PublishedAt.Valid {
 		response["automaticVocabularyMatching"] = vocabmatch.Enabled(r.LanguageCode)
@@ -182,6 +189,27 @@ func itemResponse(item persistence.Item) gin.H {
 		response["transcript"] = transcript
 	}
 	return response
+}
+
+func seriesContext(item persistence.Item) gin.H {
+	chapters := make([]gin.H, len(item.Chapters))
+	context := gin.H{"id": item.SeriesID, "title": item.SeriesTitle, "position": item.SeriesPosition,
+		"totalItems": len(chapters), "chapters": chapters, "previousItem": nil, "nextItem": nil}
+	for i, chapter := range item.Chapters {
+		status := "draft"
+		if chapter.PublishedAt.Valid {
+			status = "published"
+		}
+		chapters[i] = gin.H{"id": chapter.ID, "title": chapter.Title, "position": chapter.SeriesPosition,
+			"publicationStatus": status, "readingStatus": chapter.ReadingStatus}
+		switch chapter.SeriesPosition.Int32 - item.SeriesPosition.Int32 {
+		case -1:
+			context["previousItem"] = chapters[i]
+		case 1:
+			context["nextItem"] = chapters[i]
+		}
+	}
+	return context
 }
 
 func registerLibrary(router *gin.Engine, store *persistence.Library, providerID string) {

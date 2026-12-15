@@ -256,9 +256,9 @@ func TestVocabularyScalePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sql := range []string{
-		`INSERT INTO public.library_items (user_id, language_code, title, published_at)
+		`INSERT INTO public.library_items (user_id, language_code, title, published_at, reading_status)
 		SELECT u.id, CASE WHEN n % 2 = 0 THEN 'zh-CN' ELSE 'ko-KR' END, $1,
-			CASE WHEN n <= 1000 THEN now() END
+			CASE WHEN n <= 1000 THEN now() END, CASE WHEN n <= 1000 THEN 'new' END
 		FROM public.users u CROSS JOIN generate_series(1, 1100) n WHERE u.singleton`,
 		`INSERT INTO public.topics (id, user_id, name, name_key, light_background, light_text, dark_background, dark_text)
 		SELECT gen_random_uuid(), u.id, $1 || n, $1 || n, '#ECE7FA', '#554095', '#3E345C', '#E4D8FF'

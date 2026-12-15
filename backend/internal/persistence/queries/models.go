@@ -97,6 +97,22 @@ type LibraryItem struct {
 	UpdatedAt          pgtype.Timestamptz
 	ActiveAudioAssetID pgtype.UUID
 	CoverImageID       pgtype.UUID
+	SeriesID           pgtype.UUID
+	SeriesPosition     pgtype.Int4
+	ReadingStatus      pgtype.Text
+}
+
+type LibrarySeries struct {
+	ID           pgtype.UUID
+	UserID       pgtype.UUID
+	LanguageCode string
+	Title        string
+	Description  pgtype.Text
+	CoverImageID pgtype.UUID
+	IsFavorite   bool
+	Version      int32
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
 }
 
 type MediaImage struct {
@@ -205,6 +221,11 @@ type ReviewEvent struct {
 	Corrections         []byte
 	BeforeMemory        []byte
 	AfterMemory         []byte
+}
+
+type SeriesTopic struct {
+	SeriesID pgtype.UUID
+	TopicID  pgtype.UUID
 }
 
 type Topic struct {

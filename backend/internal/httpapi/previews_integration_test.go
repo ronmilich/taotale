@@ -365,7 +365,7 @@ func TestPreviewAudioPostgres(t *testing.T) {
 		siblingID := sibling["id"].(string)
 		sqlExec("UPDATE library_items SET cover_image_id=$2 WHERE id=$1", itemID, cover.ID)
 		sqlExec(`UPDATE library_items SET active_audio_asset_id=$2, source_text='你好。',
-			voice_id='zh-CN-mock', speaking_rate=1, published_at=now() WHERE id=$1`, siblingID, firstAsset)
+			voice_id='zh-CN-mock', speaking_rate=1, published_at=now(), reading_status='new' WHERE id=$1`, siblingID, firstAsset)
 		audioKey := func(id string) string {
 			t.Helper()
 			var key string

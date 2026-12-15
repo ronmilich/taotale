@@ -45,7 +45,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				servers = *operation.Servers
 			}
 			for _, server := range servers {
-				key := method + " " + strings.NewReplacer("{itemId}", ":itemId", "{revisionId}", ":revisionId", "{topicId}", ":topicId", "{generationId}", ":generationId", "{imageId}", ":imageId", "{vocabularyId}", ":vocabularyId", "{importId}", ":importId", "{sessionId}", ":sessionId").Replace(path.Join(server.URL, template))
+				key := method + " " + strings.NewReplacer("{seriesId}", ":seriesId", "{itemId}", ":itemId", "{revisionId}", ":revisionId", "{topicId}", ":topicId", "{generationId}", ":generationId", "{imageId}", ":imageId", "{vocabularyId}", ":vocabularyId", "{importId}", ":importId", "{sessionId}", ":sessionId").Replace(path.Join(server.URL, template))
 				if operations[key] != nil {
 					t.Fatalf("duplicate contract route %s", key)
 				}
@@ -215,8 +215,29 @@ func TestOpenAPIConformance(t *testing.T) {
 			assertAPIError(t, result, 413, "PAYLOAD_TOO_LARGE")
 		})
 	}
-	for key := range operations {
-		t.Errorf("OpenAPI route %s is missing from Gin", key)
+	// Remove each M1 declaration here and its marker when registering the route.
+	planned := map[string]string{
+		"GET /api/v1/library":                      "listLibrary",
+		"GET /api/v1/series":                       "listSeries",
+		"POST /api/v1/series":                      "createSeries",
+		"GET /api/v1/series/:seriesId":             "getSeries",
+		"PATCH /api/v1/series/:seriesId":           "updateSeries",
+		"DELETE /api/v1/series/:seriesId":          "deleteSeries",
+		"PUT /api/v1/series/:seriesId/favorite":    "setSeriesFavorite",
+		"POST /api/v1/series/:seriesId/items":      "addSeriesItems",
+		"PUT /api/v1/series/:seriesId/order":       "reorderSeriesItems",
+		"PUT /api/v1/items/:itemId/series":         "setItemSeries",
+		"PUT /api/v1/items/:itemId/reading-status": "setItemReadingStatus",
+		"POST /api/v1/import/library":              "importLibrary",
+	}
+	for key, route := range operations {
+		if route.Operation.Extensions["x-contract-only"] != true || planned[key] != route.Operation.OperationID {
+			t.Errorf("unexpected unimplemented OpenAPI operation %s", key)
+		}
+		delete(planned, key)
+	}
+	for key := range planned {
+		t.Errorf("missing Series contract %s", key)
 	}
 }
 

@@ -53,6 +53,12 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	jsonCall("POST", item+"/audio/generate", draftKey, `{"expectedVersion":1}`, 202)
 	original := waitAudio(item, "READY")["audioAssetId"].(string)
 	jsonCall("POST", item+"/publish", "", `{"expectedVersion":1}`, 200)
+	if status := jsonCall("GET", item, "", "", 200)["readingStatus"]; status != "new" {
+		t.Fatalf("first publication reading status = %v", status)
+	}
+	if _, err := pool.Exec(t.Context(), "UPDATE library_items SET reading_status='completed' WHERE id=$1", itemID); err != nil {
+		t.Fatal(err)
+	}
 	originalURL := item + "/audio?audioAssetId=" + original
 	reader := call("GET", originalURL, "", "")
 	if reader.Code != 200 {
@@ -172,7 +178,8 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	if expected.Code != 200 || actual.Code != 200 || !bytes.Equal(actual.Body.Bytes(), expected.Body.Bytes()) ||
 		view["audioAssetId"] != candidate || view["sourceText"] != source || view["speakingRate"] != 0.75 ||
 		view["version"] != float64(4) || view["notes"] != "Kept" || view["isFavorite"] != true || view["title"] != "Retitled" ||
-		view["description"] != "Description" || view["difficulty"] != "advanced" || view["transcript"] == nil {
+		view["description"] != "Description" || view["difficulty"] != "advanced" || view["transcript"] == nil ||
+		view["readingStatus"] != "completed" {
 		t.Fatalf("incorrect published revision: %v, stream %d", view, actual.Code)
 	}
 	assertAPIError(t, call("GET", rev, "", ""), 404, "REVISION_NOT_FOUND")

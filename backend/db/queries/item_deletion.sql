@@ -26,4 +26,5 @@ SELECT id FROM public.media_images WHERE owner_id = $1 AND id = $2 FOR UPDATE;
 DELETE FROM public.media_images m
 WHERE m.owner_id = $1 AND m.id = $2
   AND NOT EXISTS (SELECT 1 FROM public.library_items i WHERE (i.user_id, i.cover_image_id) = (m.owner_id, m.id))
+  AND NOT EXISTS (SELECT 1 FROM public.library_series s WHERE (s.user_id, s.cover_image_id) = (m.owner_id, m.id))
 RETURNING storage_key;

@@ -551,6 +551,10 @@ paths:
       summary: List the owner's items for one learning language
       parameters:
         - $ref: '#/components/parameters/ItemLanguage'
+        - name: standaloneOnly
+          in: query
+          description: Only items eligible for association with a Series.
+          schema: {type: boolean, default: false}
         - name: q
           in: query
           description: Literal case-insensitive title substring.
@@ -758,7 +762,19 @@ paths:
     delete:
       operationId: deleteItem
       summary: Delete an owned item and release unreferenced media
+      parameters:
+        - name: expectedSeriesId
+          in: query
+          description: Confirm membership together with expectedSeriesVersion when deleting a chapter.
+          x-contract-only: true
+          schema: {type: string, format: uuid}
+        - name: expectedSeriesVersion
+          in: query
+          x-contract-only: true
+          schema: {$ref: '#/components/schemas/SeriesVersion'}
       responses:
+        '400': {$ref: '#/components/responses/Series400'}
+        '409': {$ref: '#/components/responses/Series409'}
         '204':
           $ref: '#/components/responses/Deleted'
         '403':
@@ -1746,8 +1762,409 @@ paths:
                   code: TTS_UNAVAILABLE
                   message: Speech synthesis is unavailable.
                   requestId: example-request-id
+  /library:
+    get:
+      operationId: listLibrary
+      x-contract-only: true
+      summary: Browse items and Series in one ordered page
+      description: All shows standalone items and Series. Search or substantive filters also reveal matching chapters. Combine groups with AND and match any selected Topic. Sort by creation or title, then kind and UUID before paging.
+      parameters:
+        - {$ref: '#/components/parameters/ItemLanguage'}
+        - {$ref: '#/components/parameters/LibrarySearch'}
+        - {$ref: '#/components/parameters/LibraryStatus'}
+        - {$ref: '#/components/parameters/LibraryDifficulty'}
+        - {$ref: '#/components/parameters/LibraryFavorites'}
+        - {$ref: '#/components/parameters/LibraryTopics'}
+        - {$ref: '#/components/parameters/LibrarySort'}
+        - {$ref: '#/components/parameters/LibraryPage'}
+        - {$ref: '#/components/parameters/LibraryPageSize'}
+        - {$ref: '#/components/parameters/LibraryType'}
+        - {$ref: '#/components/parameters/LibraryReadingStatus'}
+      responses:
+        '200':
+          description: Browse items and Series in one ordered page.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibraryResponse'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /series:
+    get:
+      operationId: listSeries
+      x-contract-only: true
+      summary: Find Series for one learning language
+      description: Search Series titles. Return newest first, breaking ties by descending ID.
+      parameters:
+        - {$ref: '#/components/parameters/ItemLanguage'}
+        - {$ref: '#/components/parameters/LibrarySearch'}
+        - {$ref: '#/components/parameters/LibraryPage'}
+        - {$ref: '#/components/parameters/LibraryPageSize'}
+      responses:
+        '200':
+          description: Find Series for one learning language.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeriesPage'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+    post:
+      operationId: createSeries
+      x-contract-only: true
+      summary: Create an empty Series and assign Topics
+      description: Titles may repeat. Only enabled languages and owned covers and Topics are accepted.
+      x-max-body-bytes: 102400
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SeriesMetadataCreate'}
+      responses:
+        '201':
+          description: Create an empty Series and assign Topics.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibrarySeriesSummary'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/Series404'}
+        '409': {$ref: '#/components/responses/Series409'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /series/{seriesId}:
+    get:
+      operationId: getSeries
+      x-contract-only: true
+      summary: Read a Series and all chapters in position order
+      description: Return one coherent snapshot including draft positions.
+      parameters:
+        - {$ref: '#/components/parameters/SeriesId'}
+      responses:
+        '200':
+          description: Read a Series and all chapters in position order.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibrarySeriesDetails'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/Series404'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+    patch:
+      operationId: updateSeries
+      x-contract-only: true
+      summary: Edit versioned Series metadata
+      description: Omission preserves values. Null clears nullable fields and an empty topicIds array clears all Topics. Language and membership are immutable here.
+      parameters:
+        - {$ref: '#/components/parameters/SeriesId'}
+      x-max-body-bytes: 102400
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SeriesMetadataPatch'}
+      responses:
+        '200':
+          description: Edit versioned Series metadata.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibrarySeriesSummary'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/Series404'}
+        '409': {$ref: '#/components/responses/Series409'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+    delete:
+      operationId: deleteSeries
+      x-contract-only: true
+      summary: Detach all chapters and delete the Series
+      description: Preserve ordinary items, audio and vocabulary. Reject a stale version.
+      parameters:
+        - {$ref: '#/components/parameters/SeriesId'}
+        - {$ref: '#/components/parameters/ExpectedSeriesVersion'}
+      responses:
+        '204': {$ref: '#/components/responses/Deleted'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/Series404'}
+        '409': {$ref: '#/components/responses/Series409'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /series/{seriesId}/favorite:
+    put:
+      operationId: setSeriesFavorite
+      x-contract-only: true
+      summary: Set the Series Favorite flag
+      description: Does not change version, timestamps or chapter Favorites.
+      parameters:
+        - {$ref: '#/components/parameters/SeriesId'}
+      x-max-body-bytes: 102400
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SeriesFavorite'}
+      responses:
+        '200':
+          description: Set the Series Favorite flag.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeriesFavorite'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/Series404'}
+        '409': {$ref: '#/components/responses/Series409'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /series/{seriesId}/items:
+    post:
+      operationId: addSeriesItems
+      x-contract-only: true
+      summary: Append standalone items atomically in selection order
+      description: Reject duplicate, foreign, associated or cross-language items. N is the number of eligible standalone items in this language. Reload affected details once on success.
+      parameters:
+        - {$ref: '#/components/parameters/SeriesId'}
+      x-max-body-bytes-formula: max(102400, 128 + 40 * N)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AddSeriesItems'}
+      responses:
+        '200':
+          description: Append standalone items atomically in selection order.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeriesMutationResult'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/Series404'}
+        '409': {$ref: '#/components/responses/Series409'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /series/{seriesId}/order:
+    put:
+      operationId: reorderSeriesItems
+      x-contract-only: true
+      summary: Replace the full chapter order
+      description: Require the exact current membership set, including drafts. N is the current member count. Unchanged order preserves the version. Reload detail once on success.
+      parameters:
+        - {$ref: '#/components/parameters/SeriesId'}
+      x-max-body-bytes-formula: max(102400, 128 + 40 * N)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReorderSeriesItems'}
+      responses:
+        '200':
+          description: Replace the full chapter order.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeriesMutationResult'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/Series404'}
+        '409': {$ref: '#/components/responses/Series409'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /items/{itemId}/series:
+    put:
+      operationId: setItemSeries
+      x-contract-only: true
+      summary: Append, transfer or detach a single item
+      description: Use null IDs and null versions together for absent parents. Compare current membership and both affected versions. A move appends and closes the source gap. Reload each affected detail once.
+      parameters:
+        - {$ref: '#/components/parameters/ItemId'}
+      x-max-body-bytes: 102400
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SetItemSeries'}
+      responses:
+        '200':
+          description: Append, transfer or detach a single item.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeriesMutationResult'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/Series404'}
+        '409': {$ref: '#/components/responses/Series409'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /items/{itemId}/reading-status:
+    put:
+      operationId: setItemReadingStatus
+      x-contract-only: true
+      summary: Set a published item’s reading status
+      description: Manual changes may reset progress. Automatic changes require the current audio asset and only advance new to in_progress or new/in_progress to completed. Return current state on obsolete asset or redundant transition. Reject drafts.
+      parameters:
+        - {$ref: '#/components/parameters/ItemId'}
+      x-max-body-bytes: 102400
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SetReadingStatus'}
+      responses:
+        '200':
+          description: Set a published item’s reading status.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadingStatusResult'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/Series404'}
+        '409': {$ref: '#/components/responses/Series409'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
+  /import/library:
+    post:
+      operationId: importLibrary
+      x-contract-only: true
+      summary: Import standalone drafts and new Series atomically
+      description: Accept up to 1,000,000 UTF-8 bytes. Both arrays empty is a no-op. Preserve source and chapter order. Identical retries return the original counts for 24 hours. Changed intent or expired keys conflict.
+      parameters:
+        - {$ref: '#/components/parameters/LibraryImportKey'}
+      x-max-body-bytes: 1000000
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LibraryImport'}
+      responses:
+        '200':
+          description: Import standalone drafts and new Series atomically.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibraryImportResult'}
+        '400': {$ref: '#/components/responses/Series400'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '409': {$ref: '#/components/responses/Series409'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '415': {$ref: '#/components/responses/APIError'}
+        '500': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+        '504': {$ref: '#/components/responses/APIError'}
 components:
   parameters:
+    SeriesId:
+      name: seriesId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ExpectedSeriesVersion:
+      name: expectedVersion
+      in: query
+      required: true
+      schema: {$ref: '#/components/schemas/SeriesVersion'}
+    LibraryImportKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+    LibrarySearch:
+      name: q
+      in: query
+      description: Literal case-insensitive title substring.
+      schema: {type: string, maxLength: 120}
+    LibraryStatus:
+      name: status
+      in: query
+      description: A Series matches if any chapter has the selected publication state.
+      schema: {type: string, enum: [all, draft, published], default: all}
+    LibraryDifficulty:
+      name: difficulty
+      in: query
+      description: Match an actual member level. Unspecified means no classified members.
+      schema: {type: string, enum: [unspecified, beginner, intermediate, advanced]}
+    LibraryFavorites:
+      name: favoritesOnly
+      in: query
+      schema: {type: boolean, default: false}
+    LibraryTopics:
+      name: topics
+      in: query
+      style: form
+      explode: false
+      schema: {type: array, minItems: 1, uniqueItems: true, items: {type: string, format: uuid}}
+    LibrarySort:
+      name: sort
+      in: query
+      schema: {type: string, enum: [newest, oldest, title_asc, title_desc], default: newest}
+    LibraryPage:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 2147483647, default: 1}
+    LibraryPageSize:
+      name: pageSize
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 50, default: 8}
+    LibraryType:
+      name: type
+      in: query
+      schema: {type: string, enum: [all, series, items], default: all}
+    LibraryReadingStatus:
+      name: readingStatus
+      in: query
+      schema: {type: string, enum: [all, new, in_progress, completed], default: all}
     PracticeSessionId:
       in: path
       name: sessionId
@@ -1813,6 +2230,51 @@ components:
       schema:
         type: string
   responses:
+    Series400:
+      description: Invalid field or query parameter.
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/ErrorEnvelope'}
+              - type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code: {type: string, enum: [VALIDATION_ERROR]}
+    Series404:
+      description: Missing or unowned resource.
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/ErrorEnvelope'}
+              - type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code: {type: string, enum: [SERIES_NOT_FOUND, ITEM_NOT_FOUND, IMAGE_NOT_FOUND, TOPIC_NOT_FOUND]}
+    Series409:
+      description: Stale version, membership, state or receipt.
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/RequestId'}
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/ErrorEnvelope'}
+              - type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code: {type: string, enum: [VERSION_CONFLICT, MEMBERSHIP_CONFLICT, INVALID_ITEM_STATE, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_EXPIRED]}
     PracticeError:
       description: A request, lifecycle, authority or scheduling error. Read the current session before a conflicting write.
       headers:
@@ -2058,6 +2520,324 @@ components:
                           rowId: {$ref: '#/components/schemas/ImportRowId'}
                           issues: {type: array, items: {$ref: '#/components/schemas/ImportIssue'}}
   schemas:
+    SeriesVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    ReadingStatus:
+      type: string
+      enum: [new, in_progress, completed]
+    NullableReadingStatus:
+      type: [string, 'null']
+      enum: [new, in_progress, completed, null]
+    SeriesTitle:
+      type: string
+      minLength: 1
+      maxLength: 120
+      pattern: '\S'
+    SeriesTopicIds:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      items: {type: string, format: uuid}
+    SeriesMetadataCreate:
+      type: object
+      additionalProperties: false
+      required: [languageCode, title]
+      properties:
+        languageCode: {type: string, enum: [zh-CN, ko-KR]}
+        title: {$ref: '#/components/schemas/SeriesTitle'}
+        description: {type: [string, 'null'], maxLength: 1000}
+        coverImageId: {type: [string, 'null'], format: uuid}
+        topicIds: {$ref: '#/components/schemas/SeriesTopicIds'}
+      example: {languageCode: zh-CN, title: Chinese tea, topicIds: []}
+    SeriesMetadataPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 2
+      required: [expectedVersion]
+      properties:
+        expectedVersion: {$ref: '#/components/schemas/SeriesVersion'}
+        title: {$ref: '#/components/schemas/SeriesTitle'}
+        description: {type: [string, 'null'], maxLength: 1000}
+        coverImageId: {type: [string, 'null'], format: uuid}
+        topicIds: {$ref: '#/components/schemas/SeriesTopicIds'}
+    SeriesFavorite:
+      type: object
+      additionalProperties: false
+      required: [isFavorite]
+      properties:
+        isFavorite: {type: boolean}
+    AddSeriesItems:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, itemIds]
+      properties:
+        expectedVersion: {$ref: '#/components/schemas/SeriesVersion'}
+        itemIds: {type: array, minItems: 1, uniqueItems: true, items: {type: string, format: uuid}}
+    ReorderSeriesItems:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, orderedItemIds]
+      properties:
+        expectedVersion: {$ref: '#/components/schemas/SeriesVersion'}
+        orderedItemIds: {type: array, uniqueItems: true, items: {type: string, format: uuid}}
+      example: {expectedVersion: 3, orderedItemIds: [06dc9132-13d3-42da-a09c-000000000102, 06dc9132-13d3-42da-a09c-000000000101]}
+    SetItemSeries:
+      type: object
+      additionalProperties: false
+      required: [expectedSeriesId, expectedSourceVersion, seriesId, expectedDestinationVersion]
+      properties:
+        expectedSeriesId: {type: [string, 'null'], format: uuid}
+        expectedSourceVersion: {type: [integer, 'null'], minimum: 1, maximum: 2147483647}
+        seriesId: {type: [string, 'null'], format: uuid}
+        expectedDestinationVersion: {type: [integer, 'null'], minimum: 1, maximum: 2147483647}
+      allOf:
+        - oneOf:
+            - required: [expectedSeriesId, expectedSourceVersion]
+              properties: {expectedSeriesId: {type: 'null'}, expectedSourceVersion: {type: 'null'}}
+            - required: [expectedSeriesId, expectedSourceVersion]
+              properties: {expectedSeriesId: {type: string}, expectedSourceVersion: {type: integer}}
+        - oneOf:
+            - required: [seriesId, expectedDestinationVersion]
+              properties: {seriesId: {type: 'null'}, expectedDestinationVersion: {type: 'null'}}
+            - required: [seriesId, expectedDestinationVersion]
+              properties: {seriesId: {type: string}, expectedDestinationVersion: {type: integer}}
+    SeriesMutationResult:
+      type: object
+      additionalProperties: false
+      required: [affectedSeries]
+      properties:
+        affectedSeries:
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, version]
+            properties:
+              id: {type: string, format: uuid}
+              version: {$ref: '#/components/schemas/SeriesVersion'}
+    SetReadingStatus:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [mode, readingStatus]
+          properties:
+            mode: {type: string, enum: [manual]}
+            readingStatus: {$ref: '#/components/schemas/ReadingStatus'}
+        - type: object
+          additionalProperties: false
+          required: [mode, readingStatus, audioAssetId]
+          properties:
+            mode: {type: string, enum: [automatic]}
+            readingStatus: {type: string, enum: [in_progress, completed]}
+            audioAssetId: {type: string, format: uuid}
+      example: {mode: automatic, readingStatus: in_progress, audioAssetId: 06dc9132-13d3-42da-a09c-000000000101}
+    ReadingStatusResult:
+      type: object
+      additionalProperties: false
+      required: [id, readingStatus]
+      properties:
+        id: {type: string, format: uuid}
+        readingStatus: {$ref: '#/components/schemas/ReadingStatus'}
+    ChapterReference:
+      type: object
+      additionalProperties: false
+      required: [id, title, position, publicationStatus, readingStatus]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: [string, 'null'], maxLength: 120}
+        position: {type: integer, minimum: 1}
+        publicationStatus: {type: string, enum: [draft, published]}
+        readingStatus: {$ref: '#/components/schemas/NullableReadingStatus'}
+    SeriesContext:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [id, title, position, totalItems, previousItem, nextItem, chapters]
+      properties:
+        id: {type: string, format: uuid}
+        title: {$ref: '#/components/schemas/SeriesTitle'}
+        position: {type: integer, minimum: 1}
+        totalItems: {type: integer, minimum: 1}
+        previousItem:
+          oneOf: [{$ref: '#/components/schemas/ChapterReference'}, {type: 'null'}]
+        nextItem:
+          oneOf: [{$ref: '#/components/schemas/ChapterReference'}, {type: 'null'}]
+        chapters: {type: array, minItems: 1, items: {$ref: '#/components/schemas/ChapterReference'}}
+    ItemSeriesSummary:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [id, title, position]
+      properties:
+        id: {type: string, format: uuid}
+        title: {$ref: '#/components/schemas/SeriesTitle'}
+        position: {type: integer, minimum: 1}
+    SeriesPage:
+      type: object
+      additionalProperties: false
+      required: [series, total, page, pageSize]
+      properties:
+        series:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, languageCode, version]
+            properties:
+              id: {type: string, format: uuid}
+              title: {$ref: '#/components/schemas/SeriesTitle'}
+              languageCode: {type: string, enum: [zh-CN, ko-KR]}
+              version: {$ref: '#/components/schemas/SeriesVersion'}
+        total: {type: integer, minimum: 0}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 50}
+    LibrarySeriesSummary:
+      type: object
+      additionalProperties: false
+      required: [id, title, description, languageCode, version, isFavorite, coverImageId, createdAt, updatedAt, topics, itemCount, publishedItemCount, draftItemCount, completedItemCount, inProgressItemCount, newItemCount, completionPercentage, totalDurationMs, durationIncomplete, difficultyRange, readingStatus, suggestedItemId]
+      properties:
+        id: {type: string, format: uuid}
+        title: {$ref: '#/components/schemas/SeriesTitle'}
+        description: {type: [string, 'null'], maxLength: 1000}
+        languageCode: {type: string, enum: [zh-CN, ko-KR]}
+        version: {$ref: '#/components/schemas/SeriesVersion'}
+        isFavorite: {type: boolean}
+        coverImageId: {type: [string, 'null'], format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        topics: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Topic'}}
+        itemCount: {type: integer, minimum: 0}
+        publishedItemCount: {type: integer, minimum: 0}
+        draftItemCount: {type: integer, minimum: 0}
+        completedItemCount: {type: integer, minimum: 0}
+        inProgressItemCount: {type: integer, minimum: 0}
+        newItemCount: {type: integer, minimum: 0}
+        completionPercentage: {type: [number, 'null'], minimum: 0, maximum: 100, description: Null with no published members.}
+        totalDurationMs: {type: integer, minimum: 0, description: Sum of known valid published durations.}
+        durationIncomplete: {type: boolean}
+        difficultyRange:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [min, max]
+          properties:
+            min: {type: string, enum: [beginner, intermediate, advanced]}
+            max: {type: string, enum: [beginner, intermediate, advanced]}
+        readingStatus: {$ref: '#/components/schemas/NullableReadingStatus'}
+        suggestedItemId: {type: [string, 'null'], format: uuid}
+    LibrarySeriesDetails:
+      type: object
+      additionalProperties: false
+      required: [series, chapters]
+      properties:
+        series: {$ref: '#/components/schemas/LibrarySeriesSummary'}
+        chapters:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [itemId, position, title, difficulty, publicationStatus, readingStatus, durationMs, isFavorite]
+            properties:
+              itemId: {type: string, format: uuid}
+              position: {type: integer, minimum: 1}
+              title: {type: [string, 'null'], maxLength: 120}
+              difficulty: {type: [string, 'null'], enum: [beginner, intermediate, advanced, null]}
+              publicationStatus: {type: string, enum: [draft, published]}
+              readingStatus: {$ref: '#/components/schemas/NullableReadingStatus'}
+              durationMs: {type: [integer, 'null'], minimum: 1}
+              isFavorite: {type: boolean}
+    LibraryResponse:
+      type: object
+      additionalProperties: false
+      required: [entries, total, page, pageSize]
+      properties:
+        entries:
+          type: array
+          items:
+            oneOf:
+              - type: object
+                additionalProperties: false
+                required: [kind, item]
+                properties:
+                  kind: {type: string, enum: [item]}
+                  item: {$ref: '#/components/schemas/Item'}
+              - type: object
+                additionalProperties: false
+                required: [kind, series]
+                properties:
+                  kind: {type: string, enum: [series]}
+                  series: {$ref: '#/components/schemas/LibrarySeriesSummary'}
+        total: {type: integer, minimum: 0}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 50}
+    LibraryImport:
+      type: object
+      additionalProperties: false
+      required: [items, series]
+      properties:
+        items:
+          type: array
+          items:
+            allOf:
+              - {$ref: '#/components/schemas/ImportLibraryItem'}
+              - type: object
+                required: [languageCode]
+                properties:
+                  languageCode: {type: string, enum: [zh-CN, ko-KR]}
+        series:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [title, languageCode, items]
+            properties:
+              title: {$ref: '#/components/schemas/SeriesTitle'}
+              languageCode: {type: string, enum: [zh-CN, ko-KR]}
+              description: {type: [string, 'null'], maxLength: 1000}
+              isFavorite: {type: boolean}
+              topics: {$ref: '#/components/schemas/LibraryImportTopics'}
+              items:
+                type: array
+                description: Chapters inherit the parent language. An explicit code must match it.
+                items: {$ref: '#/components/schemas/ImportLibraryItem'}
+      example:
+        items: [{languageCode: ko-KR, title: 차, text: 차를 마셔요.}]
+        series:
+          - title: 茶文化
+            languageCode: zh-CN
+            items: [{title: 绿茶, text: 绿茶很香。}]
+    ImportLibraryItem:
+      type: object
+      additionalProperties: false
+      required: [title, text]
+      properties:
+        title: {$ref: '#/components/schemas/SeriesTitle'}
+        languageCode: {type: string, enum: [zh-CN, ko-KR]}
+        text:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          maxLength: 1500
+          x-max-utf16-units: 1500
+          description: Preserve the exact source. The server also counts UTF-16 units.
+        description: {type: [string, 'null'], maxLength: 1000}
+        notes: {type: [string, 'null'], maxLength: 5000}
+        difficulty: {type: [string, 'null'], enum: [beginner, intermediate, advanced, null]}
+        topics: {$ref: '#/components/schemas/LibraryImportTopics'}
+        isFavorite: {type: boolean}
+    LibraryImportTopics:
+      type: array
+      description: At most ten distinct names after trimming and Unicode case folding. Reuse existing Topics.
+      items: {type: string, minLength: 1, maxLength: 40, pattern: '\S'}
+    LibraryImportResult:
+      type: object
+      additionalProperties: false
+      required: [standaloneItemsCreated, seriesCreated, chaptersCreated, topicsCreated]
+      properties:
+        standaloneItemsCreated: {type: integer, minimum: 0}
+        seriesCreated: {type: integer, minimum: 0}
+        chaptersCreated: {type: integer, minimum: 0}
+        topicsCreated: {type: integer, minimum: 0}
     PracticeDirection: {type: string, enum: [RECOGNITION, ACTIVE_RECALL, MIXED]}
     PracticeCardDirection: {type: string, enum: [RECOGNITION, ACTIVE_RECALL]}
     PracticeRating: {type: string, enum: [AGAIN, HARD, GOOD, EASY]}
@@ -2766,6 +3546,11 @@ components:
       additionalProperties: false
       required: [languageCode]
       properties:
+        seriesId:
+          type: string
+          format: uuid
+          x-contract-only: true
+          description: Append the new draft or direct publication to this owned same-language Series in the creation transaction.
         previewGenerationId:
           type: string
           format: uuid
@@ -2828,6 +3613,11 @@ components:
       additionalProperties: false
       required: [id, languageCode, title, sourceText, description, notes, difficulty, isFavorite, voiceId, speakingRate, topicIds, status, publishedAt, version, createdAt, updatedAt, audioStatus, audioAssetId, audioGenerationId]
       properties:
+        readingStatus: {$ref: '#/components/schemas/NullableReadingStatus'}
+        series: {$ref: '#/components/schemas/ItemSeriesSummary'}
+        seriesContext:
+          description: Ordered navigation on item detail. Null for standalone items and list responses.
+          $ref: '#/components/schemas/SeriesContext'
         id: {type: string, format: uuid}
         languageCode: {type: string, enum: [zh-CN, ko-KR]}
         automaticVocabularyMatching:

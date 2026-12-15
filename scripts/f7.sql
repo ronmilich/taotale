@@ -24,11 +24,12 @@ SELECT e.asset,a.user_id,a.language_code,a.provider_id,a.voice_id,a.speaking_rat
 FROM expanded e JOIN templates t ON t.id=e.template JOIN audio_assets a ON a.id=t.active_audio_asset_id WHERE e.n<=996;
 
 INSERT INTO library_items (id,user_id,language_code,title,source_text,description,difficulty,is_favorite,notes,
-    voice_id,speaking_rate,version,published_at,created_at,updated_at,active_audio_asset_id,cover_image_id)
+    voice_id,speaking_rate,version,published_at,created_at,updated_at,active_audio_asset_id,cover_image_id,reading_status)
 SELECT e.item,t.user_id,t.language_code,t.title||' · '||e.n,t.source_text,t.description,
     (ARRAY['beginner','intermediate','advanced',NULL])[1+e.n%4],e.n%7=0,t.notes,t.voice_id,t.speaking_rate,1,
     CASE WHEN e.n<=996 THEN t.published_at END,t.created_at-e.n*interval '1 minute',t.updated_at-e.n*interval '1 minute',
-    CASE WHEN e.n<=996 THEN e.asset END,CASE WHEN e.n%3<>0 THEN t.cover_image_id END
+    CASE WHEN e.n<=996 THEN e.asset END,CASE WHEN e.n%3<>0 THEN t.cover_image_id END,
+    CASE WHEN e.n<=996 THEN 'new' END
 FROM expanded e JOIN templates t ON t.id=e.template;
 
 INSERT INTO idempotency_records (user_id,operation,key,request_hash,generation_id,created_at,expires_at)

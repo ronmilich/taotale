@@ -254,7 +254,7 @@ func TestGenerationPostgres(t *testing.T) {
 	if got := status(a, newID, "READY")["audioAssetId"]; got == nil {
 		t.Fatal("ready without asset ID")
 	}
-	exec("UPDATE library_items SET published_at=now() WHERE id=$1", a)
+	exec("UPDATE library_items SET published_at=now(), reading_status='new' WHERE id=$1", a)
 	expect(admit(a, key(5)), 409, "INVALID_ITEM_STATE")
 	// All three prior admissions count, including the deleted target.
 	expect(request("DELETE", draftRoute, b, "", "", ""), 204, "")

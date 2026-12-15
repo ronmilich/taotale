@@ -2,7 +2,7 @@
 
 **Roadmap:** Q2 · Feature 03\
 **Baseline:** 15 December 2026\
-**Status:** Implementation plan — discovery complete (21/21); all implementation milestones and acceptance tests unverified.\
+**Status:** [M0 and M1 verification](../records/series-M0-M1.md) complete. M2–M8 remain open.\
 **Authority:** [15 — Library Item Series final specification](../specifications/15-taotale-library-item-series.md), existing TaoTale specifications 01–14 where not amended by 15.
 
 ## 1. Delivery strategy
@@ -58,18 +58,18 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M0.1 Inspect actual repository tree, current app/backend versions, route naming, sqlc queries, migration runner, schema, OpenAPI and generated client types. Compare to specs 01–14 and final 15; document differences instead of rewriting unrelated code.
-- [ ] M0.2 Inspect existing Import page/Vocabulary JSON import input mechanism, parsing/validation, success/error UI, replay/idempotency service, normalized Topic identity and default custom Topic colors. Identify reusable functions, not just visual similarity.
-- [ ] M0.3 Inspect item lifecycle (draft/direct publish/saved publish/revision/delete), focused Favorite/Notes/vocabulary mutations, timestamps/creation-based sort, cover reference cleanup, active asset health and existing local resume key.
-- [ ] M0.4 Inspect external SolidJS UI package's dialog, popover, focus, keyboard and reorder support; build tiny accessible drag-handle/pick-and-place spike if necessary. Choose smallest verified approach; no new framework or dependency by default. Record if a UI library enhancement is needed and its boundary.
-- [ ] M0.5 Inspect default body limits, import 1 MB cap feasibility, actual idempotency retention/expiry and replay locking. Define bounded full-order/multi-association request strategy consistent with no product chapter cap. Do not invent a maximum number of chapters as a UX rule.
-- [ ] M0.6 Verify media-health evidence available for incomplete-duration projection without per-card file decoding. Record how known missing/invalid audio is surfaced and tested.
-- [ ] M0.7 Run baseline Go, integration, frontend typecheck/build/component and E2E tests as available. Record actual versions/commands/failures; separate pre-existing failures from feature regressions. Record initial representative Library query/performance behavior.
-- [ ] M0.8 Back up populated PostgreSQL and matching media consistently using existing backup policy; rehearse disposable restore if not already evidenced. Create branch and disposable test fixtures.
+- [x] M0.1 Inspect actual repository tree, current app/backend versions, route naming, sqlc queries, migration runner, schema, OpenAPI and generated client types. Compare to specs 01–14 and final 15; document differences instead of rewriting unrelated code.
+- [x] M0.2 Inspect existing Import page/Vocabulary JSON import input mechanism, parsing/validation, success/error UI, replay/idempotency service, normalized Topic identity and default custom Topic colors. Identify reusable functions, not just visual similarity.
+- [x] M0.3 Inspect item lifecycle (draft/direct publish/saved publish/revision/delete), focused Favorite/Notes/vocabulary mutations, timestamps/creation-based sort, cover reference cleanup, active asset health and existing local resume key.
+- [x] M0.4 Inspect external SolidJS UI package's dialog, popover, focus, keyboard and reorder support; build tiny accessible drag-handle/pick-and-place spike if necessary. Choose smallest verified approach; no new framework or dependency by default. Record if a UI library enhancement is needed and its boundary.
+- [x] M0.5 Inspect default body limits, import 1 MB cap feasibility, actual idempotency retention/expiry and replay locking. Define bounded full-order/multi-association request strategy consistent with no product chapter cap. Do not invent a maximum number of chapters as a UX rule.
+- [x] M0.6 Verify media-health evidence available for incomplete-duration projection without per-card file decoding. Record how known missing/invalid audio is surfaced and tested.
+- [x] M0.7 Run baseline Go, integration, frontend typecheck/build/component and E2E tests as available. Record actual versions/commands/failures; separate pre-existing failures from feature regressions. Record initial representative Library query/performance behavior.
+- [x] M0.8 Back up populated PostgreSQL and matching media consistently using existing backup policy; rehearse disposable restore if not already evidenced. Create branch and disposable test fixtures.
 
 **Deliverables:** audit/decision log, baseline evidence, backup/restore evidence, implementation task estimates based on actual repository, final contract issues list. No new product decision unless a genuine incompatibility requires owner review.
 
-**Exit gate:** actual repository is understood; data protected; import/replay/reorder/media/size issues have concrete implementation paths; tests can run. Block schema changes on unresolved integrity or backup risks. M0 not yet performed in discovery.
+**Exit gate:** actual repository is understood; data protected; import/replay/reorder/media/size issues have concrete implementation paths; tests can run. Block schema changes on unresolved integrity or backup risks. See the [baseline and backup record](../records/series-M0-M1.md).
 
 ## 3. M1 — OpenAPI and database foundation
 
@@ -77,11 +77,11 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M1.1 Author/update canonical OpenAPI 3.1 for `/library`, `/series`, membership/order, status, `/import/library` and item creation/detail extensions. Freeze parameter names, nullability, typed errors, versions, current-asset automatic status preconditions, body bounds, examples and response codes; use exact two-root-property import schema, reject additional fields.
-- [ ] M1.2 Add reviewed forward migration: `library_series`, `series_topics`, new `series_id`, `series_position`, `reading_status` columns. Set existing published items `new`, drafts null, all standalone. Add composite owner/language FK, paired-null and reading-status checks, deferred position uniqueness, required indexes. No cascade item deletion.
-- [ ] M1.3 Add sqlc SQL query files and generate DB Go types/methods. Update existing media reference cleanup to include Series cover; preserve existing Topic cleanup/default protection. Add minimal fixtures for all domain states.
-- [ ] M1.4 Generate TypeScript API types and verify Go/TS contract tooling. Ensure existing callers remain compatible; extend item summaries/detail without exposing internal storage or owner authority.
-- [ ] M1.5 Test clean install, populated migration, seed/restart, invalid SQL writes (half-null position, negative/duplicate position, cross-language/owner, published null or draft non-null status). Compare pre/post UUIDs, source bytes, timestamps, version, Favorite, vocabulary and audio references. Verify valid same-language membership and empty Series.
+- [x] M1.1 Author/update canonical OpenAPI 3.1 for `/library`, `/series`, membership/order, status, `/import/library` and item creation/detail extensions. Freeze parameter names, nullability, typed errors, versions, current-asset automatic status preconditions, body bounds, examples and response codes; use exact two-root-property import schema, reject additional fields.
+- [x] M1.2 Add reviewed forward migration: `library_series`, `series_topics`, new `series_id`, `series_position`, `reading_status` columns. Set existing published items `new`, drafts null, all standalone. Add composite owner/language FK, paired-null and reading-status checks, deferred position uniqueness, required indexes. No cascade item deletion.
+- [x] M1.3 Add sqlc SQL query files and generate DB Go types/methods. Update existing media reference cleanup to include Series cover; preserve existing Topic cleanup/default protection. Add minimal fixtures for all domain states.
+- [x] M1.4 Generate TypeScript API types and verify Go/TS contract tooling. Ensure existing callers remain compatible; extend item summaries/detail without exposing internal storage or owner authority.
+- [x] M1.5 Test clean install, populated migration, seed/restart, invalid SQL writes (half-null position, negative/duplicate position, cross-language/owner, published null or draft non-null status). Compare pre/post UUIDs, source bytes, timestamps, version, Favorite, vocabulary and audio references. Verify valid same-language membership and empty Series.
 
 **Deliverables:** reviewed migration, sqlc outputs, OpenAPI and client types, test fixtures, migration report. No new progress table or Chapter entity.
 
@@ -283,4 +283,4 @@ Use this record in the actual development project. Do not mark complete based on
 - Exit gate: Not met | Met (with evidence)
 ```
 
-Initial implementation status: M0–M8 not started; no live code inspection, migrations, provider calls or tests were performed in producing this plan. Discovery is complete; implementation verification is not. This sequencing, task breakdown and relative effort/risk labels are proposed engineering planning choices, not additional product decisions or calendar estimates. Reassess after M0 using actual repository evidence.
+Initial implementation status: M0–M8 were unstarted at discovery. See the status above for current verification. Discovery is complete; implementation verification is not. This sequencing, task breakdown and relative effort/risk labels are proposed engineering planning choices, not additional product decisions or calendar estimates. Reassess after M0 using actual repository evidence.
