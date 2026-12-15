@@ -4,6 +4,7 @@ import { setItemFavorite, type Item } from "../../api/client";
 export function useFavorite(
   item: Accessor<Pick<Item, "id" | "isFavorite">>,
   reload?: () => Promise<unknown>,
+  write: (id: string, value: boolean) => Promise<{ isFavorite: boolean }> = setItemFavorite,
 ) {
   const [confirmed, setConfirmed] = createSignal(() => item().isFavorite);
   const [favorite, setFavorite] = createOptimistic(confirmed);
@@ -13,7 +14,7 @@ export function useFavorite(
   const save = action(function* (id: string, next: boolean) {
     setPending(true);
     setFavorite(next);
-    const result: Awaited<ReturnType<typeof setItemFavorite>> = yield setItemFavorite(id, next);
+    const result: Awaited<ReturnType<typeof write>> = yield write(id, next);
     setConfirmed(result.isFavorite);
     if (reload) yield reload();
   });

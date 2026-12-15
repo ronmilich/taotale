@@ -1763,7 +1763,6 @@ paths:
   /library:
     get:
       operationId: listLibrary
-      x-contract-only: true
       summary: Browse items and Series in one ordered page
       description: All shows standalone items and Series. Search or substantive filters also reveal matching chapters. Combine groups with AND and match any selected Topic. Sort by creation or title, then kind and UUID before paging.
       parameters:
@@ -2734,6 +2733,36 @@ components:
               readingStatus: {$ref: '#/components/schemas/NullableReadingStatus'}
               durationMs: {type: [integer, 'null'], minimum: 1}
               isFavorite: {type: boolean}
+    LibraryItemSummary:
+      type: object
+      additionalProperties: false
+      description: Card metadata only. Audio ID and duration are null for drafts and unavailable recordings. Parent version confirms member deletion.
+      required: [id, languageCode, title, description, coverImageId, difficulty, isFavorite, topicIds, createdAt, updatedAt, publishedAt, status, readingStatus, audioAssetId, durationMs, series]
+      properties:
+        id: {type: string, format: uuid}
+        languageCode: {type: string, enum: [zh-CN, ko-KR]}
+        title: {type: [string, 'null'], maxLength: 120}
+        description: {type: [string, 'null'], maxLength: 1000}
+        coverImageId: {type: [string, 'null'], format: uuid}
+        difficulty: {type: [string, 'null'], enum: [beginner, intermediate, advanced, null]}
+        isFavorite: {type: boolean}
+        topicIds: {type: array, maxItems: 10, items: {type: string, format: uuid}}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        publishedAt: {type: [string, 'null'], format: date-time}
+        status: {type: string, enum: [draft, published]}
+        readingStatus: {$ref: '#/components/schemas/NullableReadingStatus'}
+        audioAssetId: {type: [string, 'null'], format: uuid}
+        durationMs: {type: [integer, 'null'], minimum: 1}
+        series:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [id, title, position, version]
+          properties:
+            id: {type: string, format: uuid}
+            title: {$ref: '#/components/schemas/SeriesTitle'}
+            position: {type: integer, minimum: 1}
+            version: {$ref: '#/components/schemas/SeriesVersion'}
     LibraryResponse:
       type: object
       additionalProperties: false
@@ -2748,7 +2777,7 @@ components:
                 required: [kind, item]
                 properties:
                   kind: {type: string, enum: [item]}
-                  item: {$ref: '#/components/schemas/Item'}
+                  item: {$ref: '#/components/schemas/LibraryItemSummary'}
               - type: object
                 additionalProperties: false
                 required: [kind, series]

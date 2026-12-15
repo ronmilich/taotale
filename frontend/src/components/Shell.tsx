@@ -50,6 +50,7 @@ export default function Shell(props: ParentProps) {
   const focused = () => /^\/(items|practice)\/[^/]+\/?$/i.test(location.pathname);
   const libraryCurrent = () =>
     ["/", "/library", "/create"].includes(location.pathname) ||
+    location.pathname.startsWith("/series/") ||
     location.pathname.startsWith("/items/");
   const nextTheme = () => (preferences.resolvedTheme() === "dark" ? "light" : "dark");
   const themeLabel = () => (nextTheme() === "light" ? "Light mode" : "Dark mode");

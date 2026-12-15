@@ -8,6 +8,10 @@ export type ItemCreate = components["schemas"]["ItemCreate"];
 export type DirectPublication = components["schemas"]["DirectPublication"];
 export type ItemPatch = components["schemas"]["ItemPatch"];
 export type ItemPage = components["schemas"]["ItemPage"];
+export type LibraryPage = JSONResult<operations["listLibrary"]>;
+export type LibraryItemSummary = components["schemas"]["LibraryItemSummary"];
+export type SeriesSummary = components["schemas"]["LibrarySeriesSummary"];
+export type SeriesDetails = components["schemas"]["LibrarySeriesDetails"];
 export type WorkingRevision = components["schemas"]["WorkingRevision"];
 type RevisionPatch = operations["patchRevision"]["requestBody"]["content"]["application/json"];
 type RevisionPublication =
@@ -137,6 +141,34 @@ export function changePracticeSession({ id, action, body, key }: PracticeChange)
 }
 
 export const libraryPageSize = 8;
+
+export function listLibrary(
+  language: LearningLanguage["code"],
+  page: number,
+  signal: AbortSignal,
+  filters: URLSearchParams,
+) {
+  const query = new URLSearchParams({
+    languageCode: language,
+    page: String(page),
+    pageSize: String(libraryPageSize),
+  });
+  filters.forEach((value, key) => query.set(key, value));
+  return readJSON<LibraryPage>(`/library?${query}`, signal);
+}
+
+export function getSeries(id: string, signal: AbortSignal) {
+  return readJSON<SeriesDetails>(`/series/${encodeURIComponent(id)}`, signal);
+}
+
+export function setSeriesFavorite(id: string, isFavorite: boolean) {
+  return writeJSON<JSONResult<operations["setSeriesFavorite"]>>(
+    `/series/${encodeURIComponent(id)}/favorite`,
+    "PUT",
+    { isFavorite },
+    AbortSignal.timeout(15_000),
+  );
+}
 
 export function listItems(
   language: LearningLanguage["code"],
@@ -353,8 +385,15 @@ export function patchItem(id: string, patch: ItemPatch, signal?: AbortSignal): P
   return writeItem(itemPath(id), "PATCH", patch, signal);
 }
 
-export function deleteItem(id: string) {
-  return requestJSON<void>(itemPath(id), {
+export function deleteItem(id: string, parent?: LibraryItemSummary["series"]) {
+  const query = parent
+    ? "?" +
+      new URLSearchParams({
+        expectedSeriesId: parent.id,
+        expectedSeriesVersion: String(parent.version),
+      })
+    : "";
+  return requestJSON<void>(itemPath(id) + query, {
     method: "DELETE",
     signal: AbortSignal.timeout(15_000),
   });

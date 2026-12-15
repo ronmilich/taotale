@@ -253,6 +253,52 @@
   object-fit: cover;
 }
 
+.seriesCover {
+  background: linear-gradient(120deg, var(--color-primary-soft), var(--color-surface-soft));
+  box-shadow: inset 8px 0 color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+
+.parent,
+.statistics {
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.availability {
+  padding: 3px var(--space-8);
+  border-radius: var(--radius-chip);
+  background: var(--color-surface-soft);
+  font-weight: 600;
+}
+
+.parent {
+  display: inline-block;
+  margin-bottom: var(--space-4);
+  text-underline-offset: 0.2em;
+}
+
+.statistics {
+  margin-top: var(--space-8);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chapters {
+  padding: 0;
+  margin-top: var(--space-16);
+}
+
+.chapters li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  justify-content: space-between;
+  padding-block: var(--space-12);
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
 .star {
   position: absolute;
   inset-block-start: var(--space-8);
@@ -320,15 +366,9 @@
   line-height: 1.4;
 }
 
-.draftBadge,
 .publishedBadge {
   --ui-badge-padding: 3px var(--space-8);
   font-weight: 600;
-}
-
-.draftBadge {
-  --ui-badge-background: var(--color-surface-soft);
-  --ui-badge-color: var(--color-text-muted);
 }
 
 .cardFooter,
@@ -344,6 +384,16 @@
   margin-block-start: auto;
   padding: 6px var(--space-8) 6px var(--space-16);
   border-block-start: 1px solid var(--color-border);
+}
+
+.seriesActions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.seriesActions > :is(a, button) {
+  --ui-button-padding: var(--space-4) var(--space-8);
 }
 
 .date {
@@ -514,7 +564,7 @@
   margin: 0;
 }
 
-@container library (max-width: 840px) {
+@container library (max-width: 1220px) {
   .searchField {
     flex-basis: 100%;
   }
@@ -573,10 +623,10 @@
   }
 }
 
-@container library (min-width: 830px) {
+@container library (min-width: 900px) {
   .collection {
-    --list-columns: 82px minmax(0, 2fr) minmax(104px, 0.85fr) minmax(76px, 0.7fr)
-      minmax(102px, 0.75fr) 200px;
+    --list-columns: 82px minmax(0, 2fr) minmax(148px, 0.85fr) minmax(76px, 0.7fr)
+      minmax(102px, 0.75fr) 216px;
   }
 
   .library[data-view="list"] .listHeader,

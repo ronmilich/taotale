@@ -20,12 +20,14 @@ import {
 import {
   ApiError,
   deleteItem,
-  listItems,
-  type ItemPage,
+  listLibrary,
+  type LibraryItemSummary,
+  type LibraryPage,
   type LearningLanguage,
 } from "../api/client";
 import { refreshRequest, requestSignal } from "../api/reactive";
 import LibraryItemCard from "../features/library/LibraryItemCard";
+import LibrarySeriesCard from "../features/library/LibrarySeriesCard";
 import LibraryFilters from "../features/library/LibraryFilters";
 import { readFilters, readPage, searchLimit } from "../features/library/filters";
 import styles from "../features/library/Library.module.css";
@@ -110,14 +112,22 @@ export default function Library() {
     const code = language();
     if (code) return { code, page: page(), filters: filters() };
   });
-  const items = createDeferred(
-    () => {
+  type PageResult = {
+    input: NonNullable<ReturnType<typeof request>>;
+    data: LibraryPage;
+    stale?: boolean;
+  };
+  const items = createDeferred<PageResult | undefined>(
+    (previous) => {
       const input = request();
       if (input) {
-        return listItems(input.code, input.page, requestSignal(), input.filters).then((data) => ({
-          input,
-          data,
-        }));
+        return listLibrary(input.code, input.page, requestSignal(15_000), input.filters).then(
+          (data) => ({ input, data }),
+          (error) => {
+            if (previous?.input === input) return { ...previous, stale: true };
+            throw error;
+          },
+        );
       }
     },
     { ssrSource: "client" },
@@ -130,41 +140,51 @@ export default function Library() {
     const result = items();
     if (!result || result.input.code !== language()) return;
     const { data } = result;
-    const remaining = data.items.filter((item) => !removals[item.id]);
-    return remaining.length === data.items.length
+    const remaining = data.entries.filter(
+      (entry) => entry.kind === "series" || !removals[entry.item.id],
+    );
+    return remaining.length === data.entries.length
       ? data
-      : { ...data, items: remaining, total: data.total - (data.items.length - remaining.length) };
+      : {
+          ...data,
+          entries: remaining,
+          total: data.total - (data.entries.length - remaining.length),
+        };
   });
   const loading = () => isPending(items);
   const reload = () => refreshRequest(items);
   const refreshList = () => refresh(items).catch(() => {});
-  const maxPage = (result: ItemPage) => Math.max(1, Math.ceil(result.total / result.pageSize));
+  const maxPage = (result: LibraryPage) => Math.max(1, Math.ceil(result.total / result.pageSize));
+  const returnTo = () => pageURL(language()!, filters(), page());
 
-  const removeItem = action(function* (id: string, code: Language) {
+  const removeItem = action(function* (item: LibraryItemSummary, code: Language) {
+    const id = item.id;
     setRemovals((state) => {
       state[id] = true;
     });
     try {
-      yield deleteItem(id);
+      yield deleteItem(id, item.series);
     } catch (cause) {
       if (!(cause instanceof ApiError && cause.code === "ITEM_NOT_FOUND")) {
         if (code === language()) {
           setFailedRemovals((current) => ({ ...current, ids: [...current.ids, id] }));
         }
+        if (cause instanceof ApiError && cause.status === 409) yield refreshList();
         return;
       }
     }
     yield refreshList();
   });
 
-  function remove(id: string) {
+  function remove(item: LibraryItemSummary) {
+    const id = item.id;
     const code = language();
     if (!code || removals[id]) return;
     setFailedRemovals((current) => ({
       ...current,
       ids: current.ids.filter((failed) => failed !== id),
     }));
-    void removeItem(id, code);
+    void removeItem(item, code);
   }
 
   createEffect(
@@ -258,7 +278,7 @@ export default function Library() {
                   <>
                     <div class={styles.collectionHeader}>
                       <p>
-                        {result().total} {result().total === 1 ? "article" : "articles"}
+                        {result().total} {result().total === 1 ? "result" : "results"}
                       </p>
                       <div class={styles.viewToggle} role="group" aria-label="Library view">
                         <button
@@ -286,8 +306,16 @@ export default function Library() {
                         Refreshing library…
                       </p>
                     </Show>
+                    <Show when={items()?.stale}>
+                      <div role="alert" class={styles.updating}>
+                        Could not refresh the Library. Showing the previous results.
+                        <button type="button" class="ui-button ui-button--text" onClick={reload}>
+                          Retry
+                        </button>
+                      </div>
+                    </Show>
                     <Show
-                      when={result().items.length}
+                      when={result().entries.length}
                       fallback={
                         <Show when={!loading()}>
                           <div class={styles.state}>
@@ -310,22 +338,53 @@ export default function Library() {
                     >
                       <div class={styles.collection} aria-busy={loading() ? "true" : undefined}>
                         <div class={styles.listHeader} aria-hidden="true">
-                          <span>Article</span>
+                          <span>Title</span>
                           <span>Difficulty / Status</span>
                           <span>Topics</span>
-                          <span>Date</span>
+                          <span>Details</span>
                           <span>Actions</span>
                         </div>
-                        <For each={result().items} keyed={(item) => item.id}>
-                          {(item) => (
-                            <LibraryItemCard
-                              item={item()}
-                              topics={topics.items()}
-                              remove={remove}
-                              deleteFailed={failedRemovals().ids.includes(item().id)}
-                              refresh={refreshList}
-                            />
-                          )}
+                        <For
+                          each={result().entries}
+                          keyed={(entry) =>
+                            entry.kind === "item"
+                              ? "item:" + entry.item.id
+                              : "series:" + entry.series.id
+                          }
+                        >
+                          {(entry) => {
+                            const item = () => {
+                              const current = entry();
+                              return current.kind === "item" ? current.item : undefined;
+                            };
+                            const series = () => {
+                              const current = entry();
+                              return current.kind === "series" ? current.series : undefined;
+                            };
+                            return (
+                              <Show
+                                when={item()}
+                                fallback={
+                                  <LibrarySeriesCard
+                                    series={series()!}
+                                    refresh={refreshList}
+                                    returnTo={returnTo()}
+                                  />
+                                }
+                              >
+                                {(record) => (
+                                  <LibraryItemCard
+                                    item={record()}
+                                    returnTo={returnTo()}
+                                    topics={topics.items()}
+                                    remove={remove}
+                                    deleteFailed={failedRemovals().ids.includes(record().id)}
+                                    refresh={refreshList}
+                                  />
+                                )}
+                              </Show>
+                            );
+                          }}
                         </For>
                       </div>
                     </Show>

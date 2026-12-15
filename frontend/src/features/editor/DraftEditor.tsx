@@ -29,6 +29,7 @@ import {
 } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
 import { usePreferences } from "../../preferences/Preferences";
+import { useLibraryReturn } from "../library/return";
 import { useTopics } from "../topics/TopicsProvider";
 import AudioPanel from "./AudioPanel";
 import CoverPicker from "./CoverPicker";
@@ -74,6 +75,7 @@ function readError(error: unknown, subject: string) {
 
 export default function DraftEditor(props: { publishedId?: string }) {
   const location = useLocation();
+  const libraryReturn = useLibraryReturn();
   const navigate = useNavigate();
   const preferences = usePreferences();
   const topics = useTopics();
@@ -222,7 +224,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
     review: () => setConflict({ phase: "unreviewed" }),
     openReader(id) {
       canonicalPath = `/items/${encodeURIComponent(id)}`;
-      navigate(canonicalPath, { replace: true });
+      navigate(canonicalPath, { replace: true, state: location.state });
       canonicalPath = undefined;
     },
   });
@@ -334,7 +336,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
     if (!item) {
       audio.reset();
       canonicalPath = `/create?draftId=${encodeURIComponent(saved.id)}`;
-      navigate(canonicalPath, { replace: true, scroll: false });
+      navigate(canonicalPath, { replace: true, scroll: false, state: location.state });
       canonicalPath = undefined;
       await until(() => requestedId() === saved.id);
       locallyCreated = undefined;
@@ -490,13 +492,13 @@ export default function DraftEditor(props: { publishedId?: string }) {
             <Show
               when={metadata() && requestedId() !== invalidAddress}
               fallback={
-                <a href="/library" class="ui-button">
+                <a href={libraryReturn("/library")} class="ui-button">
                   <ArrowLeft size={16} aria-hidden="true" />
                   Back to Library
                 </a>
               }
             >
-              <a href={readerURL()} class="ui-button">
+              <a href={readerURL()} state={JSON.stringify(location.state)} class="ui-button">
                 <ArrowLeft size={16} aria-hidden="true" />
                 Back to Reader
               </a>

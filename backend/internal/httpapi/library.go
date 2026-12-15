@@ -213,6 +213,7 @@ func seriesContext(item persistence.Item) gin.H {
 }
 
 func registerLibrary(router *gin.Engine, store *persistence.Library, providerID string) {
+	router.GET("/api/v1/library", browseLibrary(store))
 	router.GET("/api/v1/items", func(c *gin.Context) {
 		query, err := url.ParseQuery(c.Request.URL.RawQuery)
 		page, pageOK := pageValue(query["page"], 1, 2147483647)

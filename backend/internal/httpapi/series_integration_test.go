@@ -18,20 +18,14 @@ import (
 	"taotale/backend/internal/tts"
 )
 
-func TestSeriesLifecyclePostgres(t *testing.T) {
-	pool, _ := libraryTestDatabase(t)
-	ctx := t.Context()
-	root := t.TempDir()
-	if err := media.PrepareRoot(root); err != nil {
-		t.Fatal(err)
-	}
-	store := &persistence.Library{Pool: pool, MediaRoot: root}
+func seriesAPI(t *testing.T, store *persistence.Library) func(string, string, string, int) map[string]any {
+	t.Helper()
 	api := Router(HealthChecks{}, slog.New(slog.DiscardHandler), "", nil, nil, tts.Mock{}, store)
 	spec, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	call := func(method, path, body string, status int) map[string]any {
+	return func(method, path, body string, status int) map[string]any {
 		t.Helper()
 		req := httptest.NewRequest(method, "http://localhost/api/v1"+path, strings.NewReader(body))
 		if body != "" {
@@ -54,6 +48,17 @@ func TestSeriesLifecyclePostgres(t *testing.T) {
 		}
 		return out
 	}
+}
+
+func TestSeriesLifecyclePostgres(t *testing.T) {
+	pool, _ := libraryTestDatabase(t)
+	ctx := t.Context()
+	root := t.TempDir()
+	if err := media.PrepareRoot(root); err != nil {
+		t.Fatal(err)
+	}
+	store := &persistence.Library{Pool: pool, MediaRoot: root}
+	call := seriesAPI(t, store)
 	cover, err := store.CreateCover(ctx, bytes.NewReader(paddedPNG(t, 200)), "image/png")
 	if err != nil {
 		t.Fatal(err)

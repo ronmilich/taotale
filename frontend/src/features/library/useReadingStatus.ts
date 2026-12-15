@@ -27,7 +27,10 @@ function applies(change: ReadingStatusChange, status: ReadingStatus) {
 
 // One instance per mounted item. Only the confirmed status changes, never the
 // Reader's item snapshot, recording, or local resume position.
-export function useReadingStatus(item: Accessor<Pick<Item, "id" | "readingStatus"> | undefined>) {
+export function useReadingStatus(
+  item: Accessor<Pick<Item, "id" | "readingStatus"> | undefined>,
+  onConfirmed?: () => void,
+) {
   const [status, setStatus] = createSignal(() => item()?.readingStatus ?? null);
   const [pending, setPending] = createSignal(false);
   const [failure, setFailure] = createSignal<Failure>();
@@ -40,6 +43,7 @@ export function useReadingStatus(item: Accessor<Pick<Item, "id" | "readingStatus
       const latest = await getItem(id, AbortSignal.timeout(15_000));
       const current = confirmedStatus(id, latest);
       setStatus(current);
+      onConfirmed?.();
       if (change.mode === "automatic" && change.audioAssetId !== latest.audioAssetId) return;
       if (current !== change.readingStatus && applies(change, current)) {
         setFailure({ change, uncertain: false });
@@ -67,6 +71,7 @@ export function useReadingStatus(item: Accessor<Pick<Item, "id" | "readingStatus
       } else {
         const result = await setItemReadingStatus(id, change);
         setStatus(confirmedStatus(id, result));
+        onConfirmed?.();
       }
     } catch (error) {
       if (

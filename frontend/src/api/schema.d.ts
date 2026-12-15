@@ -1422,11 +1422,45 @@ export interface components {
                 isFavorite: boolean;
             }[];
         };
+        /** @description Card metadata only. Audio ID and duration are null for drafts and unavailable recordings. Parent version confirms member deletion. */
+        LibraryItemSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            languageCode: "zh-CN" | "ko-KR";
+            title: string | null;
+            description: string | null;
+            /** Format: uuid */
+            coverImageId: string | null;
+            /** @enum {string|null} */
+            difficulty: "beginner" | "intermediate" | "advanced" | null;
+            isFavorite: boolean;
+            topicIds: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** @enum {string} */
+            status: "draft" | "published";
+            readingStatus: components["schemas"]["NullableReadingStatus"];
+            /** Format: uuid */
+            audioAssetId: string | null;
+            durationMs: number | null;
+            series: {
+                /** Format: uuid */
+                id: string;
+                title: components["schemas"]["SeriesTitle"];
+                position: number;
+                version: components["schemas"]["SeriesVersion"];
+            } | null;
+        };
         LibraryResponse: {
             entries: ({
                 /** @enum {string} */
                 kind: "item";
-                item: components["schemas"]["Item"];
+                item: components["schemas"]["LibraryItemSummary"];
             } | {
                 /** @enum {string} */
                 kind: "series";

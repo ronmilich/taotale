@@ -29,6 +29,7 @@ import { refreshRequest, requestSignal } from "../../api/reactive";
 import { usePreferences } from "../../preferences/Preferences";
 import type { Language } from "../../preferences/storage";
 import ReadingStatusControl from "../library/ReadingStatusControl";
+import { useLibraryReturn } from "../library/return";
 import { useReadingStatus } from "../library/useReadingStatus";
 import TopicChip from "../topics/TopicChip";
 import { useTopics } from "../topics/TopicsProvider";
@@ -63,6 +64,7 @@ export default function ReaderArticle(props: {
 }) {
   const [mediaFailed, setMediaFailed] = createSignal(false);
   const reading = useReadingStatus(() => props.item);
+  const libraryReturn = useLibraryReturn();
   const [active, setActive] = createSignal(-1);
   const [seek, setSeek] = createSignal<Seek>();
   const [selection, setSelection] = createSignal<TranscriptSelection>();
@@ -325,7 +327,7 @@ export default function ReaderArticle(props: {
       data-vocabulary-open={vocabularyOpen() ? "true" : undefined}
     >
       <Title>{props.title} · TaoTale</Title>
-      <a class={styles.back} href={`/library?languageCode=${props.language}`}>
+      <a class={styles.back} href={libraryReturn(`/library?languageCode=${props.language}`)}>
         <ArrowLeft size={16} aria-hidden="true" /> Back to Library
       </a>
       <div class={styles.workspace}>

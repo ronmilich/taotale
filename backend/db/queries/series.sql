@@ -52,23 +52,23 @@ WHERE u.singleton AND s.language_code = sqlc.arg(language_code)
   AND s.title ILIKE sqlc.arg(pattern)::text;
 
 -- name: SeriesTopicDetails :many
-SELECT t.id, t.name, t.system_key, t.light_background, t.light_text, t.dark_background, t.dark_text,
+SELECT st.series_id, t.id, t.name, t.system_key, t.light_background, t.light_text, t.dark_background, t.dark_text,
     (SELECT count(*) FROM public.item_topics it WHERE it.user_id = t.user_id AND it.topic_id = t.id) AS usage_count,
     (SELECT count(*) FROM public.vocabulary_topics vt WHERE vt.user_id = t.user_id AND vt.topic_id = t.id) AS vocabulary_usage_count
 FROM public.series_topics st
 JOIN public.library_series s ON s.id = st.series_id
 JOIN public.users u ON u.id = s.user_id
 JOIN public.topics t ON t.id = st.topic_id AND t.user_id = s.user_id
-WHERE u.singleton AND s.id = $1
+WHERE u.singleton AND s.id = ANY(sqlc.arg(series_ids)::uuid[])
 ORDER BY t.name_key, t.id;
 
 -- name: SeriesChapterDetails :many
-SELECT i.id, i.series_position, i.title, i.difficulty, i.published_at, i.reading_status, i.is_favorite,
-       i.active_audio_asset_id, a.duration_ms, a.storage_key, a.byte_size
+SELECT i.series_id, i.id, i.series_position, i.title, i.difficulty, i.published_at, i.reading_status, i.is_favorite,
+       i.active_audio_asset_id, a.duration_ms, a.storage_key, a.byte_size, a.sha256, a.created_at AS asset_created
 FROM public.library_items i JOIN public.users u ON u.id = i.user_id
 LEFT JOIN public.audio_assets a ON a.id = i.active_audio_asset_id AND a.user_id = u.id AND a.language_code = i.language_code
-WHERE u.singleton AND i.series_id = sqlc.arg(series_id)::uuid
-ORDER BY i.series_position;
+WHERE u.singleton AND i.series_id = ANY(sqlc.arg(series_ids)::uuid[])
+ORDER BY i.series_id, i.series_position;
 
 -- name: ClearSeriesTopics :exec
 DELETE FROM public.series_topics st USING public.library_series s, public.users u

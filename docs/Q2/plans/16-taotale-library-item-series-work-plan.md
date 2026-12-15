@@ -2,7 +2,7 @@
 
 **Roadmap:** Q2 · Feature 03\
 **Baseline:** 15 December 2026\
-**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md) and [M3](../records/series-M3.md) complete. M4–M8 remain open.\
+**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md) and [M4](../records/series-M4.md) complete. M5–M8 remain open.\
 **Authority:** [15 — Library Item Series final specification](../specifications/15-taotale-library-item-series.md), existing TaoTale specifications 01–14 where not amended by 15.
 
 ## 1. Delivery strategy
@@ -127,13 +127,13 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M4.1 Implement set-based SQL unified read (`UNION ALL`) with owner/language, contextual member visibility, literal own-title search, independent Topics/Favorite, actual member difficulty, derived availability and reading-status predicates. Apply sort and total/page after union; stable kind/UUID ties. Coherent count/page snapshots.
-- [ ] M4.2 Implement derived Series summary (counts, min/max, exact ratio, known validated duration/incomplete flag, status, continuation target). Independently aggregate Topics/member data to avoid inflated totals. Share calculation/policy with details.
-- [ ] M4.3 Extend existing `/items` selection behavior as needed (standalone candidates); add `/library` unified read and typed client access. Inspect query plans and verify existing budgets with representative dataset.
-- [ ] M4.4 Extend Library URL filters and content selector, existing sort/page/debounce/history, reset/clamp behavior. No second filter store. Preserve filters on applicable return.
-- [ ] M4.5 Extend `LibraryItemCard` (parent link/true chapter number, mandatory Draft or reading status). Add `LibrarySeriesCard` (own metadata, status, counts, progress, drafts, stable placeholder, direct Start/Continue/Read again plus Open Series). Every card, including empty/draft-only and media-failure cases, must visibly show applicable status. Series derived status read-only. Avoid nested controls, hover-only status, player or chapter grid.
-- [ ] M4.6 Implement targeted projection refresh on confirmed status/Favorite/publication/membership/metadata changes; maintain creation-based sort. Retain previous safe data while refreshing. No N+1 fetches.
-- [ ] M4.7 Test default All/Items/Series, substantive filters, independent title/Topic/Favorite matching, actual difficulty versus range, explicit Unspecified, mixed independent aggregate predicates, specific reading status excludes drafts/no-published, tie pagination, sorting after mutation, stale target behavior, all status labels in every card mode and tablet layout. No false progress/duration.
+- [x] M4.1 Implement set-based SQL unified read (`UNION ALL`) with owner/language, contextual member visibility, literal own-title search, independent Topics/Favorite, actual member difficulty, derived availability and reading-status predicates. Apply sort and total/page after union; stable kind/UUID ties. Coherent count/page snapshots.
+- [x] M4.2 Implement derived Series summary (counts, min/max, exact ratio, known validated duration/incomplete flag, status, continuation target). Independently aggregate Topics/member data to avoid inflated totals. Share calculation/policy with details.
+- [x] M4.3 Extend existing `/items` selection behavior as needed (standalone candidates); add `/library` unified read and typed client access. Inspect query plans and verify existing budgets with representative dataset.
+- [x] M4.4 Extend Library URL filters and content selector, existing sort/page/debounce/history, reset/clamp behavior. No second filter store. Preserve filters on applicable return.
+- [x] M4.5 Extend `LibraryItemCard` (parent link/true chapter number, mandatory Draft or reading status). Add `LibrarySeriesCard` (own metadata, status, counts, progress, drafts, stable placeholder, direct Start/Continue/Read again plus Open Series). Every card, including empty/draft-only and media-failure cases, must visibly show applicable status. Series derived status read-only. Avoid nested controls, hover-only status, player or chapter grid.
+- [x] M4.6 Implement targeted projection refresh on confirmed status/Favorite/publication/membership/metadata changes; maintain creation-based sort. Retain previous safe data while refreshing. No N+1 fetches.
+- [x] M4.7 Test default All/Items/Series, substantive filters, independent title/Topic/Favorite matching, actual difficulty versus range, explicit Unspecified, mixed independent aggregate predicates, specific reading status excludes drafts/no-published, tie pagination, sorting after mutation, stale target behavior, all status labels in every card mode and tablet layout. No false progress/duration.
 
 **Deliverables:** unified endpoint/query, typed response, Library controls/cards, filter and projection tests, query/performance evidence.
 

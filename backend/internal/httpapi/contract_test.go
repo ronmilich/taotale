@@ -106,7 +106,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"expectedVersion":1,"orderedItemIds":[]}`, 503
 			case "setItemSeries":
 				body, status = `{"expectedSeriesId":null,"expectedSourceVersion":null,"seriesId":null,"expectedDestinationVersion":null}`, 503
-			case "listSeries", "listItems", "listVocabulary", "getVocabularyStats":
+			case "listLibrary", "listSeries", "listItems", "listVocabulary", "getVocabularyStats":
 				url += "?languageCode=ko-KR"
 				status = http.StatusServiceUnavailable
 			case "lookupVocabulary":
@@ -229,7 +229,6 @@ func TestOpenAPIConformance(t *testing.T) {
 	}
 	// Remove each M1 declaration here and its marker when registering the route.
 	planned := map[string]string{
-		"GET /api/v1/library":         "listLibrary",
 		"POST /api/v1/import/library": "importLibrary",
 	}
 	for key, route := range operations {

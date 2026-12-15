@@ -33,20 +33,34 @@ func (s Library) ListSeries(ctx context.Context, params queries.PageSeriesParams
 }
 
 func loadSeries(ctx context.Context, q *queries.Queries, result *SeriesDetail) error {
-	var err error
-	result.Topics, err = q.SeriesTopicDetails(ctx, result.ID)
+	return loadSeriesMembers(ctx, q, []pgtype.UUID{result.ID}, map[pgtype.UUID]*SeriesDetail{result.ID: result})
+}
+
+func loadSeriesMembers(ctx context.Context, q *queries.Queries, ids []pgtype.UUID, series map[pgtype.UUID]*SeriesDetail) error {
+	topics, err := q.SeriesTopicDetails(ctx, ids)
 	if err != nil {
 		return err
 	}
-	result.Chapters, err = q.SeriesChapterDetails(ctx, result.ID)
-	return err
+	for _, topic := range topics {
+		d := series[topic.SeriesID]
+		d.Topics = append(d.Topics, topic)
+	}
+	chapters, err := q.SeriesChapterDetails(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, chapter := range chapters {
+		d := series[chapter.SeriesID]
+		d.Chapters = append(d.Chapters, chapter)
+	}
+	return nil
 }
 
 // Check immutable active assets after releasing database locks. A missing
 // file invalidates its duration only, never the chapter's publication.
 func (s Library) verifyDurations(detail SeriesDetail) {
 	for i, r := range detail.Chapters {
-		if !r.PublishedAt.Valid || r.DurationMs.Int64 <= 0 || !s.audioPresent(r.ActiveAudioAssetID, r.StorageKey.String, r.ByteSize.Int64) {
+		if !r.PublishedAt.Valid || r.DurationMs.Int64 <= 0 || !s.validRecording(r.StorageKey, r.ByteSize, r.Sha256, r.AssetCreated) {
 			detail.Chapters[i].DurationMs = pgtype.Int8{}
 		}
 	}

@@ -39,6 +39,8 @@ const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 async function apiMeasurements() {
   for (const [label, path] of Object.entries({
+    library: (lang, i) =>
+      "/library?languageCode=" + lang + (i % 3 === 0 ? "&favoritesOnly=true" : ""),
     items: (lang, i) => "/items?languageCode=" + lang + (i % 3 === 0 ? "&favoritesOnly=true" : ""),
     detail: (lang) => "/items/" + items[lang + "-long"],
     words: (lang, i) => "/vocabulary?languageCode=" + lang + (i % 3 === 0 ? "&page=8" : ""),
@@ -205,7 +207,7 @@ async function memory(page) {
     return { heap: usedSize, ...(await cdp.send("Memory.getDOMCounters")) };
   }
   async function cycle() {
-    await page.getByRole("link", { name: "Open in Reader" }).first().click();
+    await page.getByRole("link", { name: "Read in Reader" }).first().click();
     await page.locator("audio").waitFor({ state: "attached" });
     await page.getByRole("link", { name: "Back to Library" }).click();
     await page.getByRole("link", { name: "Vocabulary", exact: true }).click();

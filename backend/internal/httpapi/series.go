@@ -174,7 +174,10 @@ func registerSeries(router *gin.Engine, store *persistence.Library) {
 func seriesSummary(d persistence.SeriesDetail) gin.H {
 	topics := make([]topic, 0, len(d.Topics))
 	for _, r := range d.Topics {
-		topics = append(topics, topicResponse(queries.ListTopicsRow(r)))
+		topics = append(topics, topicResponse(queries.ListTopicsRow{
+			ID: r.ID, Name: r.Name, SystemKey: r.SystemKey, LightBackground: r.LightBackground, LightText: r.LightText,
+			DarkBackground: r.DarkBackground, DarkText: r.DarkText, UsageCount: r.UsageCount, VocabularyUsageCount: r.VocabularyUsageCount,
+		}))
 	}
 	stats := d.Statistics()
 	return gin.H{"id": d.ID, "title": d.Title, "description": d.Description, "languageCode": d.LanguageCode, "version": d.Version,
