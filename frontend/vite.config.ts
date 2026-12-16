@@ -1,8 +1,10 @@
 import { fileRoutes } from 'filesystem-routing/vite';
 import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
+import { productionCss } from './build/styles.ts';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  css: command === 'build' ? productionCss() : undefined,
   // Turnkey client mode: no index.html and no mount file — the plugin generates
   // the entries around src/App.tsx (wrapped in src/Document.tsx) and `vite build`
   // prerenders the shell into a purely static dist/client.
@@ -24,7 +26,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: false,
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'build/*.test.ts'],
     setupFiles: ['./vitest-setup.ts'],
     // if you have few tests, try commenting this
     // out to improve performance:
@@ -33,5 +35,18 @@ export default defineConfig({
   build: {
     target: 'esnext',
     assetsInlineLimit: 0,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // Let Vite attach the combined stylesheet to the prerendered shell.
+            { name: 'styles', test: /\.css$/ },
+            { name: 'runtime', test: /node_modules/ },
+            // Coalesce small helpers without pulling the Editor into every route.
+            { name: 'shared', minShareCount: 2, maxModuleSize: 12_000 },
+          ],
+        },
+      },
+    },
   },
-});
+}));

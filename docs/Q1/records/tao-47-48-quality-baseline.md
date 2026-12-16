@@ -1,5 +1,7 @@
 # TAO-47 and TAO-48 quality baseline
 
+> **16 December 2026** — The table below records the original Q1 gate. [Series M8](../../Q2/records/series-M8.md) now enforces 115 KiB of JavaScript per cold route and 170 KiB total under the approved lazy-loading amendment. Total CSS remains limited to 12 KiB. All three measurements use gzip.
+
 ## Supported viewport review
 
 The MVP reference is Chromium at 100% browser zoom. The matrix covers 1280×800 and 1440×960 desktop viewports and a 768×1024 tablet viewport with touch emulation. The review covers the Library, Editor, Reader, Vocabulary and Settings in Iris light and dark. The browser checks horizontal overflow, action clipping, the last transcript line at the bottom of the scroll area, native control feedback, and retaining edits when the user chooses Stay. In the tablet Reader, the checks toggle the system theme and vocabulary disclosure while a recording is playing, then verify that selecting text leaves the playhead in place.

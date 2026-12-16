@@ -24,6 +24,8 @@ frontend/**
 !frontend/tools/contract/
 !frontend/tools/contract/package.json
 !frontend/vite.config.ts
+!frontend/build/
+!frontend/build/styles.ts
 !frontend/tsconfig.json
 !frontend/file-routes.d.ts
 **/.env

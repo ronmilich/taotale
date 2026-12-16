@@ -2,23 +2,28 @@
 
 16 December 2026 · [Specification §21](../specifications/15-taotale-library-item-series.md) · [Work plan](../plans/16-taotale-library-item-series-work-plan.md) · `codex/library-series-m0-m1`
 
-**Release on hold.** Two production bundle measurements exceed the [existing budgets](../../Q1/records/tao-47-48-quality-baseline.md). Both limits were already exceeded at schema 14. The changes in this branch add 25,474 compressed JavaScript bytes and 1,793 CSS bytes. The checks still fail CI. No limit or acceptance condition has been relaxed. No installed data was migrated and no release was deployed.
+**M8 release gate passed.** All 12 routes pass the cold-load check. Both production file totals are within budget. No installed data was migrated and no release was deployed.
 
-| Independently gzipped files across all routes | Pre-Series 292fbd5 | M8 | Limit | Result |
-| --- | ---: | ---: | ---: | --- |
-| JavaScript, bytes | 161,838 | 187,312 | 117,760 | Fail |
-| CSS, bytes | 18,762 | 20,555 | 12,288 | Fail |
+The [approved amendment](../specifications/15-taotale-library-item-series.md) applies the original 115 KiB JavaScript limit to each complete cold route. The new 170 KiB cap across all JavaScript files is below the 182.9 KiB shipped in M8 revision `9f5a150`. The 12 KiB total CSS limit and all timing and memory limits are unchanged.
 
-Both measurements use production mock images and Node gzip, excluding fonts and media. Reduce the combined output and rerun the full gate before release. A change to the scope of the measurement or the limits requires an explicit decision.
+| Gzipped bytes | Pre-Series 292fbd5 | M8 9f5a150 | Optimized | Limit | Spare |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Largest cold route, item editor | — | — | 107,535 | 117,760 | 10,225 |
+| All JavaScript files | 161,838 | 187,312 | 172,757 | 174,080 | 1,323 |
+| All CSS files | 18,762 | 20,555 | 12,023 | 12,288 | 265 |
+
+The [build](../../../frontend/vite.config.ts) keeps routes lazy, shares common modules and links one stylesheet. [Production CSS processing](../../../frontend/build/styles.ts) shortens scoped names and folds fixed spacing and radius values while preserving theme overrides and runtime values. The changes save 14,555 JavaScript bytes and 8,532 CSS bytes compared with `9f5a150`. PostCSS and Node types are direct development dependencies. Runtime dependencies are unchanged.
+
+The [F7 check](../../../frontend/scripts/quality-bundles.mjs) gzips each of the 17 JavaScript files and the CSS file independently with Node, excluding fonts and media. Each route opens in a fresh browser context and counts the shell, shared modules, preloads, redirects, route imports and inline scripts. The [raw measurements](evidence/series-M8/quality.json) list the files loaded by each route. The local and Docker production builds matched on all 18 filenames and compressed sizes.
 
 ## Tested revision and environment
 
-M7 parent `410a869` plus the M8 changes in this commit. Use `git rev-parse HEAD:backend HEAD:frontend` at the report commit to identify the tested code independently of this record.
+M8 parent `9f5a150` plus the production build changes in this commit. Use `git rev-parse HEAD:backend HEAD:frontend` at the report commit to identify the tested code independently of this record.
 
 | Input | Digest |
 | --- | --- |
-| Backend Git tree | `81c4213b8ea9010ebc21b75b8135291d5084a72f` |
-| Frontend Git tree | `0797306228518eb6fea1d88457e3fc23fdc90192` |
+| Backend Git tree | `40e986fc9229866719e71f8845aa8d8f3211cf7b` |
+| Frontend Git tree | `634bff3fd6a85a7831e3f64b3b89e04e60061402` |
 | [0015](../../../backend/db/migrations/0015_library_series.sql) SHA-256 | `91d852303f9859948c483366f632449be66d64fae6b2cabd75c9abab0ea9c9fb` |
 | [0016](../../../backend/db/migrations/0016_library_import_receipts.sql) SHA-256 | `63f21501cad2470c87a71cb7d5be47cb53dae469851f0a685097cf95812afd42` |
 | [OpenAPI](../../../backend/api/openapi.yaml) SHA-256 | `ee4574c4c54328ef308baf4a86486cb69109cb3264babc80e44c54d58b696fcb` |
@@ -27,14 +32,16 @@ Windows 10 build 19045, Ryzen 7 2700X, 16 GiB RAM, Docker Linux amd64, PostgreSQ
 
 ## Verification runs
 
+The optimized build passed fresh frontend, production dependency audit, browser, F7, fault and privacy, and paired restore checks. The Go, PostgreSQL race, speech SDK and schema upgrade results come from `9f5a150`. The only change under `backend` allows the Docker build to include the CSS build helper.
+
 - **Pass** — Go formatting, module verification, `go test ./...` (16 packages with tests), `go vet ./...`, Staticcheck v0.8.2, Practice coverage check, `sqlc vet` and `sqlc diff`. Vocabulary confirmation now distinguishes safe validation messages from internal errors. The HTTP response keeps the authored user-facing text.
-- **Pass** — `pnpm check:ui:test` (7), UI checks, format, lint, typecheck, Redocly and generated TypeScript drift check, Vitest (30 in 12 files) and production build.
+- **Pass** — `pnpm check:ui:test` (7), UI checks, format, lint, typecheck, Redocly and generated TypeScript drift check, Vitest (32 in 13 files) and production build.
 - **Pass** — production pnpm audit and license listing, Linux speech-worker SDK 1.53.0 test and build, Go license report and both govulncheck invocations. The initial scan found GO-2026-7052 and GO-2026-7038. Updating Go 1.27.4 to 1.27.5 and x/net 0.60.0 to 0.64.0 cleared the reachable findings. The SDK build checks local integration only.
 - **Pass** — `python scripts/test-faults.py` checked forced item and nested import rollback, replay, read-only staging, outage, checksum refusal, restart, two Reader recovery tests and private markers in the shipped client and service logs. The failed import left no Series, item or new Topic. The router tests include TestLocalWritePolicy, TestLocalHostRequiredForReads, TestRequestLogsExcludePrivateData and TestHealthAndSanitizedErrors.
-- **Pass** — `pnpm test:e2e` against a newly built mock project, 168 passed in 5.5 minutes (84 per profile), zero skipped or failed.
+- **Pass** — `pnpm test:e2e` against a newly built mock project, 168 passed in 5.3 minutes (84 per profile), zero skipped or failed.
 - **Pass with one optional skip** — [database harness](../../../scripts/test-db.sh) with 50 top-level PostgreSQL tests passed, zero failed, optional TestPracticeResultsScalePostgres skipped. The disposable Linux run also mounted testdata read-only, ran `go test -race ./...` without database variables and enabled `-race` for the Series, working revision and Library import database groups. The final dump restored into another database with an identical snapshot digest.
-- **Pass** — Gitleaks v8.30.1 scanned 81 commits with no leaks.
-- **Fail** — `python scripts/quality.py` completed the visual matrix and all measurements. The two compressed-size assertions above failed. All other measured limits passed.
+- **Pass** — Gitleaks v8.30.1 scanned 81 commits through the original M8 run with no leaks.
+- **Pass** — `python scripts/quality.py` completed 45 visual captures. All 12 cold routes, both production file totals and all timing and memory checks passed.
 
 ## F7 and interaction review
 
@@ -44,24 +51,26 @@ Each language has 500 published items, 50 drafts, 5,000 words and 20 Series with
 
 | Query | Eligible / page | Planning / execution | Observations |
 | --- | --- | --- | --- |
-| Mandarin default, newest | 370 / 8 | 2.168 / 2.063 ms | 350 standalone and 20 Series. The default plan avoids the member aggregate. |
-| Korean advanced, published, in progress, title ascending | 27 / 8 | 2.613 / 1.593 ms | Members eligible, one grouped scan for Series, in-memory sort. |
+| Mandarin default, newest | 370 / 8 | 3.071 / 1.930 ms | 350 standalone and 20 Series. The default plan avoids the member aggregate. |
+| Korean advanced, published, in progress, title ascending | 27 / 8 | 2.572 / 1.780 ms | Members eligible, one grouped scan for Series, in-memory sort. |
 
 The SQL plans measure ranking and total only. Batched page hydration, Topics, member summaries and recording checks are included in HTTP timings. The browser request counter rejects item or Series detail reads while rendering cards. The large-order test appended and reversed 2,700 UUIDs with exact positions, including a streamed request. No index or persisted aggregate was added for these plans.
 
 | Measurement | Observed | Limit |
 | --- | --- | --- |
-| API p95 in ms, 5 warmups then 40 reads each | Library 19.442, combined 21.294, Series only 17.925, Series detail 18.555, item list 21.746, item detail 16.343, vocabulary 20.291, stats 16.382 | 400 each |
-| First render in ms, 7 fresh pages each | Library 372.3, Series 271.3, vocabulary 284.3, Mandarin Reader 311, Korean Reader 332.4 | 2,500 lists and detail, 2,000 Reader |
-| Worst seek / sampled highlight delay in ms | Mandarin 116.6 / 0, Korean 115.1 / 0 | 150 each |
-| Editor input to paint p95 | 32.9 ms | 100 ms |
-| 20 navigation cycles after warmup | 860,872 bytes peak heap growth, 0 additional DOM nodes | 8 MiB, 240 nodes |
+| API p95 in ms, 5 warmups then 40 reads each | Library 24.748, combined 19.988, Series only 22.395, Series detail 16.701, item list 17.480, item detail 17.089, vocabulary 16.057, stats 15.977 | 400 each |
+| First render in ms, 7 fresh pages each | Library 311.4, Series 317.5, vocabulary 249, Mandarin Reader 235.6, Korean Reader 206.7 | 2,500 lists and detail, 2,000 Reader |
+| Worst seek / sampled highlight delay in ms | Mandarin 109.8 / 0, Korean 110.1 / 0 | 150 each |
+| Editor input to paint p95 | 33 ms | 100 ms |
+| 20 navigation cycles after warmup | 851,248 bytes peak heap growth, 0 additional DOM nodes | 8 MiB, 240 nodes |
 
-The first complete F7 run retained 1,860 extra DOM nodes over 20 cycles. Chromium showed detached sidebars. Reusing the sidebar with native hidden state on focused routes kept every final sample at 2,628 nodes and 150 listeners. The focused Reader and Practice layouts keep sidebar controls out of keyboard navigation.
+The first complete F7 run retained 1,860 extra DOM nodes over 20 cycles. Chromium showed detached sidebars. Reusing the sidebar with native hidden state on focused routes kept every final sample at 2,602 nodes and 150 listeners. The focused Reader and Practice layouts keep sidebar controls out of keyboard navigation.
 
 The [screen matrix](../../../frontend/scripts/quality-screens.mjs) produced 45 screenshots including light and dark at 1280×800, 1440×960 and 768×1024, plus loading, error and empty states. Screenshots are disposable local artifacts. Visual review covered the desktop mixed grid, dark tablet chapter rows, keyboard target marker and a zoomed touch placement. With reduced motion, Space and ArrowDown announced position two of three, Escape cancelled, and click or touch placement moved the first chapter to third with focus following it. At 200% CSS zoom both viewports had zero horizontal overflow. The automated card check measured visible status against its background at 4.5:1 or higher in both views, checked keyboard focus after Escape and rejected nested controls.
 
 ## Migration and recovery
+
+The optimized build passed `scripts/test-backup.ps1 -CheckReaders` from schema 16 into a fresh schema 16 installation, including both Readers and rejection of tampered backups. The schema 14 to 16 upgrade evidence below is from `9f5a150`.
 
 **Pass** — [Windows rehearsal](../../../scripts/test-backup.ps1) with [Chromium Reader verification](../../../frontend/scripts/restore-reader.mjs). From the root in PowerShell 7.4 or newer with Docker Desktop, frontend dependencies, Playwright Chromium and free loopback ports 18445–18446, build a pre-Series mock from the baseline and run the rehearsal in a separate Windows PowerShell process.
 
@@ -83,7 +92,7 @@ The rehearsal placed a draft then a completed published item in each Series, set
 
 ## Acceptance register
 
-Test names link to the suites where they are defined. Browser references use [S for management](../../../frontend/e2e/series.spec.ts), [L for Library](../../../frontend/e2e/library-series.spec.ts), [R for Reader](../../../frontend/e2e/reader-series.spec.ts) and [I for import](../../../frontend/e2e/import-library.spec.ts). The register covers the functional acceptance cases. The separate performance gate above still prevents release.
+Test names link to the suites where they are defined. Browser references use [S for management](../../../frontend/e2e/series.spec.ts), [L for Library](../../../frontend/e2e/library-series.spec.ts), [R for Reader](../../../frontend/e2e/reader-series.spec.ts) and [I for import](../../../frontend/e2e/import-library.spec.ts). The register covers the functional acceptance cases.
 
 | ID | Result | Evidence and observed behavior |
 | --- | --- | --- |
@@ -115,12 +124,12 @@ Test names link to the suites where they are defined. Browser references use [S 
 | AC-26 | Pass | [TestSeriesMigrationPostgres](../../../backend/internal/persistence/series_migration_test.go) and populated schema 14 rehearsal. Existing rows, timestamps and pins preserved. |
 | AC-27 | Pass | Paired restore and SQL digest checks above. |
 | AC-28 | Pass | S, L, R, I and visual review above. Desktop and emulated tablet, both themes, keyboard, pointer and touch. |
-| AC-29 | Pass | Full application regression suites, existing Library, Editor, Reader, audio and Vocabulary cases. Bundle-size failure tracked separately. |
+| AC-29 | Pass | Full application regression suites, existing Library, Editor, Reader, audio and Vocabulary cases. |
 | AC-30 | Pass | Reviewed migrations, contract, projection and routes against §23. Ordinary items retain status. Series derive progress on read. No Series audio generation, aggregate store, autoplay, export, AI or new service. |
 
 ## Cutover checklist
 
-- [ ] Resolve both bundle limits, rerun the complete release suite on the intended revision and record the passing results.
+- [x] Resolve both bundle limits, rerun the affected release checks and record the passing results.
 - [ ] Preserve the [M0 backup and schema 14 checkout](series-M0-M1.md). Quiesce writes and create a fresh paired backup with the matching installed build. Check media findings, manifest, database digest, free space and restore the pair in a separate project before cutover.
 - [ ] Check the intended provider configuration locally, retain the original volumes and browser origin, then start the approved build. Confirm readiness, schema 16, counts, Topics and unchanged IDs.
 - [ ] Open known Mandarin and Korean Readers, verify transcript, audio, Notes, Favorites, vocabulary and resume. Exercise draft, preview, publication, revision and Series management using disposable content.

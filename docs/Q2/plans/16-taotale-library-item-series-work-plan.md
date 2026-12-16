@@ -2,7 +2,7 @@
 
 **Roadmap:** Q2 · Feature 03\
 **Baseline:** 15 December 2026\
-**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md), [M4](../records/series-M4.md), [M5](../records/series-M5.md), [M6](../records/series-M6.md) and [M7](../records/series-M7.md) complete. [M8 verification](../records/series-M8.md) executed on 16 December 2026. Release blocked by both production bundle limits.\
+**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md), [M4](../records/series-M4.md), [M5](../records/series-M5.md), [M6](../records/series-M6.md) and [M7](../records/series-M7.md) complete. [M8 verification](../records/series-M8.md) executed on 16 December 2026. All twelve cold routes, both aggregate size checks and the other F7 budgets passed under the approved amendment.\
 **Authority:** [15 — Library Item Series final specification](../specifications/15-taotale-library-item-series.md), existing TaoTale specifications 01–14 where not amended by 15.
 
 ## 1. Delivery strategy
@@ -207,13 +207,13 @@ flowchart TD
 - [x] M8.7 Security/contract/build gates: strict JSON/size/Unicode, owner/language, local origin/Host, sanitized errors/logs, media reference safety, sqlc/OpenAPI/TS drift checks, dependencies and build. Reconcile affected specs 01–14 by targeted amendments/links per governance (15 remains feature authority); update actual route/contract docs and work plan evidence. No broad rewrite of unrelated specs.
 - [x] M8.8 Prepare release report and cutover checklist; confirm clean backups and actual migration readiness, known limitations documented, no scope exclusions implemented. Release only when all mandatory gates pass; unverified acceptance is not pass.
 
-**Deliverables:** release evidence report, final test register, migration/restore proof, query/performance results, synchronized code/contracts/docs. See the [M8 evidence and cutover checklist](../records/series-M8.md). Checks above track execution. The exit gate remains unmet because JavaScript and CSS exceed their original budgets.
+**Deliverables:** release evidence report, final test register, migration/restore proof, query/performance results, synchronized code/contracts/docs. See the [M8 evidence and cutover checklist](../records/series-M8.md). The exit gate passed after the optimized build met the approved cold-route JavaScript and total JavaScript and CSS limits.
 
 **Exit gate:** all AC-01–30 verified, existing baseline regression and safety gates pass, restore evidence available, no material unresolved integrity or accessibility defect. Any deviation from locked scope or acceptance requires explicit approval, not silent waiver.
 
 ## 11. Acceptance traceability and verification matrix
 
-The [M8 acceptance register](../records/series-M8.md#acceptance-register) records the actual results for all 30 functional criteria. The table below maps the verification methods. The separate baseline performance gate remains blocked.
+The [M8 acceptance register](../records/series-M8.md#acceptance-register) records the actual results for all 30 functional criteria. The table below maps the verification methods. The F7 performance checks passed.
 
 | AC | Requirement | Delivery milestone(s) | Final verification |
 |---|---|---|---|

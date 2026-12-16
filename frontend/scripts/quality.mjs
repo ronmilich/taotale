@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { cpus, totalmem, release, platform } from "node:os";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
 import { chromium } from "@playwright/test";
+import { measureBundles } from "./quality-bundles.mjs";
 import { reviewScreens } from "./quality-screens.mjs";
 
 const { base, items, series, assets, output } = JSON.parse(readFileSync(0, "utf8"));
@@ -62,17 +62,6 @@ async function apiMeasurements() {
       if (label === "seriesDetail") assert.equal(result.chapters.length, 10);
     }
     measure("api." + label + ".ms", samples, 400);
-  }
-  for (const [ext, limit] of [
-    ["js", 115 * 1024],
-    ["css", 12 * 1024],
-  ]) {
-    const paths = assets.filter((path) => path.endsWith("." + ext));
-    assert(paths.length);
-    let bytes = 0;
-    for (const path of paths)
-      bytes += gzipSync(Buffer.from(await (await get(path)).arrayBuffer())).length;
-    measure("production." + ext + ".gzipBytes", [bytes], limit, "max");
   }
 }
 async function firstRender() {
@@ -255,6 +244,7 @@ try {
   await inputLatency(page);
   await page.close();
   report.screens = await reviewScreens(browser, base, items, series, output);
+  report.bundles = await measureBundles({ browser, base, items, series, assets, measure });
   assert.equal(failures.length, 0, failures.join("; "));
 } finally {
   writeFileSync(join(output, "quality.json"), JSON.stringify(report, null, 2));

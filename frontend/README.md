@@ -8,6 +8,12 @@ The default `/library` page combines Series and standalone items. Content type, 
 
 `/import` defaults to Vocabulary. `/import?category=library` opens [Items & Series](../docs/Q2/records/series-M7.md). Run the browser suite against a disposable mock installation. The [F7 checks](../scripts/quality.py) capture both themes and measure combined Library queries, Series details, repeated navigation and playback.
 
+## Production size checks
+
+Run `python scripts/quality.py` from the repository root with Docker and Playwright Chromium installed. The [bundle checks](scripts/quality-bundles.mjs) gzip each file independently and enforce 170 KiB of JavaScript and 12 KiB of CSS across the client. Each cold route also has a 115 KiB JavaScript limit, including the shell, preloads, shared chunks and inline scripts. Add a working URL and readiness selector to the check when adding a route. Inspect `.work/quality/quality.json` for the files loaded by each route.
+
+The [Vite configuration](vite.config.ts) keeps page imports lazy and consolidates CSS into one stylesheet linked from the initial HTML. The [build helper](build/styles.ts) shortens scoped classes and private CSS custom properties and folds fixed Iris spacing and radii. Keep DOM-supplied properties such as Topic colors and playback position out of CSS declarations. Use `var()` fallbacks for those properties. Development retains readable names.
+
 ## Shared controls
 
 Use the `ui-*` classes in `src/styles/components.css` on native elements. Feature CSS Modules handle placement and can override the primitive's custom properties for sizing and spacing.

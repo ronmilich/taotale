@@ -1,44 +1,44 @@
-Sort  (cost=136.71..137.02 rows=123 width=64) (actual time=1.746..1.751 rows=8 loops=1)
+Sort  (cost=136.71..137.02 rows=123 width=64) (actual time=1.724..1.728 rows=8 loops=1)
   Sort Key: r.ordinal
   Sort Method: quicksort  Memory: 25kB
   Buffers: shared hit=77
   CTE eligible
-    ->  Append  (cost=1.01..83.97 rows=370 width=78) (actual time=0.050..0.976 rows=370 loops=1)
+    ->  Append  (cost=1.01..83.97 rows=370 width=78) (actual time=0.265..1.129 rows=370 loops=1)
           Buffers: shared hit=65
-          ->  Seq Scan on library_items i  (cost=1.01..79.51 rows=350 width=79) (actual time=0.049..0.876 rows=350 loops=1)
+          ->  Seq Scan on library_items i  (cost=1.01..79.51 rows=350 width=79) (actual time=0.263..1.046 rows=350 loops=1)
                 Filter: ((series_id IS NULL) AND (user_id = (InitPlan 1).col1) AND (language_code = 'zh-CN'::text))
                 Rows Removed by Filter: 750
                 Buffers: shared hit=63
                 InitPlan 1
-                  ->  Seq Scan on users u  (cost=0.00..1.01 rows=1 width=16) (actual time=0.009..0.009 rows=1 loops=1)
+                  ->  Seq Scan on users u  (cost=0.00..1.01 rows=1 width=16) (actual time=0.044..0.045 rows=1 loops=1)
                         Filter: singleton
                         Buffers: shared hit=1
-          ->  Seq Scan on library_series s  (cost=1.01..2.61 rows=20 width=68) (actual time=0.031..0.043 rows=20 loops=1)
+          ->  Seq Scan on library_series s  (cost=1.01..2.61 rows=20 width=68) (actual time=0.029..0.037 rows=20 loops=1)
                 Filter: ((user_id = (InitPlan 2).col1) AND (language_code = 'zh-CN'::text))
                 Rows Removed by Filter: 20
                 Buffers: shared hit=2
                 InitPlan 2
-                  ->  Seq Scan on users u_1  (cost=0.00..1.01 rows=1 width=16) (actual time=0.005..0.005 rows=1 loops=1)
+                  ->  Seq Scan on users u_1  (cost=0.00..1.01 rows=1 width=16) (actual time=0.004..0.005 rows=1 loops=1)
                         Filter: singleton
                         Buffers: shared hit=1
-  ->  Nested Loop Left Join  (cost=31.54..48.47 rows=123 width=64) (actual time=1.689..1.700 rows=8 loops=1)
+  ->  Nested Loop Left Join  (cost=31.54..48.47 rows=123 width=64) (actual time=1.670..1.679 rows=8 loops=1)
         Buffers: shared hit=74
-        ->  Aggregate  (cost=8.33..8.34 rows=1 width=8) (actual time=1.285..1.286 rows=1 loops=1)
+        ->  Aggregate  (cost=8.33..8.34 rows=1 width=8) (actual time=1.391..1.391 rows=1 loops=1)
               Buffers: shared hit=65
-              ->  CTE Scan on eligible  (cost=0.00..7.40 rows=370 width=0) (actual time=0.053..1.237 rows=370 loops=1)
+              ->  CTE Scan on eligible  (cost=0.00..7.40 rows=370 width=0) (actual time=0.268..1.350 rows=370 loops=1)
                     Buffers: shared hit=65
-        ->  Subquery Scan on r  (cost=23.21..38.91 rows=123 width=56) (actual time=0.400..0.408 rows=8 loops=1)
+        ->  Subquery Scan on r  (cost=23.21..38.91 rows=123 width=56) (actual time=0.275..0.281 rows=8 loops=1)
               Filter: (r.ordinal > '0'::bigint)
               Buffers: shared hit=9
-              ->  WindowAgg  (cost=23.21..34.28 rows=370 width=136) (actual time=0.399..0.406 rows=8 loops=1)
+              ->  WindowAgg  (cost=23.21..34.28 rows=370 width=136) (actual time=0.274..0.279 rows=8 loops=1)
                     Run Condition: (row_number() OVER (?) <= '8'::bigint)
                     Buffers: shared hit=9
-                    ->  Sort  (cost=23.18..24.11 rows=370 width=128) (actual time=0.390..0.391 rows=9 loops=1)
+                    ->  Sort  (cost=23.18..24.11 rows=370 width=128) (actual time=0.268..0.269 rows=9 loops=1)
                           Sort Key: e.created_at DESC, e.kind, e.id DESC
                           Sort Method: quicksort  Memory: 42kB
                           Buffers: shared hit=9
-                          ->  CTE Scan on eligible e  (cost=0.00..7.40 rows=370 width=128) (actual time=0.003..0.086 rows=370 loops=1)
+                          ->  CTE Scan on eligible e  (cost=0.00..7.40 rows=370 width=128) (actual time=0.002..0.061 rows=370 loops=1)
 Planning:
   Buffers: shared hit=378
-Planning Time: 2.168 ms
-Execution Time: 2.063 ms
+Planning Time: 3.071 ms
+Execution Time: 1.930 ms

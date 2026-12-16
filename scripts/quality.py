@@ -101,7 +101,7 @@ def run(output):
             (output / f"browse-{name}.txt").write_bytes(plan)
         dist = "/opt/taotale/frontend/"
         names = compose("exec", "-T", "api", "find", dist, "-type", "f", capture_output=True, text=True).stdout.splitlines()
-        assets = ["/" + name.removeprefix(dist) for name in names if name.endswith((".js", ".css"))]
+        assets = ["/" + name.removeprefix(dist) for name in names if name.endswith((".js", ".mjs", ".css"))]
         config = {"base": base, "items": items, "series": series, "assets": assets, "output": str(output.resolve())}
         subprocess.run(["node", "scripts/quality.mjs"], cwd=ROOT / "frontend", check=True,
                        input=json.dumps(config).encode())
