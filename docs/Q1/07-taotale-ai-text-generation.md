@@ -1,5 +1,7 @@
 # 07 — TaoTale: AI text generation (post-MVP feature specification)
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Series supply no shared generation context. Native Series generation remains deferred (§§6, 16, 23).
+
 **Status: DEFERRED — NOT PART OF THE CURRENT MVP.** This document preserves reusable design decisions and defines a *proposed* future direction. It is **not authorization to implement AI endpoints, screens, credential flows or paid calls** during the current MVP.
 
 **Authority:** [01 — Product overview](01-taotale-overview-and-features.md) determines scope; [03 — Client](03-taotale-client.md) defines SolidJS architecture; [04 — Backend](04-taotale-backend.md) defines Go/Gin/provider adapters; [05 — Database](05-taotale-database.md) defines the current local PostgreSQL model; [06 — Segmentation and audio](06-taotale-segmentation-and-audio.md) defines the existing Azure TTS / Reader pipeline. The old Mandarin Reader AIT-01–15 and D-56–61 are **historical design input**, not automatically approved implementation or authorization methods.

@@ -6,7 +6,7 @@ import { gzipSync } from "node:zlib";
 import { chromium } from "@playwright/test";
 import { reviewScreens } from "./quality-screens.mjs";
 
-const { base, items, assets, output } = JSON.parse(readFileSync(0, "utf8"));
+const { base, items, series, assets, output } = JSON.parse(readFileSync(0, "utf8"));
 const browser = await chromium.launch();
 const report = {
   environment: {
@@ -17,7 +17,7 @@ const report = {
     logicalCPUs: cpus().length,
     memoryGiB: Math.round(totalmem() / 2 ** 30),
   },
-  dataset: { published: 1000, drafts: 100, words: 10000, topics: 100 },
+  dataset: { published: 1000, drafts: 100, words: 10000, topics: 100, series: 40, chapters: 400 },
   measurements: {},
 };
 const failures = [];
@@ -42,6 +42,12 @@ async function apiMeasurements() {
     library: (lang, i) =>
       "/library?languageCode=" + lang + (i % 3 === 0 ? "&favoritesOnly=true" : ""),
     items: (lang, i) => "/items?languageCode=" + lang + (i % 3 === 0 ? "&favoritesOnly=true" : ""),
+    combined: (lang) =>
+      "/library?languageCode=" +
+      lang +
+      "&status=published&difficulty=advanced&readingStatus=in_progress&sort=title_asc",
+    seriesOnly: (lang) => "/library?type=series&languageCode=" + lang,
+    seriesDetail: (lang) => "/series/" + series[lang],
     detail: (lang) => "/items/" + items[lang + "-long"],
     words: (lang, i) => "/vocabulary?languageCode=" + lang + (i % 3 === 0 ? "&page=8" : ""),
     stats: (lang) => "/vocabulary/stats?languageCode=" + lang,
@@ -49,8 +55,11 @@ async function apiMeasurements() {
     const samples = [];
     for (let i = 0; i < 45; i++) {
       const start = performance.now();
-      await (await get("/api/v1" + path(i % 2 ? "ko-KR" : "zh-CN", i))).json();
+      const result = await (await get("/api/v1" + path(i % 2 ? "ko-KR" : "zh-CN", i))).json();
       if (i >= 5) samples.push(performance.now() - start);
+      if (label === "combined") assert(result.total > 0);
+      if (label === "seriesOnly") assert.equal(result.total, 20);
+      if (label === "seriesDetail") assert.equal(result.chapters.length, 10);
     }
     measure("api." + label + ".ms", samples, 400);
   }
@@ -69,6 +78,7 @@ async function apiMeasurements() {
 async function firstRender() {
   for (const [screen, route, selector, limit] of [
     ["library", "/library", "article h2", 2500],
+    ["series", "/series/" + series["zh-CN"], "#series-title", 2500],
     ["vocabulary", "/vocabulary", "tbody th button", 2500],
     [
       "reader-zh-CN",
@@ -244,7 +254,7 @@ try {
   await memory(page);
   await inputLatency(page);
   await page.close();
-  report.screens = await reviewScreens(browser, base, items, output);
+  report.screens = await reviewScreens(browser, base, items, series, output);
   assert.equal(failures.length, 0, failures.join("; "));
 } finally {
   writeFileSync(join(output, "quality.json"), JSON.stringify(report, null, 2));

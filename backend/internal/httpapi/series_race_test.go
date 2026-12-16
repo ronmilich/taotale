@@ -198,6 +198,28 @@ func TestSeriesTransactionsPostgres(t *testing.T) {
 		x, y = y, x
 	}
 	check(a, x, y)
+	// An append must neither resurrect a detached/deleted member nor leave
+	// a gap when both writers start from the same parent version.
+	for _, deleting := range []bool{false, true} {
+		ref := parent()
+		first, last, extra := item(), item(), item()
+		if err := change(ref, false, first, last); err != nil {
+			t.Fatal(err)
+		}
+		ref.Version++
+		appended := race(func() error { return change(ref, false, extra) }, func() error {
+			if deleting {
+				return store.DeleteItem(ctx, first, ref)
+			}
+			return move(first, ref, persistence.SeriesVersion{})
+		})
+		ref.Version++
+		if appended {
+			check(ref, first, last, extra)
+		} else {
+			check(ref, last)
+		}
+	}
 	if race(func() error { return store.DeleteItem(ctx, x, a) }, func() error { return change(a, true, y, x) }) {
 		a.Version++
 		check(a, y)

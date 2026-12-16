@@ -1,5 +1,7 @@
 # 14 — TaoTale specification sources, precedence and coverage
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Specification 15 governs Library Item Series and its explicit amendments. The [milestone reports](../Q2/README.md) provide implementation and verification evidence separately (§0).
+
 **Status:** Document index / provenance handoff, revised **25 November 2026**. It is **not** proof of implemented features, tests, or completed migration.
 
 ## 1. Source precedence

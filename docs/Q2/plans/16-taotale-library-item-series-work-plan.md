@@ -2,7 +2,7 @@
 
 **Roadmap:** Q2 · Feature 03\
 **Baseline:** 15 December 2026\
-**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md), [M4](../records/series-M4.md), [M5](../records/series-M5.md), [M6](../records/series-M6.md) and [M7](../records/series-M7.md) complete. M8 remains open.\
+**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md), [M4](../records/series-M4.md), [M5](../records/series-M5.md), [M6](../records/series-M6.md) and [M7](../records/series-M7.md) complete. [M8 verification](../records/series-M8.md) executed on 16 December 2026. Release blocked by both production bundle limits.\
 **Authority:** [15 — Library Item Series final specification](../specifications/15-taotale-library-item-series.md), existing TaoTale specifications 01–14 where not amended by 15.
 
 ## 1. Delivery strategy
@@ -198,22 +198,22 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M8.1 Execute all §21 edge cases and AC-01–30. Record test IDs, actual pass/fail/skip, environment, evidence. Fix any blocking correctness/accessibility regression.
-- [ ] M8.2 Fault/concurrency tests with real PostgreSQL: rollback midway, opposite moves, append vs detach/delete, stale reorders, duplicate import replay, Topic races, automatic status vs revision/old asset, multiple browser tabs. Check no invariant violation/deadlock left unresolved.
-- [ ] M8.3 Representative query plans and performance (F7 baseline plus Series), pagination ties/combined filters, large Series ordering and operation limits, coherent projections, no per-card/chapter requests or full-source summary loads. Validate actual incomplete-duration reporting; don't invent missing audio data.
-- [ ] M8.4 Desktop/tablet and keyboard accessibility, visible status on every item/Series card, contrast/focus/zoom/reduced motion, accessible reorder handle and single-pointer alternative, modal/popover focus, no nested or hover-only controls. Record manual and automated evidence. No phone-specific QA gate.
-- [ ] M8.5 Verify migration in disposable populated copy and clean startup, restart retention, existing audio bytes/segments/resume, ordinary Editor draft/preview/publish/revision, Favorites, Notes, Vocabulary, Topic deletion and cover cleanup. Existing provider validation unaffected; use mock provider in ordinary CI.
-- [ ] M8.6 Perform consistent paired PostgreSQL + media backup/restore rehearsal into fresh volume/root. Verify Series, positions, item status, Topics, Favorites, existing IDs and media hashes; open sample Readers. Preserve real data and avoid destructive restore onto only copy.
-- [ ] M8.7 Security/contract/build gates: strict JSON/size/Unicode, owner/language, local origin/Host, sanitized errors/logs, media reference safety, sqlc/OpenAPI/TS drift checks, dependencies and build. Reconcile affected specs 01–14 by targeted amendments/links per governance (15 remains feature authority); update actual route/contract docs and work plan evidence. No broad rewrite of unrelated specs.
-- [ ] M8.8 Prepare release report and cutover checklist; confirm clean backups and actual migration readiness, known limitations documented, no scope exclusions implemented. Release only when all mandatory gates pass; unverified acceptance is not pass.
+- [x] M8.1 Execute all §21 edge cases and AC-01–30. Record test IDs, actual pass/fail/skip, environment, evidence. Fix any blocking correctness/accessibility regression.
+- [x] M8.2 Fault/concurrency tests with real PostgreSQL: rollback midway, opposite moves, append vs detach/delete, stale reorders, duplicate import replay, Topic races, automatic status vs revision/old asset, multiple browser tabs. Check no invariant violation/deadlock left unresolved.
+- [x] M8.3 Representative query plans and performance (F7 baseline plus Series), pagination ties/combined filters, large Series ordering and operation limits, coherent projections, no per-card/chapter requests or full-source summary loads. Validate actual incomplete-duration reporting; don't invent missing audio data.
+- [x] M8.4 Desktop/tablet and keyboard accessibility, visible status on every item/Series card, contrast/focus/zoom/reduced motion, accessible reorder handle and single-pointer alternative, modal/popover focus, no nested or hover-only controls. Record manual and automated evidence. No phone-specific QA gate.
+- [x] M8.5 Verify migration in disposable populated copy and clean startup, restart retention, existing audio bytes/segments/resume, ordinary Editor draft/preview/publish/revision, Favorites, Notes, Vocabulary, Topic deletion and cover cleanup. Existing provider validation unaffected; use mock provider in ordinary CI.
+- [x] M8.6 Perform consistent paired PostgreSQL + media backup/restore rehearsal into fresh volume/root. Verify Series, positions, item status, Topics, Favorites, existing IDs and media hashes; open sample Readers. Preserve real data and avoid destructive restore onto only copy.
+- [x] M8.7 Security/contract/build gates: strict JSON/size/Unicode, owner/language, local origin/Host, sanitized errors/logs, media reference safety, sqlc/OpenAPI/TS drift checks, dependencies and build. Reconcile affected specs 01–14 by targeted amendments/links per governance (15 remains feature authority); update actual route/contract docs and work plan evidence. No broad rewrite of unrelated specs.
+- [x] M8.8 Prepare release report and cutover checklist; confirm clean backups and actual migration readiness, known limitations documented, no scope exclusions implemented. Release only when all mandatory gates pass; unverified acceptance is not pass.
 
-**Deliverables:** release evidence report, final test register, migration/restore proof, query/performance results, synchronized code/contracts/docs. No claim of implementation completion in this planning document.
+**Deliverables:** release evidence report, final test register, migration/restore proof, query/performance results, synchronized code/contracts/docs. See the [M8 evidence and cutover checklist](../records/series-M8.md). Checks above track execution. The exit gate remains unmet because JavaScript and CSS exceed their original budgets.
 
 **Exit gate:** all AC-01–30 verified, existing baseline regression and safety gates pass, restore evidence available, no material unresolved integrity or accessibility defect. Any deviation from locked scope or acceptance requires explicit approval, not silent waiver.
 
 ## 11. Acceptance traceability and verification matrix
 
-All currently **Not started / Unverified**. Earlier milestone evidence is provisional until full integration where applicable. AC IDs match specification §21.10.
+The [M8 acceptance register](../records/series-M8.md#acceptance-register) records the actual results for all 30 functional criteria. The table below maps the verification methods. The separate baseline performance gate remains blocked.
 
 | AC | Requirement | Delivery milestone(s) | Final verification |
 |---|---|---|---|

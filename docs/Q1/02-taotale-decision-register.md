@@ -1,5 +1,7 @@
 # 02 — TaoTale decision register
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — The decisions on chapter order, manual reading status, independent metadata, navigation and import in §§0 and 22 supersede earlier assumptions about standalone items.
+
 **Status:** Current TaoTale product and technology decision baseline — **25 November 2026**.  
 **Authority:** [`01-taotale-overview-and-features.md`](01-taotale-overview-and-features.md) governs product scope/MVP acceptance. [`03-taotale-client.md`](03-taotale-client.md), [`04-taotale-backend.md`](04-taotale-backend.md), [`05-taotale-database.md`](05-taotale-database.md) and [`08-taotale-design-system.md`](08-taotale-design-system.md) specify approved implementation boundaries. This register records those decisions and dispositions for **all D-01–D-61** legacy decisions (including D-25 a–u).  
 **Not a completion claim:** `Active / MVP` means a target requirement, **not** evidence that code already implements it.

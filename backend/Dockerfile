@@ -7,7 +7,7 @@ RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
 RUN pnpm build
 
-FROM golang:1.27.4 AS build
+FROM golang:1.27.5 AS build
 WORKDIR /src
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
@@ -34,7 +34,7 @@ ENV SERVE_FRONTEND_DIST=/opt/taotale/frontend
 USER 10001:10001
 ENTRYPOINT ["/taotale"]
 
-FROM golang:1.27.4-bookworm AS speech-worker
+FROM golang:1.27.5-bookworm AS speech-worker
 RUN curl -fsSL https://csspeechstorage.blob.core.windows.net/drop/1.53.0/SpeechSDK-Linux-1.53.0.tar.gz -o /tmp/speech.tgz \
     && echo '9f88b77c003c7dabe08623e7c4b41ce3f3bad109c79bcfea62f5d4a32861bc6f  /tmp/speech.tgz' | sha256sum -c - \
     && mkdir /opt/speech && tar xzf /tmp/speech.tgz --strip-components=1 -C /opt/speech && rm /tmp/speech.tgz

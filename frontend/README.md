@@ -2,6 +2,12 @@
 
 The SolidJS app uses Vite's existing client build, Solid Router's lazy file routes and app-owned CSS Modules. The Iris tokens and base styles live in `src/styles/global.css`.
 
+## Library and Series routes
+
+The default `/library` page combines Series and standalone items. Content type, filters, sort and page use the URL. `/series/:seriesId` reads the ordered chapters and supports management. `/create?seriesId=…` appends on the first successful save or direct publication. The normal `/items/:itemId` Reader keeps its chapter snapshot until remount. Changing chapter disposes the old recording, then restores only the destination asset’s bookmark.
+
+`/import` defaults to Vocabulary. `/import?category=library` opens [Items & Series](../docs/Q2/records/series-M7.md). Run the browser suite against a disposable mock installation. The [F7 checks](../scripts/quality.py) capture both themes and measure combined Library queries, Series details, repeated navigation and playback.
+
 ## Shared controls
 
 Use the `ui-*` classes in `src/styles/components.css` on native elements. Feature CSS Modules handle placement and can override the primitive's custom properties for sizing and spacing.

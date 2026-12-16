@@ -180,6 +180,37 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	}
 	assertAPIError(t, call("POST", rev+"/publish", "", body(2, candidate)), 409, "VERSION_CONFLICT")
 	assertAPIError(t, call("POST", rev+"/publish", "", body(3, original)), 409, "AUDIO_NOT_READY")
+	// Hold the asset swap open until an old recording's completion is
+	// blocked on the row. The conditional UPDATE must recheck the pin.
+	checkStatus(reset, "new")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, "UPDATE library_items SET active_audio_asset_id=$2 WHERE id=$1", itemID, candidate); err != nil {
+		t.Fatal(err)
+	}
+	go func() { race <- call("PUT", statusPath, "", end) }()
+	for {
+		var waiting bool
+		if err = tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if result := audioResult(t, <-race, 200); result["readingStatus"] != "new" {
+		t.Fatal(result)
+	}
+	checkStatus(auto(candidate, "completed"), "completed")
 	// Simulate a changed base even with the expected item version.
 	for _, base := range []string{candidate, original} {
 		if _, err := pool.Exec(t.Context(), "UPDATE library_items SET active_audio_asset_id=$2 WHERE id=$1", itemID, base); err != nil {

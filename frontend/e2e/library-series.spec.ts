@@ -146,6 +146,69 @@ test("unified cards show status in both views and refresh the parent after a man
   expect((await request.get("/api/v1/items/" + second.id)).status()).toBe(404);
 });
 
+test("card status stays readable at double size with reduced motion and keyboard focus", async ({
+  page,
+  request,
+}) => {
+  const { series, chapter, url } = await fixtures(request);
+  const book = await series(" Mixed");
+  await chapter(book, " First", true);
+  await chapter(book, " Second", true);
+  await chapter(book, " Last");
+  await series(" Empty");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(url);
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "2";
+  });
+  const status = page.getByRole("button", { name: "Reading status: Not started" }).first();
+  await status.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await expect(status).toBeFocused();
+  await expect(status).toHaveCSS("outline-style", "solid");
+  await status.press("Enter");
+  await page.getByRole("button", { name: "Completed", exact: true }).click();
+  await expect(
+    page
+      .getByRole("article")
+      .filter({ has: page.getByRole("heading", { name: book.title, exact: true }) })
+      .getByText("In progress", { exact: true }),
+  ).toBeVisible();
+  for (const view of ["Grid", "List"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    const cards = page.getByRole("article");
+    await expect(cards).toHaveCount(5);
+    await expect(cards.locator(":is(a,button) :is(a,button,input,select)")).toHaveCount(0);
+    const ratios = await cards
+      .getByText(/^(Completed|In progress|Not started|Draft|Empty)$/)
+      .evaluateAll((labels) => {
+        function luminance(rgb: string) {
+          const channels = rgb.match(/\d+/g)!.map((v) => {
+            const c = Number(v) / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
+          return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+        }
+        return labels
+          .filter((label) => label.getClientRects().length)
+          .map((label) => {
+            let surface = label;
+            while (getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)")
+              surface = surface.parentElement!;
+            const a = luminance(getComputedStyle(label).color);
+            const b = luminance(getComputedStyle(surface).backgroundColor);
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+          });
+      });
+    expect(ratios).toHaveLength(5);
+    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThanOrEqual(1);
+  }
+});
+
 test("playing a suggested chapter updates both cards on return", async ({ page, request }) => {
   const { series, chapter, url } = await fixtures(request);
   const parent = await series(" Book");

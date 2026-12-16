@@ -398,6 +398,34 @@ test("drag commits only on a valid drop and blocks conflicting writes while pend
   }
 });
 
+test("a second tab cannot overwrite a reorder with a stale chapter removal", async ({
+  page,
+  request,
+  context,
+}) => {
+  const { book, draft, details } = library(request);
+  const parent = await book();
+  const first = await draft(" First", parent);
+  const last = await draft(" Last", parent);
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    await tab.goto("/series/" + parent.id);
+    await button(tab, "Manage Series").click();
+  }
+  await button(other, "Manage chapter 1").click();
+  await button(other, "Remove from Series").click();
+  const handles = page.getByRole("button", { name: /^Reorder chapter/ });
+  await handles.first().press("Space");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Order saved.")).toBeVisible();
+  await dialogButton(other, "Remove from Series").click();
+  await expect(other.getByRole("alert").filter({ hasText: "Membership changed" })).toBeVisible();
+  await other.keyboard.press("Escape");
+  await expect(link(other, "1. " + last.title)).toBeVisible();
+  expect((await details(parent.id)).chapters.map((c) => c.itemId)).toEqual([last.id, first.id]);
+});
+
 test("reconciles an invalid append, preserves selections and confirms ordinary member deletion", async ({
   page,
   request,

@@ -1,5 +1,7 @@
 # 04 — TaoTale backend architecture
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Series operations share the existing Go service. Lock both parents in UUID order before members, recheck versions and commit membership and positions together. Import uses an atomic receipt (§20).
+
 **Status:** Target MVP architecture — approved stack; implementation details and exact versions require verification.
 
 **Authority:** [01](01-taotale-overview-and-features.md) governs product scope, [02](02-taotale-decision-register.md) records decisions, [03](03-taotale-client.md) describes the SolidJS client, and [05](05-taotale-database.md) defines the logical persistence model. This document supersedes the Mandarin Reader NestJS/Node/Prisma architecture.

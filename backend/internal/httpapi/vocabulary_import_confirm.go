@@ -17,6 +17,11 @@ import (
 	"taotale/backend/internal/tts"
 )
 
+// Only authored validation messages are safe to return to the Import Center.
+type confirmationMessage string
+
+func (m confirmationMessage) Error() string { return string(m) }
+
 func confirmVocabularyImport(c *gin.Context, store *persistence.Library) {
 	key, ok := generationKey(c)
 	if !ok {
@@ -41,7 +46,12 @@ func confirmVocabularyImport(c *gin.Context, store *persistence.Library) {
 		return
 	}
 	if err != nil {
-		fail(c, 400, "VALIDATION_ERROR", err.Error())
+		message := "Invalid vocabulary import confirmation."
+		var validation confirmationMessage
+		if errors.As(err, &validation) {
+			message = validation.Error()
+		}
+		fail(c, 400, "VALIDATION_ERROR", message)
 		return
 	}
 	if !hasLibrary(c, store) {
@@ -124,7 +134,7 @@ func writeImportResult(c *gin.Context, receipt queries.VocabularyImportExecution
 func confirmFields(raw json.RawMessage, fields map[string]any) (map[string]bool, error) {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	if token, _ := d.Token(); token != json.Delim('{') {
-		return nil, errors.New("Expected a JSON object.")
+		return nil, confirmationMessage("Expected a JSON object.")
 	}
 	seen := make(map[string]bool, len(fields))
 	for d.More() {
@@ -132,11 +142,11 @@ func confirmFields(raw json.RawMessage, fields map[string]any) (map[string]bool,
 		name := token.(string)
 		dst, ok := fields[name]
 		if !ok || seen[name] {
-			return nil, errors.New("Unexpected or repeated confirmation property.")
+			return nil, confirmationMessage("Unexpected or repeated confirmation property.")
 		}
 		var value json.RawMessage
 		if err := d.Decode(&value); err != nil || bytes.Equal(value, []byte("null")) || json.Unmarshal(value, dst) != nil {
-			return nil, fmt.Errorf("Invalid %s in confirmation.", name)
+			return nil, confirmationMessage("Invalid " + name + " in confirmation.")
 		}
 		seen[name] = true
 	}
@@ -152,26 +162,26 @@ func parseImportConfirmation(raw json.RawMessage) (persistence.VocabularyImport,
 		return batch, err
 	}
 	if len(fields) != 5 || batch.ReviewedCount < 1 || batch.ReviewedCount > importEntryLimit {
-		return batch, errors.New("Supply all confirmation fields, a supported language, and a review count from 1 to 500.")
+		return batch, confirmationMessage("Supply all confirmation fields, a supported language, and a review count from 1 to 500.")
 	}
 	if !tts.SupportsLanguage(batch.Language) {
 		return batch, persistence.ErrUnsupportedLanguage
 	}
 	td := json.NewDecoder(bytes.NewReader(rawTopics))
 	if token, _ := td.Token(); token != json.Delim('[') {
-		return batch, errors.New("Send an array of Topic IDs.")
+		return batch, confirmationMessage("Send an array of Topic IDs.")
 	}
 	topicNames := []string{}
 	for td.More() {
 		var id string
 		if len(topicNames) == vocabularyTopicLimit || td.Decode(&id) != nil {
-			return batch, errors.New("Send up to ten distinct Topic IDs.")
+			return batch, confirmationMessage("Send up to ten distinct Topic IDs.")
 		}
 		topicNames = append(topicNames, id)
 	}
 	batch.Topics, _ = vocabularyIDs(topicNames, 0, vocabularyTopicLimit)
 	if batch.Topics == nil {
-		return batch, errors.New("Send up to ten distinct Topic IDs.")
+		return batch, confirmationMessage("Send up to ten distinct Topic IDs.")
 	}
 	for i, id := range batch.Topics {
 		topicNames[i] = id.String()
@@ -191,12 +201,12 @@ func parseImportConfirmation(raw json.RawMessage) (persistence.VocabularyImport,
 func readImportSelection(rawRows json.RawMessage, reviewedCount int) ([]importSelection, error) {
 	d := json.NewDecoder(bytes.NewReader(rawRows))
 	if token, _ := d.Token(); token != json.Delim('[') {
-		return nil, errors.New("Send an array of selected rows.")
+		return nil, confirmationMessage("Send an array of selected rows.")
 	}
 	var selected []importSelection
 	for d.More() {
 		if len(selected) >= reviewedCount {
-			return nil, errors.New("The selection exceeds the number of reviewed rows.")
+			return nil, confirmationMessage("The selection exceeds the number of reviewed rows.")
 		}
 		var rawRow json.RawMessage
 		if err := d.Decode(&rawRow); err != nil {
@@ -209,19 +219,19 @@ func readImportSelection(rawRows json.RawMessage, reviewedCount int) ([]importSe
 			return nil, err
 		}
 		if row.RowID == nil || *row.RowID < 0 || *row.RowID >= reviewedCount || row.Entry == nil {
-			return nil, errors.New("Each selection needs an entry and its original review row ID.")
+			return nil, confirmationMessage("Each selection needs an entry and its original review row ID.")
 		}
 		switch row.ExpectedAction {
 		case "CREATE":
 			if len(fields) != 3 {
-				return nil, errors.New("A create row cannot carry an existing ID or snapshot.")
+				return nil, confirmationMessage("A create row cannot carry an existing ID or snapshot.")
 			}
 		case "UPDATE":
 			if len(fields) != 5 {
-				return nil, errors.New("An update needs its existing ID and metadata snapshot.")
+				return nil, confirmationMessage("An update needs its existing ID and metadata snapshot.")
 			}
 		default:
-			return nil, errors.New("Choose CREATE or UPDATE for each selected row.")
+			return nil, confirmationMessage("Choose CREATE or UPDATE for each selected row.")
 		}
 		selected = append(selected, row)
 	}
@@ -244,7 +254,7 @@ func prepareImportIntent(batch persistence.VocabularyImport, topicNames []string
 		row := &selected[i]
 		id := *row.RowID
 		if i > 0 && id == *selected[i-1].RowID {
-			return batch, errors.New("Select each review row only once.")
+			return batch, confirmationMessage("Select each review row only once.")
 		}
 		content, issues := decodeImportEntry(row.Entry)
 		if len(issues) != 0 {
@@ -255,17 +265,17 @@ func prepareImportIntent(batch persistence.VocabularyImport, topicNames []string
 		if row.ExpectedAction == "UPDATE" {
 			id, ok := parseID(row.ExpectedID)
 			if !ok {
-				return batch, errors.New("Send the reviewed vocabulary UUID.")
+				return batch, confirmationMessage("Send the reviewed vocabulary UUID.")
 			}
 			candidate.ExpectedID, row.ExpectedID = id, id.String()
 			_, err := hex.DecodeString(row.MetadataToken)
 			if err != nil || len(row.MetadataToken) != 64 || strings.ToLower(row.MetadataToken) != row.MetadataToken {
-				return batch, errors.New("Send the reviewed metadata snapshot.")
+				return batch, confirmationMessage("Send the reviewed metadata snapshot.")
 			}
 		}
 		key := patch.NormalizedWordKey.String
 		if keys[key] {
-			return batch, errors.New("Select only one row per normalized word.")
+			return batch, confirmationMessage("Select only one row per normalized word.")
 		}
 		keys[key] = true
 		batch.Rows = append(batch.Rows, candidate)

@@ -34,7 +34,7 @@ source_db=$(fresh_postgres --network "$test_network" --network-alias postgres)
 wait_postgres "$source_db"
 docker run --rm --network "$test_network" --tmpfs /fault-volume:rw,size=1m -e TAOTALE_TEST_FULL_MEDIA_ROOT=/fault-volume -v "$root/backend:/src:ro" -w /src \
     -e 'TAOTALE_TEST_DATABASE_URL=postgres://postgres@postgres/taotale_test?sslmode=disable' \
-    golang:1.27.4 sh -ec 'go test -count=1 -v ./internal/persistence -run "^Test(PostgresMigrateAndSeed|PracticeMigrationPostgres|SeriesMigrationPostgres)$"
+    golang:1.27.5 sh -ec 'go test -count=1 -v ./internal/persistence -run "^Test(PostgresMigrateAndSeed|PracticeMigrationPostgres|SeriesMigrationPostgres)$"
                           go test -count=1 -v ./internal/httpapi -run "^TestSeries.*Postgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestLibraryPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestCover(Postgres|UploadFullDisk)$"
