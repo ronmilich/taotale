@@ -112,46 +112,6 @@ func (q *Queries) CountSeries(ctx context.Context, arg CountSeriesParams) (int64
 	return count, err
 }
 
-const createLibrarySeries = `-- name: CreateLibrarySeries :one
-INSERT INTO public.library_series (user_id, language_code, title, description, cover_image_id, is_favorite)
-SELECT u.id, l.code, $1, $2, $3, $4
-FROM public.users u CROSS JOIN public.learning_languages l
-WHERE u.singleton AND l.enabled AND l.code = $5
-RETURNING id, user_id, language_code, title, description, cover_image_id, is_favorite, version, created_at, updated_at
-`
-
-type CreateLibrarySeriesParams struct {
-	Title        string
-	Description  pgtype.Text
-	CoverImageID pgtype.UUID
-	IsFavorite   bool
-	LanguageCode string
-}
-
-func (q *Queries) CreateLibrarySeries(ctx context.Context, arg CreateLibrarySeriesParams) (LibrarySeries, error) {
-	row := q.db.QueryRow(ctx, createLibrarySeries,
-		arg.Title,
-		arg.Description,
-		arg.CoverImageID,
-		arg.IsFavorite,
-		arg.LanguageCode,
-	)
-	var i LibrarySeries
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.LanguageCode,
-		&i.Title,
-		&i.Description,
-		&i.CoverImageID,
-		&i.IsFavorite,
-		&i.Version,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const deleteSeries = `-- name: DeleteSeries :execrows
 DELETE FROM public.library_series s
 WHERE s.id = $1 AND s.user_id = (SELECT u.id FROM public.users u WHERE u.singleton)

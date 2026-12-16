@@ -1,5 +1,6 @@
 -- name: GetOperationReceipt :one
 SELECT operation, request_hash, generation_id, published_item_id, publication_error,
+       standalone_items_created, series_created, chapters_created, topics_created,
        (expires_at > statement_timestamp())::boolean AS replayable
 FROM public.idempotency_records
 WHERE user_id = sqlc.arg(user_id) AND key = sqlc.arg(key)

@@ -1,9 +1,11 @@
--- name: AddItem :one
+-- name: AddItem :batchone
 INSERT INTO public.library_items (
-    user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, cover_image_id
+    user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, cover_image_id,
+    series_id, series_position
 )
 SELECT u.id, l.code, sqlc.narg(title), sqlc.arg(source_text), sqlc.narg(description), sqlc.narg(notes),
-       sqlc.narg(difficulty), sqlc.arg(is_favorite), sqlc.narg(voice_id), sqlc.narg(speaking_rate), sqlc.narg(cover_image_id)
+       sqlc.narg(difficulty), sqlc.arg(is_favorite), sqlc.narg(voice_id), sqlc.narg(speaking_rate), sqlc.narg(cover_image_id),
+       sqlc.narg(series_id), sqlc.narg(series_position)
 FROM public.users u CROSS JOIN public.learning_languages l
 WHERE u.singleton AND l.enabled AND l.code = sqlc.arg(language_code)
 RETURNING *;

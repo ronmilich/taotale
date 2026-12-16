@@ -56,15 +56,19 @@ type AudioGeneration struct {
 }
 
 type IdempotencyRecord struct {
-	UserID           pgtype.UUID
-	Operation        string
-	Key              pgtype.UUID
-	RequestHash      string
-	GenerationID     pgtype.UUID
-	CreatedAt        pgtype.Timestamptz
-	ExpiresAt        pgtype.Timestamptz
-	PublishedItemID  pgtype.UUID
-	PublicationError pgtype.Text
+	UserID                 pgtype.UUID
+	Operation              string
+	Key                    pgtype.UUID
+	RequestHash            string
+	GenerationID           pgtype.UUID
+	CreatedAt              pgtype.Timestamptz
+	ExpiresAt              pgtype.Timestamptz
+	PublishedItemID        pgtype.UUID
+	PublicationError       pgtype.Text
+	StandaloneItemsCreated pgtype.Int4
+	SeriesCreated          pgtype.Int4
+	ChaptersCreated        pgtype.Int4
+	TopicsCreated          pgtype.Int4
 }
 
 type ItemTopic struct {

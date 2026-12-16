@@ -53,7 +53,8 @@ docker run --rm --network "$test_network" --tmpfs /fault-volume:rw,size=1m -e TA
                           go test -count=1 -v ./internal/httpapi -run "^TestPreviewAudioPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestWorkingRevisionPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabularyMatchingPostgres$"
-                          go test -count=1 -v ./internal/generation -run "^Test(Worker|MediaMaintenance)Postgres$"'
+                          go test -count=1 -v ./internal/generation -run "^Test(Worker|MediaMaintenance)Postgres$"
+                          go test -count=1 -v ./internal/httpapi -run "^TestLibraryImportPostgres$"'
 
 docker exec -i "$source_db" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d taotale_test \
     < "$root/testdata/q2/vocabulary-baseline.sql"

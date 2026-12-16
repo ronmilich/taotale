@@ -36,6 +36,10 @@ func registerTopicWrites(router *gin.Engine, store *persistence.Library) {
 	})
 }
 
+func validTopicName(name string) bool {
+	return name != "" && utf8.RuneCountInString(name) <= 40 && !strings.ContainsRune(name, 0)
+}
+
 func saveTopic(c *gin.Context, store *persistence.Library, id pgtype.UUID) {
 	var input struct {
 		Name   field[string] `json:"name"`
@@ -51,7 +55,7 @@ func saveTopic(c *gin.Context, store *persistence.Library, id pgtype.UUID) {
 	}
 	if name := input.Name.Value; name != nil {
 		*name = strings.TrimSpace(*name)
-		if *name == "" || utf8.RuneCountInString(*name) > 40 || strings.ContainsRune(*name, 0) {
+		if !validTopicName(*name) {
 			fail(c, 400, "VALIDATION_ERROR", "A topic name must have 1 to 40 Unicode code points.")
 			return
 		}

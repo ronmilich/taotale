@@ -114,6 +114,8 @@ func TestOpenAPIConformance(t *testing.T) {
 				status = http.StatusServiceUnavailable
 			case "createVocabulary":
 				body, status = `{"languageCode":"ko-KR","word":"example"}`, http.StatusServiceUnavailable
+			case "importLibrary":
+				body, status = `{"items":[],"series":[{"languageCode":"zh-CN","title":"Book","items":[]}]}`, 503
 			case "previewVocabularyImport":
 				body, status = `{"languageCode":"ko-KR","entries":[{"word":"example"}]}`, http.StatusServiceUnavailable
 			case "confirmVocabularyImport":
@@ -157,7 +159,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"name":"Example"}`, http.StatusServiceUnavailable
 			}
 			req := httptest.NewRequest(route.Method, url, strings.NewReader(body))
-			if practiceMutation || operation == "generateDraftAudio" || operation == "generateRevisionAudio" || operation == "createTTSPreview" || operation == "publishPreview" || operation == "confirmVocabularyImport" {
+			if practiceMutation || operation == "importLibrary" || operation == "generateDraftAudio" || operation == "generateRevisionAudio" || operation == "createTTSPreview" || operation == "publishPreview" || operation == "confirmVocabularyImport" {
 				req.Header.Set("Idempotency-Key", contractID)
 			}
 			if body != "" {
@@ -216,6 +218,9 @@ func TestOpenAPIConformance(t *testing.T) {
 			assertAPIError(t, result, 403, "FORBIDDEN")
 
 			limit := MaxJSONBytes
+			if operation == "importLibrary" {
+				limit = libraryImportBytes
+			}
 			if operation == "previewVocabularyImport" || operation == "confirmVocabularyImport" {
 				limit = importEnvelopeBytes
 			}
@@ -227,18 +232,8 @@ func TestOpenAPIConformance(t *testing.T) {
 			assertAPIError(t, result, 413, "PAYLOAD_TOO_LARGE")
 		})
 	}
-	// Remove each M1 declaration here and its marker when registering the route.
-	planned := map[string]string{
-		"POST /api/v1/import/library": "importLibrary",
-	}
-	for key, route := range operations {
-		if route.Operation.Extensions["x-contract-only"] != true || planned[key] != route.Operation.OperationID {
-			t.Errorf("unexpected unimplemented OpenAPI operation %s", key)
-		}
-		delete(planned, key)
-	}
-	for key := range planned {
-		t.Errorf("missing Series contract %s", key)
+	for key := range operations {
+		t.Errorf("unimplemented OpenAPI operation %s", key)
 	}
 }
 

@@ -1216,7 +1216,7 @@ export interface paths {
         put?: never;
         /**
          * Import standalone drafts and new Series atomically
-         * @description Accept up to 1,000,000 UTF-8 bytes. Both arrays empty is a no-op. Preserve source and chapter order. Identical retries return the original counts for 24 hours. Changed intent or expired keys conflict.
+         * @description Accept up to 1,000,000 UTF-8 bytes. Two empty arrays return zero counts without writing a receipt. Preserve source and chapter order. Retry with the original key and exact request bytes for 24 hours. Changed intent or expired keys conflict.
          */
         post: operations["importLibrary"];
         delete?: never;

@@ -47,6 +47,8 @@ export type VocabularyImportEntry = components["schemas"]["VocabularyImportEntry
 export type VocabularyImportConfirmRequest =
   components["schemas"]["VocabularyImportConfirmRequest"];
 export type VocabularyImportResult = components["schemas"]["VocabularyImportResult"];
+export type LibraryImportResult = components["schemas"]["LibraryImportResult"];
+export type LibraryImport = components["schemas"]["LibraryImport"];
 type TopicCreate = operations["createTopic"]["requestBody"]["content"]["application/json"];
 type TopicPatch = operations["patchTopic"]["requestBody"]["content"]["application/json"];
 export type PreviewInput = components["schemas"]["PreviewInput"];
@@ -363,8 +365,16 @@ function vocabularyPath(id: string) {
   return `/vocabulary/${encodeURIComponent(id)}`;
 }
 
+export function importLibrary(body: string, key: string, signal: AbortSignal) {
+  return sendImport<LibraryImportResult>("/import/library", body, key, signal);
+}
+
 export function confirmVocabularyImport(body: string, key: string, signal: AbortSignal) {
-  return requestJSON<VocabularyImportResult>("/import/vocabulary/confirm", {
+  return sendImport<VocabularyImportResult>("/import/vocabulary/confirm", body, key, signal);
+}
+
+function sendImport<T>(path: string, body: string, key: string, signal: AbortSignal) {
+  return requestJSON<T>(path, {
     method: "POST",
     headers: {
       Accept: "application/json",

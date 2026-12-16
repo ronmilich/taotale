@@ -83,10 +83,11 @@ SELECT i.user_id,i.id,t.id FROM library_items i JOIN topics t USING(user_id) WHE
 	if err := pool.QueryRow(ctx, "SELECT owner_id,id FROM media_images").Scan(&cover.OwnerID, &cover.ID); err != nil {
 		t.Fatal(err)
 	}
-	parent, err := q.CreateLibrarySeries(ctx, queries.CreateLibrarySeriesParams{LanguageCode: "zh-CN", Title: "Book", CoverImageID: cover.ID})
+	parents, err := InsertSeriesRows(ctx, q, []queries.CreateLibrarySeriesParams{{LanguageCode: "zh-CN", Title: "Book", CoverImageID: cover.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}
+	parent := parents[0]
 	if rows, err := q.GetSeriesChapters(ctx, parent.ID); err != nil || len(rows) != 0 {
 		t.Fatal(rows, err)
 	}

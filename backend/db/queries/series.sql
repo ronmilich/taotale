@@ -1,4 +1,4 @@
--- name: CreateLibrarySeries :one
+-- name: CreateLibrarySeries :batchone
 INSERT INTO public.library_series (user_id, language_code, title, description, cover_image_id, is_favorite)
 SELECT u.id, l.code, sqlc.arg(title), sqlc.narg(description), sqlc.narg(cover_image_id), sqlc.arg(is_favorite)
 FROM public.users u CROSS JOIN public.learning_languages l

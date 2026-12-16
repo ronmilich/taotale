@@ -49,6 +49,14 @@ type itemInput struct {
 	CoverImageID field[string]   `json:"coverImageId"`
 }
 
+func validMetadata(value string, limit int) bool {
+	return utf8.RuneCountInString(value) <= limit && !strings.ContainsRune(value, 0)
+}
+
+func validDifficulty(level string) bool {
+	return level == "beginner" || level == "intermediate" || level == "advanced"
+}
+
 func (i itemInput) validate(providerID string) (persistence.ItemPatch, string) {
 	for _, entry := range []struct {
 		value field[string]
@@ -57,19 +65,15 @@ func (i itemInput) validate(providerID string) (persistence.ItemPatch, string) {
 	}{
 		{i.Title, 120, "title"}, {i.Description, 1000, "description"}, {i.Notes, 5000, "notes"},
 	} {
-		if entry.value.Value != nil && (utf8.RuneCountInString(*entry.value.Value) > entry.max || strings.ContainsRune(*entry.value.Value, 0)) {
+		if entry.value.Value != nil && !validMetadata(*entry.value.Value, entry.max) {
 			return persistence.ItemPatch{}, "Invalid " + entry.name + "."
 		}
 	}
 	if i.SourceText.Set && (i.SourceText.Value == nil || !validSource(*i.SourceText.Value)) {
 		return persistence.ItemPatch{}, "Source must be a string of at most 1500 UTF-16 units."
 	}
-	if i.Difficulty.Value != nil {
-		switch *i.Difficulty.Value {
-		case "beginner", "intermediate", "advanced":
-		default:
-			return persistence.ItemPatch{}, "Choose a supported difficulty."
-		}
+	if i.Difficulty.Value != nil && !validDifficulty(*i.Difficulty.Value) {
+		return persistence.ItemPatch{}, "Choose a supported difficulty."
 	}
 	if i.VoiceID.Value != nil && !tts.AllowedVoice("zh-CN", providerID, *i.VoiceID.Value) &&
 		!tts.AllowedVoice("ko-KR", providerID, *i.VoiceID.Value) {
@@ -132,6 +136,10 @@ func (i itemInput) validate(providerID string) (persistence.ItemPatch, string) {
 }
 
 func validSource(source string) bool {
+	// A UTF-16 unit needs at most three UTF-8 bytes. Avoid indexing oversized input.
+	if len(source) > 3*1500 {
+		return false
+	}
 	index, err := sourcetext.NewIndex(source)
 	if err != nil || strings.ContainsRune(source, 0) {
 		return false

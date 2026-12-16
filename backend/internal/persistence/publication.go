@@ -105,6 +105,8 @@ func (input NewItem) intentHash() (string, error) {
 		queries.AddItemParams
 		CoverImageID *pgtype.UUID `json:",omitempty"`
 		SeriesID     *pgtype.UUID `json:",omitempty"`
+		// Positions are assigned by the server and never part of a publish intent.
+		SeriesPosition *int32 `json:",omitempty"`
 	}
 	item := itemIntent{AddItemParams: input.Item}
 	if input.SeriesID.Valid {
@@ -154,7 +156,7 @@ func (s Library) PublishPreview(ctx context.Context, key pgtype.UUID, input NewI
 		if err != nil {
 			return err
 		}
-		receipt, err := operationReceipt(ctx, q, owner, key, "publish_preview", intent)
+		receipt, err := OperationReceipt(ctx, q, owner, key, "publish_preview", intent)
 		if err != nil {
 			return err
 		}

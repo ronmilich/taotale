@@ -11,69 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const addItem = `-- name: AddItem :one
-INSERT INTO public.library_items (
-    user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, cover_image_id
-)
-SELECT u.id, l.code, $1, $2, $3, $4,
-       $5, $6, $7, $8, $9
-FROM public.users u CROSS JOIN public.learning_languages l
-WHERE u.singleton AND l.enabled AND l.code = $10
-RETURNING id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id, series_id, series_position, reading_status
-`
-
-type AddItemParams struct {
-	Title        pgtype.Text
-	SourceText   string
-	Description  pgtype.Text
-	Notes        pgtype.Text
-	Difficulty   pgtype.Text
-	IsFavorite   bool
-	VoiceID      pgtype.Text
-	SpeakingRate pgtype.Float8
-	CoverImageID pgtype.UUID
-	LanguageCode string
-}
-
-func (q *Queries) AddItem(ctx context.Context, arg AddItemParams) (LibraryItem, error) {
-	row := q.db.QueryRow(ctx, addItem,
-		arg.Title,
-		arg.SourceText,
-		arg.Description,
-		arg.Notes,
-		arg.Difficulty,
-		arg.IsFavorite,
-		arg.VoiceID,
-		arg.SpeakingRate,
-		arg.CoverImageID,
-		arg.LanguageCode,
-	)
-	var i LibraryItem
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.LanguageCode,
-		&i.Title,
-		&i.SourceText,
-		&i.Description,
-		&i.Notes,
-		&i.Difficulty,
-		&i.IsFavorite,
-		&i.VoiceID,
-		&i.SpeakingRate,
-		&i.Version,
-		&i.PublishedAt,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.ActiveAudioAssetID,
-		&i.CoverImageID,
-		&i.SeriesID,
-		&i.SeriesPosition,
-		&i.ReadingStatus,
-	)
-	return i, err
-}
-
 const addItemTopics = `-- name: AddItemTopics :execrows
 INSERT INTO public.item_topics (user_id, item_id, topic_id)
 SELECT user_id, $1, id FROM public.topics

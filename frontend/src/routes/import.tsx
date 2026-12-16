@@ -1,4 +1,4 @@
-import { useBeforeLeave } from "@solidjs/router";
+import { useBeforeLeave, useLocation } from "@solidjs/router";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import {
   previewVocabularyImport,
@@ -9,7 +9,8 @@ import Page from "../components/Page";
 import styles from "../features/import/Import.module.css";
 import ImportReview from "../features/import/ImportReview";
 import ImportResults from "../features/import/ImportResults";
-import JsonSource from "../features/import/JsonSource";
+import JsonSource, { FileInput, readJsonFile } from "../features/import/JsonSource";
+import LibraryContentImport from "../features/import/LibraryContentImport";
 import ReviewEditor from "../features/import/ReviewEditor";
 import {
   confirmRequest,
@@ -32,6 +33,33 @@ type Review = { result: VocabularyImportPreview; entries: string[]; source: stri
 const discardMessage = "Discard the current vocabulary import?";
 
 export default function ImportCenter() {
+  const location = useLocation();
+  const library = () => new URLSearchParams(location.search).get("category") === "library";
+  return (
+    <Page
+      title="Import Center"
+      description="Choose what to import from a JSON file or pasted text."
+    >
+      <nav class={[styles.actions, styles.categories]} aria-label="Import category">
+        <a class="ui-button" href="/import" aria-current={!library() ? "page" : undefined}>
+          Vocabulary
+        </a>
+        <a
+          class="ui-button"
+          href="/import?category=library"
+          aria-current={library() ? "page" : undefined}
+        >
+          Items &amp; Series
+        </a>
+      </nav>
+      <Show when={library()} fallback={<VocabularyImport />}>
+        <LibraryContentImport />
+      </Show>
+    </Page>
+  );
+}
+
+function VocabularyImport() {
   const preferences = usePreferences();
   const [chosenLanguage, setLanguage] = createSignal<Language>();
   const language = () => chosenLanguage() ?? preferences.language();
@@ -146,14 +174,10 @@ export default function ImportCenter() {
     resetReview();
     setNotice("");
   }
-  async function loadFile(input: HTMLInputElement) {
-    const file = input.files?.[0];
-    input.value = "";
-    if (!file) return;
+  async function loadFile(file: File) {
     const reading = ++fileRead;
     try {
-      if (file.size > maxBytes) throw new Error("The file exceeds 1,000,000 UTF-8 bytes.");
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      const text = await readJsonFile(file);
       if (reading === fileRead) replaceSource(text);
     } catch (cause) {
       if (reading === fileRead)
@@ -285,7 +309,7 @@ export default function ImportCenter() {
   }
 
   return (
-    <Page title="Import Center" description="Review vocabulary from a JSON file or pasted text.">
+    <>
       <Show when={confirmation.receipt()}>
         {(receipt) => (
           <ImportResults
@@ -377,15 +401,7 @@ export default function ImportCenter() {
           <p class={styles.current} id="import-limits">
             {bytes().toLocaleString("en")} / 1,000,000 UTF-8 bytes · Up to 500 rows
           </p>
-          <label class="ui-field">
-            <span class="ui-label">Upload JSON file</span>
-            <input
-              class="ui-input"
-              type="file"
-              accept=".json,application/json"
-              onChange={(event) => void loadFile(event.currentTarget)}
-            />
-          </label>
+          <FileInput load={loadFile} />
           <Show when={!open() && (error() || bytes() > maxBytes)}>
             <p role="alert">{error() || "Use at most 1,000,000 UTF-8 bytes."}</p>
           </Show>
@@ -412,10 +428,6 @@ export default function ImportCenter() {
               Clear
             </button>
           </div>
-        </section>
-        <section class={styles.future} aria-labelledby="import-library">
-          <h2 id="import-library">Library items</h2>
-          <p>Planned for a future release.</p>
         </section>
       </Show>
       <dialog
@@ -553,7 +565,7 @@ export default function ImportCenter() {
           )}
         </Show>
       </dialog>
-    </Page>
+    </>
   );
 }
 

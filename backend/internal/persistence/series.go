@@ -116,11 +116,11 @@ func (s Library) CreateSeries(ctx context.Context, params queries.CreateLibraryS
 		if err := s.claimCoverWithinLimit(ctx, q, params.CoverImageID, media.MaxCoverBytes); err != nil {
 			return err
 		}
-		var err error
-		result.LibrarySeries, err = q.CreateLibrarySeries(ctx, params)
+		rows, err := InsertSeriesRows(ctx, q, []queries.CreateLibrarySeriesParams{params})
 		if err != nil {
-			return missing(err, ErrUnsupportedLanguage)
+			return err
 		}
+		result.LibrarySeries = rows[0]
 		if len(topics) > 0 {
 			if err := replaceSeriesTopics(ctx, q, result.ID, topics); err != nil {
 				return err

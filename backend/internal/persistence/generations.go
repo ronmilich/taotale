@@ -125,11 +125,12 @@ func (s Library) admitSavedGeneration(ctx context.Context, itemID, revisionID, k
 }
 
 func generationReceipt(ctx context.Context, q *queries.Queries, owner, key pgtype.UUID, operation, intent string) (pgtype.UUID, error) {
-	receipt, err := operationReceipt(ctx, q, owner, key, operation, intent)
+	receipt, err := OperationReceipt(ctx, q, owner, key, operation, intent)
 	return receipt.GenerationID, err
 }
 
-func operationReceipt(ctx context.Context, q *queries.Queries, owner, key pgtype.UUID, operation, intent string) (queries.GetOperationReceiptRow, error) {
+// OperationReceipt checks intent and expiry under the caller's owner lock.
+func OperationReceipt(ctx context.Context, q *queries.Queries, owner, key pgtype.UUID, operation, intent string) (queries.GetOperationReceiptRow, error) {
 	receipt, err := q.GetOperationReceipt(ctx, queries.GetOperationReceiptParams{UserID: owner, Operation: operation, Key: key})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return receipt, nil

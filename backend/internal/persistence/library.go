@@ -68,6 +68,11 @@ func (s Library) CreateDraft(ctx context.Context, draft NewItem) (Item, error) {
 }
 
 func (s Library) insertDraft(ctx context.Context, q *queries.Queries, draft NewItem) (queries.LibraryItem, error) {
+	// Initial positions are only for importing newly created parents. An
+	// interactive creation always appends under the existing parent's lock.
+	if draft.Item.SeriesID.Valid || draft.Item.SeriesPosition.Valid {
+		return queries.LibraryItem{}, ErrMembership
+	}
 	if draft.SeriesID.Valid {
 		parents, err := lockParents(ctx, q, draft.SeriesID)
 		if err != nil {
@@ -80,10 +85,11 @@ func (s Library) insertDraft(ctx context.Context, q *queries.Queries, draft NewI
 	if err := s.claimCover(ctx, q, draft.Item.CoverImageID); err != nil {
 		return queries.LibraryItem{}, err
 	}
-	row, err := q.AddItem(ctx, draft.Item)
+	rows, err := InsertDraftRows(ctx, q, []queries.AddItemParams{draft.Item})
 	if err != nil {
-		return row, missing(err, ErrUnsupportedLanguage)
+		return queries.LibraryItem{}, err
 	}
+	row := rows[0]
 	if err := insertItemTopics(ctx, q, row.ID, draft.TopicIDs); err != nil {
 		return row, err
 	}

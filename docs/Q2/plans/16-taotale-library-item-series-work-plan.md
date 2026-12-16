@@ -2,7 +2,7 @@
 
 **Roadmap:** Q2 · Feature 03\
 **Baseline:** 15 December 2026\
-**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md), [M4](../records/series-M4.md), [M5](../records/series-M5.md) and [M6](../records/series-M6.md) complete. M7–M8 remain open.\
+**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md), [M4](../records/series-M4.md), [M5](../records/series-M5.md), [M6](../records/series-M6.md) and [M7](../records/series-M7.md) complete. M8 remains open.\
 **Authority:** [15 — Library Item Series final specification](../specifications/15-taotale-library-item-series.md), existing TaoTale specifications 01–14 where not amended by 15.
 
 ## 1. Delivery strategy
@@ -181,12 +181,12 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M7.1 Implement strict import DTO/decoder matching §17: exactly required `items` and `series` arrays, chapter language inheritance/match, required nonblank title/text, allowed optional fields/defaults, exact decoded Unicode/whitespace, correct length units, reject unknown and wrong type. Enforce 1,000,000 encoded-byte cap before excessive parsing.
-- [ ] M7.2 Resolve existing Topics by normalized global key, deduplicate per entity, create missing custom Topics with ordinary colors/rules, independent associations, limits. Handle concurrent normalized-name creation correctly. No implicit inheritance or overwrite.
-- [ ] M7.3 Implement small transaction-aware import orchestration using ordinary draft and Series creation functions. Create new standalone items and ordered Series (empty allowed), no existing-ID matching, no external TTS/generation/vocabulary write. Backend assigns identities and positions. Whole batch rollback including Topics.
-- [ ] M7.4 Integrate existing idempotency table: same key+intent atomic replay, changed intent conflict, concurrent duplicate suppression, durable counts result committed with content. Confirm expiry/unknown-outcome recovery behavior. No dedicated history table or background worker.
-- [ ] M7.5 Extend actual existing Import page and reusable Vocabulary import controls with Items & Series category, JSON format example, one explicit Import action, pending/validation/success feedback and counts. Preserve input on failure and immutable intent/key on uncertain result; no wizard/mandatory preview. Refresh affected Library/Topics. Existing Vocabulary import unchanged.
-- [ ] M7.6 Test standalone, mixed, multiple languages, empty Series/both arrays empty, malformed/unknown/Unicode/wrong types, invalid fields, boundary bytes, duplicate titles, normalized Topic reuse and new creation, mid-batch fault rollback, same-key concurrent replay/lost response/conflict/expired uncertain, intentional new-key import, draft status and zero paid provider calls. E2E import standalone then associate to existing Series using M5.
+- [x] M7.1 Implement strict import DTO/decoder matching §17: exactly required `items` and `series` arrays, chapter language inheritance/match, required nonblank title/text, allowed optional fields/defaults, exact decoded Unicode/whitespace, correct length units, reject unknown and wrong type. Enforce 1,000,000 encoded-byte cap before excessive parsing.
+- [x] M7.2 Resolve existing Topics by normalized global key, deduplicate per entity, create missing custom Topics with ordinary colors/rules, independent associations, limits. Handle concurrent normalized-name creation correctly. No implicit inheritance or overwrite.
+- [x] M7.3 Implement small transaction-aware import orchestration using ordinary draft and Series creation functions. Create new standalone items and ordered Series (empty allowed), no existing-ID matching, no external TTS/generation/vocabulary write. Backend assigns identities and positions. Whole batch rollback including Topics.
+- [x] M7.4 Integrate existing idempotency table: same key+intent atomic replay, changed intent conflict, concurrent duplicate suppression, durable counts result committed with content. Confirm expiry/unknown-outcome recovery behavior. No dedicated history table or background worker.
+- [x] M7.5 Extend actual existing Import page and reusable Vocabulary import controls with Items & Series category, JSON format example, one explicit Import action, pending/validation/success feedback and counts. Preserve input on failure and immutable intent/key on uncertain result; no wizard/mandatory preview. Refresh affected Library/Topics. Existing Vocabulary import unchanged.
+- [x] M7.6 Test standalone, mixed, multiple languages, empty Series/both arrays empty, malformed/unknown/Unicode/wrong types, invalid fields, boundary bytes, duplicate titles, normalized Topic reuse and new creation, mid-batch fault rollback, same-key concurrent replay/lost response/conflict/expired uncertain, intentional new-key import, draft status and zero paid provider calls. E2E import standalone then associate to existing Series using M5.
 
 **Deliverables:** import API/service/validation/replay, Import page extension, documented sample JSON, tests and counts examples.
 
