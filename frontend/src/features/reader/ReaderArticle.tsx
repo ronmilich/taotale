@@ -41,6 +41,7 @@ import ReaderActions from "./ReaderActions";
 import ReaderToolbar from "./ReaderToolbar";
 import ReaderPlayer, { type Recording, type Seek } from "./ReaderPlayer";
 import ReaderVocabulary from "./ReaderVocabulary";
+import { createSelectionLookup } from "../selectionLookup";
 import { SeriesHeader, SeriesFooter } from "./SeriesNavigation";
 import { formatTime, playbackResumeKey } from "./playback";
 import { readTranscriptSelection, selectionError, type TranscriptSelection } from "./selection";
@@ -105,6 +106,7 @@ export default function ReaderArticle(props: {
   const libraryReturn = useLibraryReturn();
   const library = () => libraryReturn(`/library?languageCode=${props.language}`);
   const [active, setActive] = createSignal(-1);
+  const activeSegments = createSelectionLookup(() => (active() < 0 ? [] : [active()]));
   const [seek, setSeek] = createSignal<Seek>();
   const [selection, setSelection] = createSignal<TranscriptSelection>();
   const [selectionPosition, setSelectionPosition] = createSignal<{
@@ -166,8 +168,8 @@ export default function ReaderArticle(props: {
     yield refresh(vocabulary);
   });
   const reloadVocabulary = () => refreshRequest(vocabulary);
-  const display = createMemo(() => preferences.reader().vocabularyDisplay);
-  const toolbar = () => preferences.reader().toolbar;
+  const display = createMemo(() => preferences.reader.vocabularyDisplay);
+  const toolbar = () => preferences.reader.toolbar;
   let transcript!: HTMLDivElement;
   let paper!: HTMLDivElement;
   let dock: HTMLElement | undefined;
@@ -361,7 +363,7 @@ export default function ReaderArticle(props: {
       options,
     );
     if (props.item) {
-      setVocabularyOpen(preferences.reader().showVocabularyDetails);
+      setVocabularyOpen(preferences.reader.showVocabularyDetails);
       document.addEventListener("selectionchange", updateSelection, options);
       const layout = new ResizeObserver(() => {
         if (selection()) updateSelection();
@@ -538,7 +540,7 @@ export default function ReaderArticle(props: {
                 ) : (
                   <span
                     data-segment-index={run.segmentIndex}
-                    data-active={active() === run.segmentIndex ? "true" : undefined}
+                    data-active={activeSegments[run.segmentIndex] ? "true" : undefined}
                     role={seek() ? "button" : undefined}
                     tabindex={seek() ? 0 : undefined}
                     onClick={(event) => {

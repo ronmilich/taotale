@@ -1,5 +1,13 @@
 import { ChevronLeft, ChevronRight, X } from "@lucide/solid";
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  createStore,
+  onSettled,
+} from "solid-js";
 import {
   ApiError,
   createVocabulary,
@@ -44,7 +52,7 @@ export default function VocabularyWordEditor(props: {
   const [entry, setEntry] = createSignal<VocabularyDetail | undefined>((previous) =>
     typeof props.loaded === "object" ? props.loaded : previous,
   );
-  const [values, setValues] = createSignal<WordValues>(wordValues());
+  const [values, setValues] = createStore(wordValues());
   const [draftStatus, setDraftStatus] = createSignal<VocabularyStatus>("LEARNING");
   const [baseline, setBaseline] = createSignal<{
     values: WordValues;
@@ -55,7 +63,7 @@ export default function VocabularyWordEditor(props: {
   const [duplicate, setDuplicate] = createSignal<string>();
   const [leave, setLeave] = createSignal<() => void>();
   const patch = createMemo(() => {
-    const changes = wordPatch(values(), baseline().values);
+    const changes = wordPatch(values, baseline().values);
     if (draftStatus() !== baseline().status) changes.status = draftStatus();
     return changes;
   });
@@ -109,7 +117,9 @@ export default function VocabularyWordEditor(props: {
 
   function beginEditing(current: VocabularyDetail) {
     const fields = wordValues(current);
-    setValues(fields);
+    setValues((draft) => {
+      Object.assign(draft, fields, { topicIds: [...fields.topicIds] });
+    });
     setDraftStatus(current.status);
     setBaseline({ values: fields, status: current.status });
     setError("");
@@ -163,8 +173,7 @@ export default function VocabularyWordEditor(props: {
   }
 
   async function save(next?: () => void) {
-    const input = values();
-    const invalid = wordError(input, props.language);
+    const invalid = wordError(values, props.language);
     if (invalid) {
       setError(invalid);
       return;
@@ -173,10 +182,11 @@ export default function VocabularyWordEditor(props: {
     if (current && !dirty()) return;
     const changes = patch();
     const languageCode = props.language;
+    const word = values.word.trim();
     const saved = await mutate("save", () =>
       current
         ? patchVocabulary(current.id, changes)
-        : createVocabulary({ ...changes, languageCode, word: input.word.trim() }),
+        : createVocabulary({ ...changes, languageCode, word }),
     );
     if (!saved) return;
     props.changed(`“${saved.word}” saved.`);
@@ -291,7 +301,7 @@ export default function VocabularyWordEditor(props: {
             >
               <WordFields
                 language={props.language}
-                values={values()}
+                values={values}
                 topics={props.topics}
                 disabled={disabled()}
                 searchableTopics
@@ -318,7 +328,11 @@ export default function VocabularyWordEditor(props: {
                     </select>
                   </div>
                 }
-                change={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
+                change={(key, value) =>
+                  setValues((draft) => {
+                    draft[key] = value;
+                  })
+                }
               />
             </form>
           }

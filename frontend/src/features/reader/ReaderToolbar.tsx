@@ -49,7 +49,7 @@ export default function ReaderToolbar(props: {
   dockTop: () => number;
 }) {
   const preferences = usePreferences();
-  const toolbar = () => preferences.reader().toolbar;
+  const toolbar = () => preferences.reader.toolbar;
   const visible = () => toolbar().showVocabulary;
   const sizeIndex = () => readerSizes.indexOf(toolbar().fontSize);
   const id = createUniqueId();

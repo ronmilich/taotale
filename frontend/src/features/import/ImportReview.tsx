@@ -1,5 +1,6 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import type { VocabularyImportPreview } from "../../api/client";
+import { createSelectionLookup } from "../selectionLookup";
 import TopicChoices from "../topics/TopicChoices";
 import { useTopics } from "../topics/TopicsProvider";
 import { readingLabel, topicLimit } from "../vocabulary/words";
@@ -69,6 +70,7 @@ export default function ImportReview(props: {
       .items()
       ?.filter(({ name }) => name.toLowerCase().includes(topicQuery().trim().toLowerCase()));
   const values = createMemo(() => props.entries.map(entryValues));
+  const selected = createSelectionLookup(() => props.selected);
   const visible = createMemo(() => {
     const target = query().trim().toLowerCase();
     return props.preview.rows.filter((row) => {
@@ -88,7 +90,9 @@ export default function ImportReview(props: {
       );
     });
   });
-  const creates = () => props.selected.filter((id) => !props.preview.rows[id]?.duplicate).length;
+  const creates = createMemo(
+    () => props.selected.filter((id) => !props.preview.rows[id]?.duplicate).length,
+  );
   const updates = () => props.selected.length - creates();
   const topicOverflow = () =>
     exceedsTopicLimit(props.preview, props.selected, props.topicIds, props.append);
@@ -191,7 +195,7 @@ export default function ImportReview(props: {
               <For each={visible()} keyed={(row) => row.rowId}>
                 {(row) => {
                   const raw = () => values()[row().rowId];
-                  const checked = () => props.selected.includes(row().rowId);
+                  const checked = () => selected[row().rowId] === true;
                   const invalid = () => !canSelect(row());
                   const duplicate = () => row().duplicate;
                   const description = () =>

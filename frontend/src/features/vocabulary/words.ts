@@ -58,7 +58,7 @@ export function wordPatch(values: WordValues, baseline: WordValues): VocabularyP
     values.topicIds.length !== baseline.topicIds.length ||
     values.topicIds.some((id) => !baseline.topicIds.includes(id))
   ) {
-    patch.topicIds = values.topicIds;
+    patch.topicIds = [...values.topicIds];
   }
   return patch;
 }

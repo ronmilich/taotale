@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createSignal, createStore } from "solid-js";
 import type { VocabularyImportEntry } from "../../api/client";
 import { metadata, readingLabel } from "../vocabulary/words";
 import { entryValues, type ReviewRow } from "./review";
@@ -18,14 +18,9 @@ export default function ReviewEditor(props: {
   save: (entry: VocabularyImportEntry) => void;
   cancel: () => void;
 }) {
-  const initial = () => entryValues(props.raw);
-  const [word, setWord] = createSignal(() => {
-    const value = initial().word;
-    return typeof value === "string" ? value : "";
-  });
-  const [fields, setFields] = createSignal(() => {
-    const values = initial();
-    return Object.fromEntries(
+  const [draft, setDraft] = createStore(() => {
+    const values = entryValues(props.raw);
+    const fields = Object.fromEntries(
       metadata.map(({ name }) => {
         const value = values[name];
         const field: Field =
@@ -35,16 +30,19 @@ export default function ReviewEditor(props: {
         return [name, field];
       }),
     ) as Record<Metadata, Field>;
+    return { word: typeof values.word === "string" ? values.word : "", fields };
   });
   const [submitted, setSubmitted] = createSignal(false);
   function editField(name: Metadata, change: Partial<Field>) {
-    setFields((old) => ({ ...old, [name]: { ...old[name], ...change } }));
+    setDraft((state) => {
+      Object.assign(state.fields[name], change);
+    });
   }
   const submit: JSX.EventHandler<HTMLFormElement, SubmitEvent> = (event) => {
     event.preventDefault();
-    const entry: VocabularyImportEntry = { word: word() };
+    const entry: VocabularyImportEntry = { word: draft.word };
     for (const { name } of metadata) {
-      const field = fields()[name];
+      const field = draft.fields[name];
       if (field.mode === "value") entry[name] = field.text;
       if (field.mode === "clear") entry[name] = null;
     }
@@ -79,9 +77,14 @@ export default function ReviewEditor(props: {
           <span class="ui-label">Word or phrase</span>
           <input
             class="ui-input"
-            value={word()}
+            value={draft.word}
             readonly={Boolean(props.row.duplicate)}
-            onInput={(event) => setWord(event.currentTarget.value)}
+            onInput={(event) => {
+              const word = event.currentTarget.value;
+              setDraft((state) => {
+                state.word = word;
+              });
+            }}
           />
         </label>
         <For each={metadata}>
@@ -94,7 +97,7 @@ export default function ReviewEditor(props: {
                   <span class="ui-label">{title()} action</span>
                   <select
                     class="ui-select"
-                    value={fields()[name].mode}
+                    value={draft.fields[name].mode}
                     onChange={(event) =>
                       editField(name, { mode: event.currentTarget.value as Mode })
                     }
@@ -109,13 +112,13 @@ export default function ReviewEditor(props: {
                     Existing {title().toLowerCase()} <span>{current() ?? "Not set"}</span>
                   </p>
                 </Show>
-                <Show when={fields()[name].mode === "value"}>
+                <Show when={draft.fields[name].mode === "value"}>
                   <label class="ui-field">
                     <span class="ui-label">{title()} value</span>
                     <textarea
                       class="ui-input"
                       rows={2}
-                      value={fields()[name].text}
+                      value={draft.fields[name].text}
                       onInput={(event) => editField(name, { text: event.currentTarget.value })}
                     />
                   </label>

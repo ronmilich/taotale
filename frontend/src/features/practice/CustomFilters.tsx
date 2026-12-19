@@ -3,6 +3,7 @@ import { For, Show, createDeferred, createSignal, createUniqueId, isPending } fr
 import { listItems } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
 import type { Language } from "../../preferences/storage";
+import { createSelectionLookup } from "../selectionLookup";
 import TopicDropdown from "../topics/TopicDropdown";
 import { useTopics } from "../topics/TopicsProvider";
 import { initialFilters, type Filters } from "./setup";
@@ -14,6 +15,7 @@ function LibraryItems(props: {
   change: (ids: string[]) => void;
 }) {
   const id = createUniqueId();
+  const selected = createSelectionLookup(() => props.selected);
   const [page, setPage] = createSignal(() => ({ language: props.language, number: 1 }));
   const resultPage = createDeferred(
     () =>
@@ -55,7 +57,7 @@ function LibraryItems(props: {
                   <label>
                     <input
                       type="checkbox"
-                      checked={props.selected.includes(item.id)}
+                      checked={selected[item.id] === true}
                       onChange={(event) =>
                         props.change(
                           event.currentTarget.checked
@@ -105,10 +107,9 @@ export default function CustomFilters(props: {
   language: Language;
   value: Filters;
   invalid: boolean;
-  change: (filters: Filters) => void;
+  change: (patch: Partial<Filters>) => void;
 }) {
   const topics = useTopics();
-  const update = (patch: Partial<Filters>) => props.change({ ...props.value, ...patch });
   return (
     <section aria-label="Custom filters" class={styles.filters}>
       <div class={styles.row}>
@@ -130,7 +131,9 @@ export default function CustomFilters(props: {
             id="practice-status"
             class="ui-select"
             value={props.value.status}
-            onChange={(event) => update({ status: event.currentTarget.value as Filters["status"] })}
+            onChange={(event) =>
+              props.change({ status: event.currentTarget.value as Filters["status"] })
+            }
           >
             <option value="LEARNING">Learning</option>
             <option value="ACQUIRED">Acquired</option>
@@ -144,12 +147,12 @@ export default function CustomFilters(props: {
               label="Topics"
               topics={topics}
               selected={props.value.topicIds}
-              change={(topicIds) => update({ topicIds })}
+              change={(topicIds) => props.change({ topicIds })}
             />
             <LibraryItems
               language={props.language}
               selected={props.value.libraryItemIds}
-              change={(libraryItemIds) => update({ libraryItemIds })}
+              change={(libraryItemIds) => props.change({ libraryItemIds })}
             />
           </div>
         </div>
@@ -162,7 +165,7 @@ export default function CustomFilters(props: {
             value={props.value.failures}
             aria-invalid={props.invalid ? "true" : "false"}
             aria-describedby="failure-help"
-            onInput={(event) => update({ failures: event.currentTarget.value })}
+            onInput={(event) => props.change({ failures: event.currentTarget.value })}
           />
         </label>
       </div>

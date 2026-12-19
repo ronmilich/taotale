@@ -1,7 +1,15 @@
 import { ArrowRight, CalendarDays, SlidersHorizontal } from "@lucide/solid";
 import { Title } from "@solidjs/meta";
 import { useLocation, useNavigate } from "@solidjs/router";
-import { Show, createDeferred, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
+import {
+  Show,
+  createDeferred,
+  createMemo,
+  createSignal,
+  createStore,
+  onCleanup,
+  onSettled,
+} from "solid-js";
 import {
   ApiError,
   practicePreview,
@@ -49,20 +57,20 @@ export default function Practice() {
     location.query.mode === "custom" ? "CUSTOM" : "DAILY_REVIEW",
   );
   const custom = () => workflow() === "CUSTOM";
-  const [settings, setSettings] = createSignal(() => readSettings(language(), workflow()));
-  function changeSettings(value: Settings) {
-    saveSettings(language(), workflow(), value);
-    setSettings(value);
-  }
-  const [filters, setFilters] = createSignal(() => ({
-    language: language(),
-    workflow: workflow(),
-    value: initialFilters(),
+  const [setup, setSetup] = createStore(() => ({
+    settings: readSettings(language(), workflow()),
+    filters: initialFilters(),
   }));
+  function changeSettings(patch: Partial<Settings>) {
+    setSetup((draft) => {
+      Object.assign(draft.settings, patch);
+      saveSettings(language(), workflow(), draft.settings);
+    });
+  }
   const config = createMemo((): PracticeConfig | undefined => {
-    const base = { languageCode: language(), ...settings() };
+    const base = { languageCode: language(), ...setup.settings };
     if (!custom()) return { ...base, workflow: "DAILY_REVIEW" };
-    const selection = customFilters(filters().value);
+    const selection = customFilters(setup.filters);
     if (selection) return { ...base, workflow: "CUSTOM", filters: selection };
   });
 
@@ -94,10 +102,9 @@ export default function Practice() {
     return () => window.removeEventListener("focus", refreshOnFocus);
   });
 
-  const direction = createMemo(() => settings().direction);
   const summaryInput = createMemo(() => ({
     language: language(),
-    direction: direction(),
+    direction: setup.settings.direction,
     revision: revision(),
   }));
   const summaryResult = createDeferred(
@@ -133,7 +140,9 @@ export default function Practice() {
     if (!daily || !config()) return 0;
     if (custom()) return preview()?.plannedInitialSize ?? 0;
     const available = daily.dueCards + daily.eligibleNewCards;
-    return settings().size === "ALL" ? available : Math.min(available, Number(settings().size));
+    return setup.settings.size === "ALL"
+      ? available
+      : Math.min(available, Number(setup.settings.size));
   };
 
   function enter(session: PracticeSessionSummary) {
@@ -368,12 +377,16 @@ export default function Practice() {
         <Show when={custom()}>
           <CustomFilters
             language={language()}
-            value={filters().value}
+            value={setup.filters}
             invalid={!config()}
-            change={(value) => setFilters((current) => ({ ...current, value }))}
+            change={(patch) =>
+              setSetup((draft) => {
+                Object.assign(draft.filters, patch);
+              })
+            }
           />
         </Show>
-        <SetupOptions settings={settings()} change={changeSettings} />
+        <SetupOptions settings={setup.settings} change={changeSettings} />
         <footer class={styles.row}>
           <div class={styles.hint} role="status">
             <Show when={summary() && (!custom() || preview())}>

@@ -1,4 +1,13 @@
-import { Errored, Loading, Show, createMemo, createSignal, isPending, onSettled } from "solid-js";
+import {
+  Errored,
+  Loading,
+  Show,
+  createMemo,
+  createSignal,
+  createStore,
+  isPending,
+  onSettled,
+} from "solid-js";
 import {
   ApiError,
   createVocabulary,
@@ -21,7 +30,7 @@ export default function CollectVocabulary(props: {
   saved: (word: string) => void;
 }) {
   let dialog!: HTMLDialogElement;
-  const [values, setValues] = createSignal<WordValues>(() => ({
+  const [values, setValues] = createStore<WordValues>(() => ({
     ...wordValues(),
     word: props.word,
   }));
@@ -44,8 +53,7 @@ export default function CollectVocabulary(props: {
   async function save() {
     if (busy() || isPending(entry)) return;
     const existing = entry();
-    const input = values();
-    const invalid = existing ? "" : wordError(input, props.item.languageCode);
+    const invalid = existing ? "" : wordError(values, props.item.languageCode);
     setError(invalid);
     if (invalid) return;
     setBusy(true);
@@ -55,12 +63,13 @@ export default function CollectVocabulary(props: {
         props.saved(existing.word);
       } else {
         const saved = await createVocabulary({
-          ...input,
+          word: values.word,
+          topicIds: [...values.topicIds],
           itemId: props.item.id,
           languageCode: props.item.languageCode,
-          reading: input.reading || null,
-          meaning: input.meaning || null,
-          note: input.note || null,
+          reading: values.reading || null,
+          meaning: values.meaning || null,
+          note: values.note || null,
         });
         props.saved(saved.word);
       }
@@ -132,11 +141,15 @@ export default function CollectVocabulary(props: {
               fallback={
                 <WordFields
                   language={props.item.languageCode}
-                  values={values()}
+                  values={values}
                   topics={props.topics}
                   readonlyWord
                   disabled={busy()}
-                  change={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
+                  change={(key, value) =>
+                    setValues((draft) => {
+                      draft[key] = value;
+                    })
+                  }
                 />
               }
             >

@@ -95,6 +95,9 @@ jobs:
       - working-directory: frontend
         run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
       - working-directory: infra
+        # Both Playwright projects create recordings in this disposable mock installation.
+        env:
+          TTS_MAX_GENERATIONS_PER_HOUR: "240"
         run: |
           printf 'POSTGRES_PASSWORD=%s\nPORT=18080\nTAOTALE_BACKEND_TARGET=mock-runtime\n' "$(openssl rand -hex 24)" > .env
           docker compose up --build --wait --wait-timeout 120

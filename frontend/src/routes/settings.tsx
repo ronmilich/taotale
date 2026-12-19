@@ -86,7 +86,7 @@ export default function Settings() {
               Reader vocabulary display
               <select
                 class="ui-select"
-                value={preferences.reader().vocabularyDisplay}
+                value={preferences.reader.vocabularyDisplay}
                 onChange={(event) => {
                   const display = vocabularyDisplays.find(
                     (option) => option === event.currentTarget.value,
@@ -103,7 +103,7 @@ export default function Settings() {
           <label class={styles.checkbox}>
             <input
               type="checkbox"
-              checked={preferences.reader().showVocabularyDetails}
+              checked={preferences.reader.showVocabularyDetails}
               onChange={(event) =>
                 preferences.changeReader({ showVocabularyDetails: event.currentTarget.checked })
               }

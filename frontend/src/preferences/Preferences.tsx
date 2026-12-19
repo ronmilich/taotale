@@ -3,6 +3,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  createStore,
   onSettled,
   useContext,
   type Accessor,
@@ -43,7 +44,7 @@ interface LocalPreferences {
   changePlaybackSpeed: (speed: PlaybackSpeed) => void;
   speech: (language: Language) => SpeechPreference | undefined;
   changeSpeech: (language: Language, value: SpeechPreference) => void;
-  reader: Accessor<ReaderPreferences>;
+  reader: ReaderPreferences;
   changeReader: (patch: ReaderPatch) => void;
   readerSessionOnly: Accessor<boolean>;
 }
@@ -61,9 +62,9 @@ export function PreferenceProvider(props: ParentProps) {
   const [libraryView, setLibraryView] = createSignal(readPreference("libraryView"));
   const [preferredLanguage, setPreferredLanguage] = createSignal(readPreference("language"));
   const [playbackSpeed, setPlaybackSpeed] = createSignal(readPreference("playbackSpeed"));
-  const [reader, setReader] = createSignal(readReaderPreferences());
+  const [reader, setReader] = createStore(readReaderPreferences());
   const [readerSessionOnly, setReaderSessionOnly] = createSignal(false);
-  const [speech, setSpeech] = createSignal({
+  const [speech, setSpeech] = createStore({
     "zh-CN": readSpeechPreference("zh-CN"),
     "ko-KR": readSpeechPreference("ko-KR"),
   });
@@ -125,27 +126,44 @@ export function PreferenceProvider(props: ParentProps) {
       setPlaybackSpeed(speed);
       savePreference("playbackSpeed", speed);
     },
-    speech: (code) => speech()[code],
+    speech: (code) => speech[code],
     changeSpeech(code, value) {
-      setSpeech((previous) => ({ ...previous, [code]: value }));
+      setSpeech((draft) => {
+        draft[code] = value;
+      });
       saveSpeechPreference(code, value);
     },
     reader,
     readerSessionOnly,
     changeReader(patch) {
       let changed = false;
-      setReader((previous) => {
-        const toolbar = patch.toolbar
-          ? normalizeToolbar({ ...previous.toolbar, ...patch.toolbar })
-          : previous.toolbar;
-        const next = { ...previous, ...patch, toolbar };
-        changed =
-          next.vocabularyDisplay !== previous.vocabularyDisplay ||
-          next.showVocabularyDetails !== previous.showVocabularyDetails ||
-          (Object.keys(toolbar) as (keyof typeof toolbar)[]).some(
-            (key) => toolbar[key] !== previous.toolbar[key],
-          );
-        return changed ? next : previous;
+      setReader((draft) => {
+        const { toolbar, ...settings } = patch;
+        if (
+          settings.vocabularyDisplay !== undefined &&
+          settings.vocabularyDisplay !== draft.vocabularyDisplay
+        ) {
+          draft.vocabularyDisplay = settings.vocabularyDisplay;
+          changed = true;
+        }
+        if (
+          settings.showVocabularyDetails !== undefined &&
+          settings.showVocabularyDetails !== draft.showVocabularyDetails
+        ) {
+          draft.showVocabularyDetails = settings.showVocabularyDetails;
+          changed = true;
+        }
+        if (toolbar) {
+          const next = normalizeToolbar({ ...draft.toolbar, ...toolbar });
+          if (
+            (Object.keys(next) as (keyof typeof next)[]).some(
+              (key) => next[key] !== draft.toolbar[key],
+            )
+          ) {
+            Object.assign(draft.toolbar, next);
+            changed = true;
+          }
+        }
       });
       if (changed && !saveReaderPreferences(patch)) setReaderSessionOnly(true);
     },

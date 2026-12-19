@@ -1,5 +1,5 @@
 import { fireEvent, render } from "@solidjs/testing-library";
-import { createSignal, flush } from "solid-js";
+import { createEffect, createSignal, flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { PreferenceProvider, usePreferences } from "./Preferences";
 import {
@@ -129,8 +129,8 @@ it("keeps preferences usable in memory when browser storage is blocked", () => {
           preferences.changeSpeech("ko-KR", { voiceId: "ko-KR-mock", speakingRate: 1.25 });
         }}
       >
-        {preferences.playbackSpeed()} {String(preferences.reader().showVocabularyDetails)}{" "}
-        {preferences.reader().vocabularyDisplay} {preferences.speech("ko-KR")?.speakingRate}
+        {preferences.playbackSpeed()} {String(preferences.reader.showVocabularyDetails)}{" "}
+        {preferences.reader.vocabularyDisplay} {preferences.speech("ko-KR")?.speakingRate}
       </button>
     );
   }
@@ -142,6 +142,46 @@ it("keeps preferences usable in memory when browser storage is blocked", () => {
   fireEvent.click(view.getByRole("button"));
   flush();
   expect(view.getByRole("button")).toHaveTextContent("1.5 true learning 1.25");
+});
+
+it("isolates toolbar and language edits and merges same-turn preference changes", () => {
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  const unrelated = vi.fn();
+  function Settings() {
+    const preferences = usePreferences();
+    createEffect(
+      () => {
+        unrelated();
+        return [preferences.reader.toolbar.showVocabulary, preferences.speech("ko-KR")];
+      },
+      () => {},
+    );
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          preferences.changeReader({ toolbar: { fontSize: 28 } });
+          preferences.changeReader({ toolbar: { fontWeight: 700 } });
+          preferences.changeSpeech("zh-CN", { voiceId: "zh", speakingRate: 1.25 });
+        }}
+      >
+        {preferences.reader.toolbar.fontSize} {preferences.reader.toolbar.fontWeight}{" "}
+        {preferences.speech("zh-CN")?.voiceId}
+      </button>
+    );
+  }
+  const view = render(() => (
+    <PreferenceProvider>
+      <Settings />
+    </PreferenceProvider>
+  ));
+  flush();
+  expect(unrelated).toHaveBeenCalledTimes(1);
+  fireEvent.click(view.getByRole("button"));
+  flush();
+  expect(view.getByRole("button")).toHaveTextContent("28 700 zh");
+  expect(readReaderPreferences().toolbar).toMatchObject({ fontSize: 28, fontWeight: 700 });
+  expect(unrelated).toHaveBeenCalledTimes(1);
 });
 
 it("applies and saves a theme without remounting a stateful child", () => {

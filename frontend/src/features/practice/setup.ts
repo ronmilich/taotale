@@ -56,8 +56,9 @@ export type Filters = ReturnType<typeof initialFilters>;
 export function customFilters(input: Filters): PracticeFilters | undefined {
   const { status, topicIds, libraryItemIds, failures } = input;
   const result: PracticeFilters = { status };
-  if (topicIds.length) result.topicIds = topicIds;
-  if (libraryItemIds.length) result.libraryItemIds = libraryItemIds;
+  // A retry must submit the same IDs even if the user has since edited the filters.
+  if (topicIds.length) result.topicIds = [...topicIds];
+  if (libraryItemIds.length) result.libraryItemIds = [...libraryItemIds];
   if (failures !== "") {
     const minimum = Number(failures);
     if (!/^\d+$/.test(failures) || !Number.isSafeInteger(minimum) || minimum < 1) return;
