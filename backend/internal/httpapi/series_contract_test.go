@@ -23,7 +23,12 @@ func TestSeriesContract(t *testing.T) {
 	}{
 		{"LibraryImport", `{"items":[],"series":[{"title":"茶","languageCode":"zh-CN","items":[{"title":"一","text":" 字 "}]}]}`, true},
 		{"LibraryImport", `{"items":[],"series":[]}`, true},
-		{"LibraryImport", `{"items":[]}`, false},
+		{"LibraryImport", `{}`, true},
+		{"LibraryImport", `{"items":[]}`, true},
+		{"LibraryImport", `{"series":[]}`, true},
+		{"LibraryImport", `{"items":null,"series":null}`, true},
+		{"LibraryImport", `{"series":[{"title":"A","languageCode":"ko-KR"}]}`, false},
+		{"LibraryImport", `{"series":[{"title":"A","languageCode":"ko-KR","items":null}]}`, false},
 		{"LibraryImport", `{"items":[],"series":[],"version":1}`, false},
 		{"LibraryImport", `{"items":[{"title":"A","text":"A"}],"series":[]}`, false},
 		{"LibraryImport", `{"items":[],"series":[{"title":"A","languageCode":"ko-KR","items":[{"title":"B","text":"B","position":1}]}]}`, false},
