@@ -34,7 +34,8 @@ source_db=$(fresh_postgres --network "$test_network" --network-alias postgres)
 wait_postgres "$source_db"
 docker run --rm --network "$test_network" --tmpfs /fault-volume:rw,size=1m -e TAOTALE_TEST_FULL_MEDIA_ROOT=/fault-volume -v "$root/backend:/src:ro" -w /src \
     -e 'TAOTALE_TEST_DATABASE_URL=postgres://postgres@postgres/taotale_test?sslmode=disable' \
-    golang:1.27.4 sh -ec 'go test -count=1 -v ./internal/persistence -run "^Test(PostgresMigrateAndSeed|PracticeMigrationPostgres)$"
+    golang:1.27.5 sh -ec 'go test -count=1 -v ./internal/persistence -run "^Test(PostgresMigrateAndSeed|PracticeMigrationPostgres|SeriesMigrationPostgres)$"
+                          go test -count=1 -v ./internal/httpapi -run "^TestSeries.*Postgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestLibraryPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestCover(Postgres|UploadFullDisk)$"
                           go test -count=1 -v ./internal/httpapi -run "^TestGenerationPostgres$"
@@ -52,12 +53,15 @@ docker run --rm --network "$test_network" --tmpfs /fault-volume:rw,size=1m -e TA
                           go test -count=1 -v ./internal/httpapi -run "^TestPreviewAudioPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestWorkingRevisionPostgres$"
                           go test -count=1 -v ./internal/httpapi -run "^TestVocabularyMatchingPostgres$"
-                          go test -count=1 -v ./internal/generation -run "^Test(Worker|MediaMaintenance)Postgres$"'
+                          go test -count=1 -v ./internal/generation -run "^Test(Worker|MediaMaintenance)Postgres$"
+                          go test -count=1 -v ./internal/httpapi -run "^TestLibraryImportPostgres$"'
 
 docker exec -i "$source_db" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d taotale_test \
     < "$root/testdata/q2/vocabulary-baseline.sql"
 docker exec -i "$source_db" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d taotale_test \
     < "$root/testdata/q2/practice-schema.sql"
+docker exec -i "$source_db" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d taotale_test \
+    < "$root/testdata/q2/library-series.sql"
 
 restored_db=$(fresh_postgres --network none)
 wait_postgres "$restored_db"

@@ -1,5 +1,7 @@
 # 10 — TaoTale API contract and compatibility
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Use the [OpenAPI contract](../../backend/api/openapi.yaml) for unified Library reads, Series operations, item membership and reading status, and idempotent Library import (§20).
+
 The canonical OpenAPI 3.1 contract defines the shipped API. The inventory below describes the MVP operations. [Canonical OpenAPI](../../backend/api/openapi.yaml)
 
 **Authority:** [01 — Overview](01-taotale-overview-and-features.md), [04 — Go backend](04-taotale-backend.md), [05 — PostgreSQL/sqlc schema](05-taotale-database.md), [06 — Alignment](06-taotale-segmentation-and-audio.md) and [09 — UI states](09-taotale-ui-states.md).

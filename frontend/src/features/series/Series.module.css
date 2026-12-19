@@ -1,0 +1,236 @@
+.page {
+  display: grid;
+  gap: var(--space-16);
+  margin-inline: auto;
+  max-width: 940px;
+  overflow-wrap: anywhere;
+  container: series / inline-size;
+}
+.stack,
+.fields,
+.choices {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.stack {
+  align-content: start;
+}
+.fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: var(--space-16);
+}
+.fields label {
+  min-width: 0;
+}
+.bar,
+.actions,
+.info,
+.end,
+.progress,
+.selection,
+.choice,
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.bar,
+.progress {
+  justify-content: space-between;
+}
+.end {
+  justify-content: flex-end;
+}
+.overview,
+.list,
+.skeleton {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.skeleton {
+  min-height: 180px;
+  padding: var(--space-24);
+}
+.overview {
+  display: grid;
+  grid-template-columns: clamp(100px, 22%, 180px) minmax(0, 1fr);
+  gap: var(--space-24);
+  padding: var(--space-24);
+}
+.book {
+  --library-card-cover-height: 100%;
+  aspect-ratio: 3/4;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.overview h1 {
+  line-height: 1.16;
+}
+.description {
+  white-space: pre-wrap;
+}
+.hint,
+.description,
+.info,
+.choice small {
+  color: var(--color-text-muted);
+}
+.hint,
+.info,
+.choice small,
+.progress span {
+  font-size: 0.875rem;
+}
+.notice {
+  min-height: 1lh;
+  color: var(--color-text);
+}
+.error:empty,
+.info:empty {
+  display: none;
+}
+.progress .stack {
+  flex: 1 1 170px;
+  gap: var(--space-4);
+}
+.progress progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--color-primary);
+}
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.row {
+  position: relative;
+  padding: var(--space-12) var(--space-16);
+  gap: var(--space-8);
+}
+.row + .row {
+  border-top: 1px solid var(--color-border);
+}
+.chapter {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.chapter a {
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--color-text);
+}
+.chapter a:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+.chapter .info {
+  margin-top: var(--space-4);
+}
+.row > .actions {
+  margin-inline-start: auto;
+  gap: var(--space-4);
+}
+.handle {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  min-width: 44px;
+  min-height: 44px;
+}
+.row[data-picked] {
+  background: var(--color-primary-soft);
+}
+.row[data-picked] .handle {
+  cursor: grabbing;
+  color: var(--color-primary);
+}
+.row[data-drop] {
+  background: var(--color-surface-soft);
+}
+.row[data-drop="before"] {
+  box-shadow: inset 0 3px var(--color-primary);
+}
+.row[data-drop="after"] {
+  box-shadow: inset 0 -3px var(--color-primary);
+}
+.row[data-drop] .chapter {
+  translate: 0 3px;
+}
+.row[data-drop="after"] .chapter {
+  translate: 0 -3px;
+}
+.dialog {
+  width: 540px;
+  overflow-wrap: anywhere;
+}
+.dialog > .stack {
+  gap: var(--space-16);
+}
+.extras {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-16);
+}
+.error {
+  color: var(--color-danger);
+  overflow-wrap: anywhere;
+}
+.choices,
+.selection {
+  max-height: min(40vh, 380px);
+  overflow: auto;
+  gap: var(--space-4);
+}
+.selection {
+  max-height: 16vh;
+}
+.selection button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.choice {
+  min-height: 44px;
+  padding: var(--space-8);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.choice:hover {
+  background: var(--color-surface-soft);
+}
+.choice:has(:checked) {
+  background: var(--color-primary-soft);
+}
+.choice input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary);
+}
+.choice small {
+  margin-inline-start: auto;
+}
+@container series (max-width:550px) {
+  .overview {
+    grid-template-columns: 1fr;
+    padding: var(--space-16);
+    gap: var(--space-12);
+  }
+  .book {
+    width: 88px;
+  }
+  .row {
+    padding: var(--space-8);
+  }
+}
+@media (max-width: 540px) {
+  .extras {
+    grid-template-columns: 1fr;
+  }
+}

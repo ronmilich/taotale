@@ -12,6 +12,8 @@ export function readFilters(query: URLSearchParams) {
   const text = trimSearch(single(query, "q"));
   if (text) result.set("q", text);
   for (const [key, options] of [
+    ["type", ["items", "series"]],
+    ["readingStatus", ["new", "in_progress", "completed"]],
     ["status", statuses],
     ["difficulty", difficulties],
     ["sort", sorts],

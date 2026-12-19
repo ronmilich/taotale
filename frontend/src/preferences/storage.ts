@@ -11,10 +11,32 @@ export const playbackSpeeds = ["0.75", "1", "1.25", "1.5"] as const;
 export type PlaybackSpeed = (typeof playbackSpeeds)[number];
 export const vocabularyDisplays = ["both", "learning", "acquired"] as const;
 export type VocabularyDisplay = (typeof vocabularyDisplays)[number];
+export const readerSizes = [16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36] as const;
+export const readerFaces = ["serif", "sans"] as const;
+export const readerWeights = [400, 700] as const;
+export const readerSpacing = [1.5, 1.8, 2.1] as const;
+export const defaultTypography = {
+  fontSize: 22,
+  fontFamily: "serif",
+  fontWeight: 400,
+  lineHeight: 1.8,
+} as const;
+
+export type ReaderToolbarPreferences = {
+  version: 1;
+  fontSize: (typeof readerSizes)[number];
+  fontFamily: (typeof readerFaces)[number];
+  fontWeight: (typeof readerWeights)[number];
+  lineHeight: (typeof readerSpacing)[number];
+  showVocabulary: boolean;
+};
+export type ToolbarPatch = Partial<Omit<ReaderToolbarPreferences, "version">>;
 export type ReaderPreferences = {
   vocabularyDisplay: VocabularyDisplay;
   showVocabularyDetails: boolean;
+  toolbar: ReaderToolbarPreferences;
 };
+export type ReaderPatch = Partial<Omit<ReaderPreferences, "toolbar">> & { toolbar?: ToolbarPatch };
 type Preferences = {
   theme: Theme;
   language: Language;
@@ -78,24 +100,63 @@ export function saveSpeechPreference(language: Language, value: SpeechPreference
   }
 }
 
-export function readReaderPreferences(): ReaderPreferences {
+const readerKey = prefix + "reader";
+
+function record(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function readerRecord() {
+  const raw = window.localStorage.getItem(readerKey);
   try {
-    const value = JSON.parse(window.localStorage.getItem(prefix + "reader") ?? "null");
-    return {
-      vocabularyDisplay:
-        vocabularyDisplays.find((option) => option === value?.vocabularyDisplay) ?? "both",
-      showVocabularyDetails: value?.showVocabularyDetails === true,
-    };
+    return raw ? record(JSON.parse(raw)) : {};
   } catch {
-    return { vocabularyDisplay: "both", showVocabularyDetails: false };
+    return {};
   }
 }
 
-export function saveReaderPreferences(value: ReaderPreferences) {
+export function normalizeToolbar(value: Record<string, unknown>): ReaderToolbarPreferences {
+  return {
+    version: 1,
+    fontSize: readerSizes.find((v) => v === value.fontSize) ?? defaultTypography.fontSize,
+    fontFamily: readerFaces.find((v) => v === value.fontFamily) ?? defaultTypography.fontFamily,
+    fontWeight: readerWeights.find((v) => v === value.fontWeight) ?? defaultTypography.fontWeight,
+    lineHeight: readerSpacing.find((v) => v === value.lineHeight) ?? defaultTypography.lineHeight,
+    showVocabulary: value.showVocabulary !== false,
+  };
+}
+
+export function readReaderPreferences(): ReaderPreferences {
+  let value: Record<string, unknown> = {};
   try {
-    window.localStorage.setItem(prefix + "reader", JSON.stringify(value));
+    value = readerRecord();
   } catch {
-    // The panel still uses the selected display in memory.
+    // Report inaccessible storage only once the user tries to save.
+  }
+  const toolbar = record(value.toolbar);
+  return {
+    vocabularyDisplay: vocabularyDisplays.find((v) => v === value.vocabularyDisplay) ?? "both",
+    showVocabularyDetails: value.showVocabularyDetails === true,
+    toolbar: normalizeToolbar(toolbar.version === 1 ? toolbar : {}),
+  };
+}
+
+export function saveReaderPreferences(patch: ReaderPatch): boolean {
+  try {
+    const current = readerRecord();
+    const toolbar = record(current.toolbar);
+    if (typeof toolbar.version === "number" && toolbar.version > 1) return false;
+    const next = { ...current, ...patch };
+    if (patch.toolbar) {
+      const existing = toolbar.version === 1 ? toolbar : {};
+      next.toolbar = { ...existing, ...normalizeToolbar({ ...existing, ...patch.toolbar }) };
+    }
+    window.localStorage.setItem(readerKey, JSON.stringify(next));
+    return true;
+  } catch {
+    return false;
   }
 }
 

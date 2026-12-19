@@ -113,7 +113,7 @@ func (q *Queries) LockImportSyncWorker(ctx context.Context) (bool, error) {
 }
 
 const lockNextImportSyncItem = `-- name: LockNextImportSyncItem :one
-SELECT id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id FROM public.library_items
+SELECT id, user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at, created_at, updated_at, active_audio_asset_id, cover_image_id, series_id, series_position, reading_status FROM public.library_items
 WHERE user_id = $1 AND language_code = $2
     AND published_at <= $3
     AND ($4::uuid IS NULL OR id > $4)
@@ -153,6 +153,9 @@ func (q *Queries) LockNextImportSyncItem(ctx context.Context, arg LockNextImport
 		&i.UpdatedAt,
 		&i.ActiveAudioAssetID,
 		&i.CoverImageID,
+		&i.SeriesID,
+		&i.SeriesPosition,
+		&i.ReadingStatus,
 	)
 	return i, err
 }

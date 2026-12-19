@@ -4,7 +4,7 @@ import styles from "./Practice.module.css";
 
 export default function SetupOptions(props: {
   settings: Settings;
-  change: (next: Settings) => void;
+  change: (patch: Partial<Settings>) => void;
 }) {
   return (
     <>
@@ -18,7 +18,7 @@ export default function SetupOptions(props: {
                   type="radio"
                   name="direction"
                   checked={props.settings.direction === direction.value}
-                  onChange={() => props.change({ ...props.settings, direction: direction.value })}
+                  onChange={() => props.change({ direction: direction.value })}
                 />
                 <span>
                   {direction.label}
@@ -39,7 +39,7 @@ export default function SetupOptions(props: {
                   type="radio"
                   name="size"
                   checked={props.settings.size === size}
-                  onChange={() => props.change({ ...props.settings, size })}
+                  onChange={() => props.change({ size })}
                 />
                 {size === "ALL" ? "All" : size}
               </label>

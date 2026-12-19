@@ -84,8 +84,8 @@ func newImportSyncFixture(t *testing.T, admin *pgxpool.Pool, schema persistence.
 
 func (f importSyncFixture) item(t *testing.T, id, language, text string, published bool) {
 	t.Helper()
-	_, err := f.pool.Exec(t.Context(), `INSERT INTO library_items (id,user_id,language_code,source_text,published_at)
-		SELECT $1,id,$2,$3,CASE WHEN $4::boolean THEN clock_timestamp() END FROM users WHERE singleton`,
+	_, err := f.pool.Exec(t.Context(), `INSERT INTO library_items (id,user_id,language_code,source_text,published_at,reading_status)
+		SELECT $1,id,$2,$3,CASE WHEN $4::boolean THEN clock_timestamp() END,CASE WHEN $4 THEN 'new' END FROM users WHERE singleton`,
 		id, language, text, published)
 	if err != nil {
 		t.Fatal(err)

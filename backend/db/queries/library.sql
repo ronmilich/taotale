@@ -1,9 +1,11 @@
--- name: AddItem :one
+-- name: AddItem :batchone
 INSERT INTO public.library_items (
-    user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, cover_image_id
+    user_id, language_code, title, source_text, description, notes, difficulty, is_favorite, voice_id, speaking_rate, cover_image_id,
+    series_id, series_position
 )
 SELECT u.id, l.code, sqlc.narg(title), sqlc.arg(source_text), sqlc.narg(description), sqlc.narg(notes),
-       sqlc.narg(difficulty), sqlc.arg(is_favorite), sqlc.narg(voice_id), sqlc.narg(speaking_rate), sqlc.narg(cover_image_id)
+       sqlc.narg(difficulty), sqlc.arg(is_favorite), sqlc.narg(voice_id), sqlc.narg(speaking_rate), sqlc.narg(cover_image_id),
+       sqlc.narg(series_id), sqlc.narg(series_position)
 FROM public.users u CROSS JOIN public.learning_languages l
 WHERE u.singleton AND l.enabled AND l.code = sqlc.arg(language_code)
 RETURNING *;
@@ -40,6 +42,7 @@ WHERE library_items.id = $1 AND user_id = (SELECT u.id FROM public.users u WHERE
 -- name: PageItems :many
 SELECT * FROM public.library_items
 WHERE user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+  AND (NOT sqlc.arg(standalone_only)::boolean OR series_id IS NULL)
   AND language_code = sqlc.arg(language_code)
   AND (sqlc.arg(title_pattern)::text = '' OR title ILIKE sqlc.arg(title_pattern))
   AND (sqlc.arg(status)::text = 'all' OR (published_at IS NOT NULL) = (sqlc.arg(status) = 'published'))
@@ -61,6 +64,7 @@ LIMIT sqlc.arg(page_size)::int OFFSET sqlc.arg(page_offset)::bigint;
 -- name: CountItems :one
 SELECT count(*) FROM public.library_items
 WHERE user_id = (SELECT u.id FROM public.users u WHERE u.singleton)
+  AND (NOT sqlc.arg(standalone_only)::boolean OR series_id IS NULL)
   AND language_code = sqlc.arg(language_code)
   AND (sqlc.arg(title_pattern)::text = '' OR title ILIKE sqlc.arg(title_pattern))
   AND (sqlc.arg(status)::text = 'all' OR (published_at IS NOT NULL) = (sqlc.arg(status) = 'published'))

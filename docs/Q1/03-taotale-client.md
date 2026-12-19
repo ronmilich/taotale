@@ -1,5 +1,7 @@
 # 03 — TaoTale client architecture
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Use the unified Library page, `/series/:seriesId`, the ordinary Editor and Reader, and the Items & Series category of `/import`. The Reader keeps a mounted navigation snapshot (§§7–10, 20).
+
 **Status:** Approved simple frontend direction, revised **25 November 2026**. **Authority:** [01 — Product](01-taotale-overview-and-features.md), [02 — Decisions](02-taotale-decision-register.md), [08 — Iris design](08-taotale-design-system.md), [09 — UI states](09-taotale-ui-states.md).
 
 ## 1. Goal and architecture

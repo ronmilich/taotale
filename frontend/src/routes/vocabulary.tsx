@@ -11,6 +11,7 @@ import {
   createMemo,
   createOptimistic,
   createSignal,
+  createStore,
   isPending,
   onCleanup,
   refresh,
@@ -102,23 +103,23 @@ export default function Vocabulary() {
     return result?.languageCode === language() ? result : undefined;
   };
   const loading = () => isPending(words);
-  const [tableState, setTableState] = createSignal<{
+  const [tableState, setTableState] = createStore<{
     address: string;
     selection: string[];
     error: string;
   }>(() => ({ address: address(), selection: [], error: "" }));
-  const [editorState, setEditorState] = createSignal<{
+  const [editorState, setEditorState] = createStore<{
     language?: Language;
     detail?: { language: Language; id?: string };
     message: string;
-  }>(() => ({ language: language(), message: "" }));
+  }>(() => ({ language: language(), detail: undefined, message: "" }), { message: "" });
   const [editorSaving, setEditorSaving] = createSignal(false);
   const [pendingBulk, setPendingBulk] = createOptimistic<VocabularyBulk>();
   const busy = () => editorSaving() || Boolean(pendingBulk());
   const currentBulk = () =>
     pendingBulk()?.languageCode === language() ? pendingBulk() : undefined;
   const activeDetail = () => {
-    const detail = editorState().detail;
+    const detail = editorState.detail;
     return detail?.language === language() ? detail : undefined;
   };
   let panelGuard: PanelGuard | undefined;
@@ -183,11 +184,20 @@ export default function Vocabulary() {
     const result = detailResult();
     return result?.id === activeDetail()?.id ? result?.entry : undefined;
   };
-  const selected = createMemo(() =>
-    tableState().selection.filter((id) => confirmedPage()?.items.some((word) => word.id === id)),
-  );
+  const selected = createMemo(() => {
+    if (!tableState.selection.length) return [];
+    const pageIds = new Set(confirmedPage()?.items.map((word) => word.id));
+    return tableState.selection.filter((id) => pageIds.has(id));
+  });
   const setSelection = (selection: string[]) => {
-    setTableState((current) => ({ ...current, selection }));
+    setTableState((state) => {
+      state.selection = selection;
+    });
+  };
+  const setTableError = (error: string) => {
+    setTableState((state) => {
+      state.error = error;
+    });
   };
   const maxPage = (result: VocabularyPage) =>
     Math.max(1, Math.ceil(result.total / result.pageSize));
@@ -270,7 +280,10 @@ export default function Vocabulary() {
 
   function open(id?: string) {
     const code = language();
-    if (code) setEditorState((current) => ({ ...current, detail: { language: code, id } }));
+    if (code)
+      setEditorState((state) => {
+        state.detail = { language: code, id };
+      });
   }
 
   function requestOpen(id?: string) {
@@ -284,7 +297,9 @@ export default function Vocabulary() {
   }
 
   function close() {
-    setEditorState((current) => ({ ...current, detail: undefined }));
+    setEditorState((state) => {
+      state.detail = undefined;
+    });
     queueMicrotask(() => {
       const target =
         panelOpener?.isConnected && panelOpener !== document.body ? panelOpener : addButton;
@@ -328,10 +343,7 @@ export default function Vocabulary() {
       open(word.id);
     } catch {
       if (from === address() && active === activeDetail())
-        setTableState((current) => ({
-          ...current,
-          error: "Could not load the adjacent word. Try again.",
-        }));
+        setTableError("Could not load the adjacent word. Try again.");
     } finally {
       setStepping(false);
     }
@@ -340,7 +352,9 @@ export default function Vocabulary() {
   function changed(code: Language, text: string) {
     broadcast(code);
     if (code !== language()) return;
-    setEditorState((current) => ({ ...current, message: text }));
+    setEditorState((state) => {
+      state.message = text;
+    });
     reload();
   }
 
@@ -352,10 +366,7 @@ export default function Vocabulary() {
       affected = result.affected;
     } catch {
       if (from === address()) {
-        setTableState((current) => ({
-          ...current,
-          error: "Could not confirm the changes. The table shows the last confirmed status.",
-        }));
+        setTableError("Could not confirm the changes. The table shows the last confirmed status.");
       }
       return;
     }
@@ -371,10 +382,11 @@ export default function Vocabulary() {
     broadcast(input.languageCode);
     if (input.languageCode !== language()) return;
     const label = `${affected} ${affected === 1 ? "word" : "words"}`;
-    setEditorState((current) => ({
-      ...current,
-      message: input.status ? `${label} marked ${statusLabel[input.status]}.` : `${label} deleted.`,
-    }));
+    setEditorState((state) => {
+      state.message = input.status
+        ? `${label} marked ${statusLabel[input.status]}.`
+        : `${label} deleted.`;
+    });
     if (from === address()) setSelection([]);
   });
 
@@ -407,9 +419,11 @@ export default function Vocabulary() {
       )
     )
       return;
-    setTableState((current) => ({ ...current, error: "" }));
-    setEditorState((current) => ({ ...current, message: "" }));
-    void saveBulk({ action: operation, status, ids, languageCode: code }, tableState().address);
+    setTableError("");
+    setEditorState((state) => {
+      state.message = "";
+    });
+    void saveBulk({ action: operation, status, ids, languageCode: code }, tableState.address);
   }
 
   const failure = (message: string, retry: () => void) => (
@@ -504,12 +518,12 @@ export default function Vocabulary() {
                 changeFilters(new URLSearchParams());
               }}
             />
-            <Show when={editorState().message}>
-              <p role="status">{editorState().message}</p>
+            <Show when={editorState.message}>
+              <p role="status">{editorState.message}</p>
             </Show>
-            <Show when={tableState().error}>
+            <Show when={tableState.error}>
               <p role="alert" class={styles.error}>
-                {tableState().error}
+                {tableState.error}
               </p>
             </Show>
             <div class={styles.workspace} data-detail={activeDetail() ? "true" : undefined}>

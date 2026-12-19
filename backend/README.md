@@ -2,6 +2,19 @@
 
 The Go/Gin service and PostgreSQL run in Docker Compose. The API publishes to `127.0.0.1`. The API reaches PostgreSQL as `db:5432` on the Compose network. Use `docker compose exec db psql -U taotale -d taotale` for local SQL access.
 
+## Library Item Series
+
+Use the [OpenAPI schemas](api/openapi.yaml) under `/api/v1`. `GET /library?languageCode=zh-CN` returns the combined, paged Library. `GET /items` retains its item-only response and supports `standaloneOnly=true` for association.
+
+| Resource | Operations |
+| --- | --- |
+| `/series`, `/series/{seriesId}` | GET collection or detail, POST to create, PATCH metadata or DELETE with the expected version. Deletion preserves all items. |
+| `/series/{seriesId}/favorite`, `/series/{seriesId}/items`, `/series/{seriesId}/order` | PUT Favorite, POST ordered append, PUT complete permutation. |
+| `/items/{itemId}/series`, `/items/{itemId}/reading-status` | PUT expected membership and versions to move or detach. PUT manual status or an automatic transition tied to the active asset. |
+| `/import/library` | POST one UTF-8 JSON object, at most 1,000,000 bytes, with a UUID `Idempotency-Key`. The exact bytes replay the original counts for 24 hours. |
+
+Migrations 0015 and 0016 run forward at startup. See the [upgrade and paired restore rehearsal](../docs/Q2/records/series-M8.md) before changing a populated installation.
+
 ## Run locally
 
 From [infra](../infra), copy `.env.example` to the gitignored `.env` on first setup. Set `POSTGRES_PASSWORD` to a generated local password before starting PostgreSQL. Keep that value for subsequent starts with the same database volume. PostgreSQL reads it when it initializes a fresh volume. Set `PORT` to choose the API's host port (default 8080).

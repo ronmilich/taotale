@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Item, ItemPage } from "../src/api/client";
+import type { Item, LibraryPage } from "../src/api/client";
 
 test("lists seeded drafts using one list request per page and clamps an out-of-range page", async ({
   page,
@@ -19,33 +19,35 @@ test("lists seeded drafts using one list request per page and clamps an out-of-r
   const calls: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.pathname.startsWith("/api/v1/items")) calls.push(url.pathname + url.search);
+    if (url.pathname === "/api/v1/library" || url.pathname.startsWith("/api/v1/items"))
+      calls.push(url.pathname + url.search);
   });
-  const read = page.waitForResponse((response) => response.url().includes("/api/v1/items?"));
+  const read = page.waitForResponse((response) => response.url().includes("/api/v1/library?"));
   await page.goto("/library?languageCode=ko-KR&page=1");
-  const first = (await (await read).json()) as ItemPage;
+  const first = (await (await read).json()) as LibraryPage;
+  const cards = first.entries.map((entry) => (entry.kind === "item" ? entry.item : entry.series));
   expect(first.total).toBeGreaterThanOrEqual(10);
-  expect(first.items.every((item) => item.languageCode === "ko-KR")).toBe(true);
+  expect(cards.every((item) => item.languageCode === "ko-KR")).toBe(true);
   const articles = page.getByRole("article");
   await expect(articles).toHaveCount(8);
   await expect(page.getByLabel("Reading language")).toHaveValue("ko-KR");
   await expect(articles.first().getByRole("heading")).toHaveText(
-    first.items[0].title || "Untitled draft",
+    cards[0].title || "Untitled draft",
   );
-  const draft = first.items.find((item) => item.status === "draft");
+  const draft = cards.find((item) => "status" in item && item.status === "draft");
   expect(draft).toBeDefined();
   const draftTitle = page
     .getByRole("heading", { level: 2 })
     .locator(`a[href="/create?draftId=${draft!.id}"]`);
   await expect(draftTitle).toHaveAccessibleName(draft!.title?.trim() || "Untitled draft");
-  expect(calls).toEqual(["/api/v1/items?languageCode=ko-KR&page=1&pageSize=8"]);
+  expect(calls).toEqual(["/api/v1/library?languageCode=ko-KR&page=1&pageSize=8"]);
 
   let release!: () => void;
   const paused = new Promise<void>((resolve) => {
     release = resolve;
   });
   await page.route(
-    "**/api/v1/items?*page=2&*",
+    "**/api/v1/library?*page=2&*",
     async (route) => {
       await paused;
       await route.continue();
@@ -56,13 +58,13 @@ test("lists seeded drafts using one list request per page and clamps an out-of-r
   await expect(page).toHaveURL(/page=2$/);
   await expect(page.getByText("Refreshing library…")).toBeVisible();
   await expect(articles.first().getByRole("heading")).toHaveText(
-    first.items[0].title || "Untitled draft",
+    cards[0].title || "Untitled draft",
   );
   release();
   await expect(page.getByText(/^Page 2 of /)).toBeVisible();
   expect(calls).toEqual([
-    "/api/v1/items?languageCode=ko-KR&page=1&pageSize=8",
-    "/api/v1/items?languageCode=ko-KR&page=2&pageSize=8",
+    "/api/v1/library?languageCode=ko-KR&page=1&pageSize=8",
+    "/api/v1/library?languageCode=ko-KR&page=2&pageSize=8",
   ]);
 
   await page.goBack();
@@ -88,15 +90,30 @@ test("shows recoverable Library errors and opens published titles in both views"
   });
   expect(response.status()).toBe(201);
   const item = (await response.json()) as Item;
-  const published: Item = { ...item, status: "published", publishedAt: item.createdAt };
+  const published: Item = {
+    ...item,
+    status: "published",
+    description: "An extended introduction to the history of tea and its place in daily life. "
+      .repeat(4)
+      .trim(),
+    readingStatus: "new",
+    publishedAt: item.createdAt,
+  };
   let lists = 0;
-  await page.route("**/api/v1/items?*", (route) => {
+  await page.route("**/api/v1/library?*", (route) => {
     lists++;
     if (lists === 1)
       return route.fulfill({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE" } } });
     const language = new URL(route.request().url()).searchParams.get("languageCode");
     const items = language === "ko-KR" ? [published] : [];
-    return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 8 } });
+    return route.fulfill({
+      json: {
+        entries: items.map((item) => ({ kind: "item", item })),
+        total: items.length,
+        page: 1,
+        pageSize: 8,
+      },
+    });
   });
   await page.route(`**/api/v1/items/${item.id}`, (route) => route.fulfill({ json: published }));
   await page.goto("/library?languageCode=zh-CN");
@@ -111,8 +128,20 @@ test("shows recoverable Library errors and opens published titles in both views"
   );
   await page.getByLabel("Reading language").selectOption("ko-KR");
   const card = page.getByRole("article");
-  await expect(card.getByText("Published", { exact: true })).toBeVisible();
-  await expect(card.getByText("Advanced")).toBeVisible();
+  await expect(card.getByRole("img", { name: "Not started" })).toBeVisible();
+  await expect(card.getByText("Published", { exact: true })).toHaveCount(0);
+  const description = card.getByTitle(published.description!);
+  for (const view of ["List", "Grid"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await expect(description).toHaveText(published.description!);
+    await expect(description).toHaveCSS("text-overflow", "ellipsis");
+    await expect(description).toHaveCSS("white-space", "nowrap");
+    expect(await description.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect(page.getByText("Details", { exact: true })).toHaveCount(0);
+  }
+  const read = card.getByRole("link", { name: "Read in Reader" });
+  await expect(read).toHaveText("");
+  await expect(read).toHaveAttribute("title", "Read in Reader");
   const readerURL = `/items/${item.id}`;
   const title = card.getByRole("heading", { name: "Published fixture" }).getByRole("link");
   await expect(card.getByRole("link", { name: "Read in Reader" })).toHaveAttribute(
@@ -271,7 +300,7 @@ test("combines Library filters and preserves favorite state, ordering and pagina
   const filteredPage = page.url();
   let listRequests = 0;
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/v1/items") listRequests++;
+    if (new URL(request.url()).pathname === "/api/v1/library") listRequests++;
   });
   await expect(grid).toHaveAttribute("aria-pressed", "true");
   await list.click();

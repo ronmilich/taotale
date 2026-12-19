@@ -1,8 +1,17 @@
 import { fireEvent, render } from "@solidjs/testing-library";
-import { createSignal, flush } from "solid-js";
+import { createEffect, createSignal, flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { PreferenceProvider, usePreferences } from "./Preferences";
-import { readPreference, readReaderPreferences, readSpeechPreference } from "./storage";
+import {
+  defaultTypography,
+  readPreference,
+  readReaderPreferences,
+  readSpeechPreference,
+  saveReaderPreferences,
+} from "./storage";
+
+const key = "taotale.preferences.reader";
+const defaults = { version: 1, ...defaultTypography, showVocabulary: true };
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -28,6 +37,7 @@ it("recovers from invalid stored values", () => {
   );
   expect(readPreference("playbackSpeed")).toBe("1");
   expect(readReaderPreferences()).toEqual({
+    toolbar: defaults,
     vocabularyDisplay: "both",
     showVocabularyDetails: false,
   });
@@ -35,9 +45,66 @@ it("recovers from invalid stored values", () => {
   expect(readSpeechPreference("ko-KR")).toBeUndefined();
   localStorage.setItem("taotale.preferences.reader", '{"vocabularyDisplay":"acquired"}');
   expect(readReaderPreferences()).toEqual({
+    toolbar: defaults,
     vocabularyDisplay: "acquired",
     showVocabularyDetails: false,
   });
+});
+
+it.each(["{", "[]", "null", '{"toolbar":[]}', '{"toolbar":{"fontSize":32}}'])(
+  "leaves %s untouched until an edit",
+  (raw) => {
+    localStorage.setItem(key, raw);
+    expect(readReaderPreferences().toolbar).toEqual(defaults);
+    expect(localStorage.getItem(key)).toBe(raw);
+    expect(saveReaderPreferences({ toolbar: { fontSize: 18 } })).toBe(true);
+    expect(readReaderPreferences().toolbar).toEqual({ ...defaults, fontSize: 18 });
+  },
+);
+
+it("validates V1 fields independently and preserves extensions and newer sibling edits on reset", () => {
+  const toolbar = {
+    version: 1,
+    fontSize: 23,
+    fontWeight: "700",
+    fontFamily: "sans",
+    lineHeight: 2,
+    showVocabulary: false,
+    extra: 3,
+  };
+  localStorage.setItem(key, JSON.stringify({ toolbar }));
+  expect(readReaderPreferences().toolbar).toEqual({
+    ...defaults,
+    fontFamily: "sans",
+    showVocabulary: false,
+  });
+  localStorage.setItem(
+    key,
+    JSON.stringify({ toolbar, vocabularyDisplay: "acquired", custom: true }),
+  );
+  saveReaderPreferences({ toolbar: { fontSize: 36, fontWeight: 700, lineHeight: 2.1 } });
+  saveReaderPreferences({ showVocabularyDetails: true });
+  expect(readReaderPreferences().toolbar).toMatchObject({
+    fontSize: 36,
+    fontWeight: 700,
+    lineHeight: 2.1,
+    showVocabulary: false,
+  });
+  saveReaderPreferences({ toolbar: defaultTypography });
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+    custom: true,
+    vocabularyDisplay: "acquired",
+    showVocabularyDetails: true,
+    toolbar: { ...defaults, showVocabulary: false, extra: 3 },
+  });
+});
+
+it("does not downgrade future toolbar records", () => {
+  const raw = '{"toolbar":{"version":2,"fontSize":30},"vocabularyDisplay":"learning"}';
+  localStorage.setItem(key, raw);
+  expect(readReaderPreferences().toolbar).toEqual(defaults);
+  expect(saveReaderPreferences({ toolbar: { showVocabulary: false } })).toBe(false);
+  expect(localStorage.getItem(key)).toBe(raw);
 });
 
 it("keeps preferences usable in memory when browser storage is blocked", () => {
@@ -62,8 +129,8 @@ it("keeps preferences usable in memory when browser storage is blocked", () => {
           preferences.changeSpeech("ko-KR", { voiceId: "ko-KR-mock", speakingRate: 1.25 });
         }}
       >
-        {preferences.playbackSpeed()} {String(preferences.reader().showVocabularyDetails)}{" "}
-        {preferences.reader().vocabularyDisplay} {preferences.speech("ko-KR")?.speakingRate}
+        {preferences.playbackSpeed()} {String(preferences.reader.showVocabularyDetails)}{" "}
+        {preferences.reader.vocabularyDisplay} {preferences.speech("ko-KR")?.speakingRate}
       </button>
     );
   }
@@ -75,6 +142,46 @@ it("keeps preferences usable in memory when browser storage is blocked", () => {
   fireEvent.click(view.getByRole("button"));
   flush();
   expect(view.getByRole("button")).toHaveTextContent("1.5 true learning 1.25");
+});
+
+it("isolates toolbar and language edits and merges same-turn preference changes", () => {
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  const unrelated = vi.fn();
+  function Settings() {
+    const preferences = usePreferences();
+    createEffect(
+      () => {
+        unrelated();
+        return [preferences.reader.toolbar.showVocabulary, preferences.speech("ko-KR")];
+      },
+      () => {},
+    );
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          preferences.changeReader({ toolbar: { fontSize: 28 } });
+          preferences.changeReader({ toolbar: { fontWeight: 700 } });
+          preferences.changeSpeech("zh-CN", { voiceId: "zh", speakingRate: 1.25 });
+        }}
+      >
+        {preferences.reader.toolbar.fontSize} {preferences.reader.toolbar.fontWeight}{" "}
+        {preferences.speech("zh-CN")?.voiceId}
+      </button>
+    );
+  }
+  const view = render(() => (
+    <PreferenceProvider>
+      <Settings />
+    </PreferenceProvider>
+  ));
+  flush();
+  expect(unrelated).toHaveBeenCalledTimes(1);
+  fireEvent.click(view.getByRole("button"));
+  flush();
+  expect(view.getByRole("button")).toHaveTextContent("28 700 zh");
+  expect(readReaderPreferences().toolbar).toMatchObject({ fontSize: 28, fontWeight: 700 });
+  expect(unrelated).toHaveBeenCalledTimes(1);
 });
 
 it("applies and saves a theme without remounting a stateful child", () => {

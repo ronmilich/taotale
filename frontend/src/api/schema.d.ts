@@ -1033,10 +1033,504 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse items and Series in one ordered page
+         * @description All shows standalone items and Series. Search or substantive filters also reveal matching chapters. Combine groups with AND and match any selected Topic. Sort by creation or title, then kind and UUID before paging.
+         */
+        get: operations["listLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Series for one learning language
+         * @description Search Series titles. Return newest first, breaking ties by descending ID.
+         */
+        get: operations["listSeries"];
+        put?: never;
+        /**
+         * Create an empty Series and assign Topics
+         * @description Titles may repeat. Only enabled languages and owned covers and Topics are accepted.
+         */
+        post: operations["createSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/{seriesId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a Series and all chapters in position order
+         * @description Return one coherent snapshot including draft positions.
+         */
+        get: operations["getSeries"];
+        put?: never;
+        post?: never;
+        /**
+         * Detach all chapters and delete the Series
+         * @description Preserve ordinary items, audio and vocabulary. Reject a stale version.
+         */
+        delete: operations["deleteSeries"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit versioned Series metadata
+         * @description Omission preserves values. Null clears nullable fields and an empty topicIds array clears all Topics. Language and membership are immutable here.
+         */
+        patch: operations["updateSeries"];
+        trace?: never;
+    };
+    "/series/{seriesId}/favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the Series Favorite flag
+         * @description Does not change version, timestamps or chapter Favorites.
+         */
+        put: operations["setSeriesFavorite"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/{seriesId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Append standalone items atomically in selection order
+         * @description Reject duplicate, foreign, associated or cross-language items. N is the number of eligible standalone items in this language. Reload affected details once on success.
+         */
+        post: operations["addSeriesItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/{seriesId}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the full chapter order
+         * @description Require the exact current membership set, including drafts. N is the current member count. Unchanged order preserves the version. Reload detail once on success.
+         */
+        put: operations["reorderSeriesItems"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/items/{itemId}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Append, transfer or detach a single item
+         * @description Use null IDs and null versions together for absent parents. Compare current membership and both affected versions. A move appends and closes the source gap. Reload each affected detail once.
+         */
+        put: operations["setItemSeries"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/items/{itemId}/reading-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a published item’s reading status
+         * @description Manual changes may reset progress. Automatic changes require the current audio asset and only advance new to in_progress or new/in_progress to completed. Return current state on obsolete asset or redundant transition. Reject drafts.
+         */
+        put: operations["setItemReadingStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import standalone drafts and new Series atomically
+         * @description Accept up to 1,000,000 UTF-8 bytes. An empty batch returns zero counts without writing a receipt. Preserve source and chapter order. Retry with the original key and exact request bytes for 24 hours. Changed intent or expired keys conflict.
+         */
+        post: operations["importLibrary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SeriesVersion: number;
+        /** @enum {string} */
+        ReadingStatus: "new" | "in_progress" | "completed";
+        /** @enum {string|null} */
+        NullableReadingStatus: "new" | "in_progress" | "completed" | null;
+        SeriesTitle: string;
+        SeriesTopicIds: string[];
+        /**
+         * @example {
+         *       "languageCode": "zh-CN",
+         *       "title": "Chinese tea",
+         *       "topicIds": []
+         *     }
+         */
+        SeriesMetadataCreate: {
+            /** @enum {string} */
+            languageCode: "zh-CN" | "ko-KR";
+            title: components["schemas"]["SeriesTitle"];
+            description?: string | null;
+            /** Format: uuid */
+            coverImageId?: string | null;
+            topicIds?: components["schemas"]["SeriesTopicIds"];
+        };
+        SeriesMetadataPatch: {
+            expectedVersion: components["schemas"]["SeriesVersion"];
+            title?: components["schemas"]["SeriesTitle"];
+            description?: string | null;
+            /** Format: uuid */
+            coverImageId?: string | null;
+            topicIds?: components["schemas"]["SeriesTopicIds"];
+        };
+        SeriesFavorite: {
+            isFavorite: boolean;
+        };
+        AddSeriesItems: {
+            expectedVersion: components["schemas"]["SeriesVersion"];
+            itemIds: string[];
+        };
+        /**
+         * @example {
+         *       "expectedVersion": 3,
+         *       "orderedItemIds": [
+         *         "06dc9132-13d3-42da-a09c-000000000102",
+         *         "06dc9132-13d3-42da-a09c-000000000101"
+         *       ]
+         *     }
+         */
+        ReorderSeriesItems: {
+            expectedVersion: components["schemas"]["SeriesVersion"];
+            orderedItemIds: string[];
+        };
+        SetItemSeries: {
+            /** Format: uuid */
+            expectedSeriesId: string | null;
+            expectedSourceVersion: number | null;
+            /** Format: uuid */
+            seriesId: string | null;
+            expectedDestinationVersion: number | null;
+        } & (({
+            expectedSeriesId: null;
+            expectedSourceVersion: null;
+        } | {
+            expectedSeriesId: string;
+            expectedSourceVersion: number;
+        }) & ({
+            seriesId: null;
+            expectedDestinationVersion: null;
+        } | {
+            seriesId: string;
+            expectedDestinationVersion: number;
+        }));
+        SeriesMutationResult: {
+            affectedSeries: {
+                /** Format: uuid */
+                id: string;
+                version: components["schemas"]["SeriesVersion"];
+            }[];
+        };
+        /**
+         * @example {
+         *       "mode": "automatic",
+         *       "readingStatus": "in_progress",
+         *       "audioAssetId": "06dc9132-13d3-42da-a09c-000000000101"
+         *     }
+         */
+        SetReadingStatus: {
+            /** @enum {string} */
+            mode: "manual";
+            readingStatus: components["schemas"]["ReadingStatus"];
+        } | {
+            /** @enum {string} */
+            mode: "automatic";
+            /** @enum {string} */
+            readingStatus: "in_progress" | "completed";
+            /** Format: uuid */
+            audioAssetId: string;
+        };
+        ReadingStatusResult: {
+            /** Format: uuid */
+            id: string;
+            readingStatus: components["schemas"]["ReadingStatus"];
+        };
+        ChapterReference: {
+            /** Format: uuid */
+            id: string;
+            title: string | null;
+            position: number;
+            /** @enum {string} */
+            publicationStatus: "draft" | "published";
+            readingStatus: components["schemas"]["NullableReadingStatus"];
+        };
+        SeriesContext: {
+            /** Format: uuid */
+            id: string;
+            title: components["schemas"]["SeriesTitle"];
+            position: number;
+            totalItems: number;
+            previousItem: components["schemas"]["ChapterReference"] | null;
+            nextItem: components["schemas"]["ChapterReference"] | null;
+            chapters: components["schemas"]["ChapterReference"][];
+        } | null;
+        ItemSeriesSummary: {
+            /** Format: uuid */
+            id: string;
+            title: components["schemas"]["SeriesTitle"];
+            position: number;
+        } | null;
+        SeriesPage: {
+            series: {
+                /** Format: uuid */
+                id: string;
+                title: components["schemas"]["SeriesTitle"];
+                /** @enum {string} */
+                languageCode: "zh-CN" | "ko-KR";
+                version: components["schemas"]["SeriesVersion"];
+            }[];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        LibrarySeriesSummary: {
+            /** Format: uuid */
+            id: string;
+            title: components["schemas"]["SeriesTitle"];
+            description: string | null;
+            /** @enum {string} */
+            languageCode: "zh-CN" | "ko-KR";
+            version: components["schemas"]["SeriesVersion"];
+            isFavorite: boolean;
+            /** Format: uuid */
+            coverImageId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            topics: components["schemas"]["Topic"][];
+            itemCount: number;
+            publishedItemCount: number;
+            draftItemCount: number;
+            completedItemCount: number;
+            inProgressItemCount: number;
+            newItemCount: number;
+            /** @description Null with no published members. */
+            completionPercentage: number | null;
+            /** @description Sum of known valid published durations. */
+            totalDurationMs: number;
+            durationIncomplete: boolean;
+            difficultyRange: {
+                /** @enum {string} */
+                min: "beginner" | "intermediate" | "advanced";
+                /** @enum {string} */
+                max: "beginner" | "intermediate" | "advanced";
+            } | null;
+            readingStatus: components["schemas"]["NullableReadingStatus"];
+            /** Format: uuid */
+            suggestedItemId: string | null;
+        };
+        LibrarySeriesDetails: {
+            series: components["schemas"]["LibrarySeriesSummary"];
+            chapters: {
+                /** Format: uuid */
+                itemId: string;
+                position: number;
+                title: string | null;
+                /** @enum {string|null} */
+                difficulty: "beginner" | "intermediate" | "advanced" | null;
+                /** @enum {string} */
+                publicationStatus: "draft" | "published";
+                readingStatus: components["schemas"]["NullableReadingStatus"];
+                durationMs: number | null;
+                isFavorite: boolean;
+            }[];
+        };
+        /** @description Card metadata only. Audio ID and duration are null for drafts and unavailable recordings. Parent version confirms member deletion. */
+        LibraryItemSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            languageCode: "zh-CN" | "ko-KR";
+            title: string | null;
+            description: string | null;
+            /** Format: uuid */
+            coverImageId: string | null;
+            /** @enum {string|null} */
+            difficulty: "beginner" | "intermediate" | "advanced" | null;
+            isFavorite: boolean;
+            topicIds: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** @enum {string} */
+            status: "draft" | "published";
+            readingStatus: components["schemas"]["NullableReadingStatus"];
+            /** Format: uuid */
+            audioAssetId: string | null;
+            durationMs: number | null;
+            series: {
+                /** Format: uuid */
+                id: string;
+                title: components["schemas"]["SeriesTitle"];
+                position: number;
+                version: components["schemas"]["SeriesVersion"];
+            } | null;
+        };
+        LibraryResponse: {
+            entries: ({
+                /** @enum {string} */
+                kind: "item";
+                item: components["schemas"]["LibraryItemSummary"];
+            } | {
+                /** @enum {string} */
+                kind: "series";
+                series: components["schemas"]["LibrarySeriesSummary"];
+            })[];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        /**
+         * @description Omitted or null top-level lists are treated as empty arrays.
+         * @example {
+         *       "items": [
+         *         {
+         *           "languageCode": "ko-KR",
+         *           "title": "차",
+         *           "text": "차를 마셔요."
+         *         }
+         *       ],
+         *       "series": [
+         *         {
+         *           "title": "茶文化",
+         *           "languageCode": "zh-CN",
+         *           "items": [
+         *             {
+         *               "title": "绿茶",
+         *               "text": "绿茶很香。"
+         *             }
+         *           ]
+         *         }
+         *       ]
+         *     }
+         */
+        LibraryImport: {
+            items?: (components["schemas"]["ImportLibraryItem"] & {
+                /** @enum {string} */
+                languageCode: "zh-CN" | "ko-KR";
+            })[] | null;
+            series?: {
+                title: components["schemas"]["SeriesTitle"];
+                /** @enum {string} */
+                languageCode: "zh-CN" | "ko-KR";
+                description?: string | null;
+                isFavorite?: boolean;
+                topics?: components["schemas"]["LibraryImportTopics"];
+                /** @description Chapters inherit the parent language. An explicit code must match it. */
+                items: components["schemas"]["ImportLibraryItem"][];
+            }[] | null;
+        };
+        ImportLibraryItem: {
+            title: components["schemas"]["SeriesTitle"];
+            /** @enum {string} */
+            languageCode?: "zh-CN" | "ko-KR";
+            /** @description Preserve the exact source. The server also counts UTF-16 units. */
+            text: string;
+            description?: string | null;
+            notes?: string | null;
+            /** @enum {string|null} */
+            difficulty?: "beginner" | "intermediate" | "advanced" | null;
+            topics?: components["schemas"]["LibraryImportTopics"];
+            isFavorite?: boolean;
+        };
+        /** @description At most ten distinct names after trimming and Unicode case folding. Reuse existing Topics. */
+        LibraryImportTopics: string[];
+        LibraryImportResult: {
+            standaloneItemsCreated: number;
+            seriesCreated: number;
+            chaptersCreated: number;
+            topicsCreated: number;
+        };
         /** @enum {string} */
         PracticeDirection: "RECOGNITION" | "ACTIVE_RECALL" | "MIXED";
         /** @enum {string} */
@@ -1582,6 +2076,11 @@ export interface components {
         ItemCreate: {
             /**
              * Format: uuid
+             * @description Append the new draft or direct publication to this owned same-language Series in the creation transaction.
+             */
+            seriesId?: string;
+            /**
+             * Format: uuid
              * @description Claim this owned, unexpired READY preview with exactly matching synthesis inputs.
              */
             previewGenerationId?: string;
@@ -1630,6 +2129,10 @@ export interface components {
             topicIds?: string[];
         };
         Item: {
+            readingStatus?: components["schemas"]["NullableReadingStatus"];
+            series?: components["schemas"]["ItemSeriesSummary"];
+            /** @description On item detail, the ordered chapter references and immediate neighbors (including drafts) come from the same snapshot as the item. Null for standalone items, list entries and mutation responses. */
+            seriesContext: components["schemas"]["SeriesContext"];
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -1723,6 +2226,51 @@ export interface components {
         };
     };
     responses: {
+        /** @description Invalid field or query parameter. */
+        Series400: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"] & {
+                    error?: {
+                        /** @enum {string} */
+                        code?: "VALIDATION_ERROR";
+                    };
+                };
+            };
+        };
+        /** @description Missing or unowned resource. */
+        Series404: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"] & {
+                    error?: {
+                        /** @enum {string} */
+                        code?: "SERIES_NOT_FOUND" | "ITEM_NOT_FOUND" | "IMAGE_NOT_FOUND" | "TOPIC_NOT_FOUND";
+                    };
+                };
+            };
+        };
+        /** @description Stale version, membership, state or receipt. */
+        Series409: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"] & {
+                    error?: {
+                        /** @enum {string} */
+                        code?: "VERSION_CONFLICT" | "MEMBERSHIP_CONFLICT" | "INVALID_ITEM_STATE" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_KEY_EXPIRED";
+                    };
+                };
+            };
+        };
         /** @description A request, lifecycle, authority or scheduling error. Read the current session before a conflicting write. */
         PracticeError: {
             headers: {
@@ -1969,6 +2517,22 @@ export interface components {
         };
     };
     parameters: {
+        SeriesId: string;
+        ExpectedSeriesVersion: components["schemas"]["SeriesVersion"];
+        LibraryImportKey: string;
+        /** @description Literal case-insensitive title substring. */
+        LibrarySearch: string;
+        /** @description A Series matches if any chapter has the selected publication state. */
+        LibraryStatus: "all" | "draft" | "published";
+        /** @description Match an actual member level. Unspecified means no classified members. */
+        LibraryDifficulty: "unspecified" | "beginner" | "intermediate" | "advanced";
+        LibraryFavorites: boolean;
+        LibraryTopics: string[];
+        LibrarySort: "newest" | "oldest" | "title_asc" | "title_desc";
+        LibraryPage: number;
+        LibraryPageSize: number;
+        LibraryType: "all" | "series" | "items";
+        LibraryReadingStatus: "all" | "new" | "in_progress" | "completed";
         PracticeSessionId: string;
         /** @description UUID for the original canonical intent. Receipts last seven days. Recover through the original session ID and version after expiry. */
         PracticeKey: string;
@@ -2697,6 +3261,8 @@ export interface operations {
         parameters: {
             query: {
                 languageCode: components["parameters"]["ItemLanguage"];
+                /** @description Only items eligible for association with a Series. */
+                standaloneOnly?: boolean;
                 /** @description Literal case-insensitive title substring. */
                 q?: string;
                 status?: "all" | "draft" | "published";
@@ -2829,7 +3395,11 @@ export interface operations {
     };
     deleteItem: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Confirm membership together with expectedSeriesVersion when deleting a chapter. */
+                expectedSeriesId?: string;
+                expectedSeriesVersion?: components["schemas"]["SeriesVersion"];
+            };
             header?: never;
             path: {
                 itemId: string;
@@ -2839,8 +3409,10 @@ export interface operations {
         requestBody?: never;
         responses: {
             204: components["responses"]["Deleted"];
+            400: components["responses"]["Series400"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
+            409: components["responses"]["Series409"];
             413: components["responses"]["APIError"];
             500: components["responses"]["APIError"];
             503: components["responses"]["APIError"];
@@ -3984,6 +4556,420 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+        };
+    };
+    listLibrary: {
+        parameters: {
+            query: {
+                languageCode: components["parameters"]["ItemLanguage"];
+                /** @description Literal case-insensitive title substring. */
+                q?: components["parameters"]["LibrarySearch"];
+                /** @description A Series matches if any chapter has the selected publication state. */
+                status?: components["parameters"]["LibraryStatus"];
+                /** @description Match an actual member level. Unspecified means no classified members. */
+                difficulty?: components["parameters"]["LibraryDifficulty"];
+                favoritesOnly?: components["parameters"]["LibraryFavorites"];
+                topics?: components["parameters"]["LibraryTopics"];
+                sort?: components["parameters"]["LibrarySort"];
+                page?: components["parameters"]["LibraryPage"];
+                pageSize?: components["parameters"]["LibraryPageSize"];
+                type?: components["parameters"]["LibraryType"];
+                readingStatus?: components["parameters"]["LibraryReadingStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Browse items and Series in one ordered page. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryResponse"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            413: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    listSeries: {
+        parameters: {
+            query: {
+                languageCode: components["parameters"]["ItemLanguage"];
+                /** @description Literal case-insensitive title substring. */
+                q?: components["parameters"]["LibrarySearch"];
+                page?: components["parameters"]["LibraryPage"];
+                pageSize?: components["parameters"]["LibraryPageSize"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Find Series for one learning language. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesPage"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            413: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    createSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesMetadataCreate"];
+            };
+        };
+        responses: {
+            /** @description Create an empty Series and assign Topics. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySeriesSummary"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["Series404"];
+            409: components["responses"]["Series409"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    getSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a Series and all chapters in position order. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySeriesDetails"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["Series404"];
+            413: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    deleteSeries: {
+        parameters: {
+            query: {
+                expectedVersion: components["parameters"]["ExpectedSeriesVersion"];
+            };
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["Deleted"];
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["Series404"];
+            409: components["responses"]["Series409"];
+            413: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    updateSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesMetadataPatch"];
+            };
+        };
+        responses: {
+            /** @description Edit versioned Series metadata. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySeriesSummary"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["Series404"];
+            409: components["responses"]["Series409"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    setSeriesFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesFavorite"];
+            };
+        };
+        responses: {
+            /** @description Set the Series Favorite flag. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesFavorite"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["Series404"];
+            409: components["responses"]["Series409"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    addSeriesItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSeriesItems"];
+            };
+        };
+        responses: {
+            /** @description Append standalone items atomically in selection order. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesMutationResult"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["Series404"];
+            409: components["responses"]["Series409"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    reorderSeriesItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderSeriesItems"];
+            };
+        };
+        responses: {
+            /** @description Replace the full chapter order. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesMutationResult"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["Series404"];
+            409: components["responses"]["Series409"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    setItemSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetItemSeries"];
+            };
+        };
+        responses: {
+            /** @description Append, transfer or detach a single item. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesMutationResult"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["Series404"];
+            409: components["responses"]["Series409"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    setItemReadingStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReadingStatus"];
+            };
+        };
+        responses: {
+            /** @description Set a published item’s reading status. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingStatusResult"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            404: components["responses"]["Series404"];
+            409: components["responses"]["Series409"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
+        };
+    };
+    importLibrary: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["LibraryImportKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryImport"];
+            };
+        };
+        responses: {
+            /** @description Import standalone drafts and new Series atomically. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryImportResult"];
+                };
+            };
+            400: components["responses"]["Series400"];
+            403: components["responses"]["APIError"];
+            409: components["responses"]["Series409"];
+            413: components["responses"]["APIError"];
+            415: components["responses"]["APIError"];
+            500: components["responses"]["APIError"];
+            503: components["responses"]["APIError"];
+            504: components["responses"]["APIError"];
         };
     };
 }

@@ -67,6 +67,7 @@ func (q *Queries) GenerationUsage(ctx context.Context, arg GenerationUsageParams
 
 const getOperationReceipt = `-- name: GetOperationReceipt :one
 SELECT operation, request_hash, generation_id, published_item_id, publication_error,
+       standalone_items_created, series_created, chapters_created, topics_created,
        (expires_at > statement_timestamp())::boolean AS replayable
 FROM public.idempotency_records
 WHERE user_id = $1 AND key = $2
@@ -81,12 +82,16 @@ type GetOperationReceiptParams struct {
 }
 
 type GetOperationReceiptRow struct {
-	Operation        string
-	RequestHash      string
-	GenerationID     pgtype.UUID
-	PublishedItemID  pgtype.UUID
-	PublicationError pgtype.Text
-	Replayable       bool
+	Operation              string
+	RequestHash            string
+	GenerationID           pgtype.UUID
+	PublishedItemID        pgtype.UUID
+	PublicationError       pgtype.Text
+	StandaloneItemsCreated pgtype.Int4
+	SeriesCreated          pgtype.Int4
+	ChaptersCreated        pgtype.Int4
+	TopicsCreated          pgtype.Int4
+	Replayable             bool
 }
 
 func (q *Queries) GetOperationReceipt(ctx context.Context, arg GetOperationReceiptParams) (GetOperationReceiptRow, error) {
@@ -98,6 +103,10 @@ func (q *Queries) GetOperationReceipt(ctx context.Context, arg GetOperationRecei
 		&i.GenerationID,
 		&i.PublishedItemID,
 		&i.PublicationError,
+		&i.StandaloneItemsCreated,
+		&i.SeriesCreated,
+		&i.ChaptersCreated,
+		&i.TopicsCreated,
 		&i.Replayable,
 	)
 	return i, err

@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
+import { For, Show, createMemo, createSignal, createStore, onCleanup } from "solid-js";
 import {
   ApiError,
   getPracticeResults,
@@ -86,8 +86,8 @@ function Summary(props: { data: PracticeResults }) {
 }
 
 function Difficult(props: { data: PracticeResults; refresh: () => void }) {
-  const [page, setPage] = createSignal(() => ({
-    cards: props.data.difficultCards,
+  const [page, setPage] = createStore(() => ({
+    cards: [...props.data.difficultCards],
     cursor: props.data.nextCursor,
   }));
   const [expanded, setExpanded] = createSignal(false);
@@ -99,7 +99,7 @@ function Difficult(props: { data: PracticeResults; refresh: () => void }) {
     setExpanded(true);
     setLoading(true);
     setFailed(false);
-    let { cards, cursor } = page();
+    let cursor = page.cursor;
     try {
       while (cursor) {
         const next = await getPracticeResults(
@@ -112,9 +112,11 @@ function Difficult(props: { data: PracticeResults; refresh: () => void }) {
           props.refresh();
           return;
         }
-        cards = [...cards, ...next.difficultCards];
         cursor = next.nextCursor;
-        setPage({ cards, cursor });
+        setPage((draft) => {
+          draft.cards.push(...next.difficultCards);
+          draft.cursor = next.nextCursor;
+        });
       }
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -150,7 +152,7 @@ function Difficult(props: { data: PracticeResults; refresh: () => void }) {
         <p role="alert">Could not load the remaining cards.</p>
       </Show>
       <ol class={styles.difficult}>
-        <For each={expanded() ? page().cards : props.data.difficultCards}>
+        <For each={expanded() ? page.cards : page.cards.slice(0, props.data.difficultCards.length)}>
           {(card) => (
             <li>
               <div>

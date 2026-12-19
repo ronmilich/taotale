@@ -1,5 +1,7 @@
 # 05 — TaoTale database and persistence
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Forward migrations 0015–0016 add Series, Topic links, paired item membership and position, published item status and import receipts. Derive aggregate progress on read (§§3–5, 20).
+
 The first physical migration creates the owner, learning language catalog and Topics. Later sections describe the logical schema for subsequent milestones. [Catalog migration](../../backend/db/migrations/0001_catalog.sql)
 
 **Authority:** [`01-taotale-overview-and-features.md`](01-taotale-overview-and-features.md) defines product behavior; [`02-decision-register.md`](02-taotale-decision-register.md) tracks decisions; [`04-taotale-backend.md`](04-taotale-backend.md) defines the **Go + Gin + pgx/v5 + sqlc** architecture. This replaces the old **Prisma-centric** database document without discarding valid data-integrity decisions from Mandarin Reader.

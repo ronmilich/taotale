@@ -93,6 +93,12 @@ def exercise(compose, markers):
     # Force a normal application write to fail inside PostgreSQL, after validation.
     sql("ALTER TABLE library_items ADD CONSTRAINT fault_write CHECK (false) NOT VALID")
     call(base, "/api/v1/items", payload, expected_error=(503, "SERVICE_UNAVAILABLE"), markers=markers)
+    book = {"languageCode": "zh-CN", "title": title, "topics": [title],
+            "items": [{"title": title, "text": source}]}
+    call(base, "/api/v1/import/library", {"items": [], "series": [book]}, key=str(uuid.uuid4()),
+         expected_error=(503, "SERVICE_UNAVAILABLE"), markers=markers)
+    require(sql("SELECT count(*) FROM library_series") == "0" and
+            sql("SELECT count(*) FROM topics") == "8", "Failed import left a Series or Topic")
     sql("ALTER TABLE library_items DROP CONSTRAINT fault_write")
     require(sql("SELECT count(*) FROM library_items") == "0", "Failed write left a row")
     draft = call(base, "/api/v1/items", payload)

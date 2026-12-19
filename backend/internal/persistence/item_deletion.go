@@ -13,14 +13,28 @@ import (
 	"taotale/backend/internal/persistence/queries"
 )
 
-func (s Library) DeleteItem(ctx context.Context, id pgtype.UUID) error {
+func (s Library) DeleteItem(ctx context.Context, id pgtype.UUID, source SeriesVersion) error {
 	var audioKeys []string
 	var coverKey string
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		q := queries.New(tx)
+		if source.ID.Valid {
+			if _, err := checkParents(ctx, q, source); err != nil {
+				return err
+			}
+			if _, err := lockSource(ctx, q, id, source.ID); err != nil {
+				return err
+			}
+			if err := deferPositions(ctx, tx); err != nil {
+				return err
+			}
+		}
 		item, err := q.LockItem(ctx, id)
 		if err != nil {
 			return missing(err, ErrItemNotFound)
+		}
+		if item.SeriesID != source.ID {
+			return ErrMembership
 		}
 		assetIDs, err := q.DeleteItemGenerations(ctx, queries.DeleteItemGenerationsParams{UserID: item.UserID, ItemID: id})
 		if err != nil {
@@ -29,21 +43,17 @@ func (s Library) DeleteItem(ctx context.Context, id pgtype.UUID) error {
 		if _, err := q.DeleteItem(ctx, id); err != nil {
 			return err
 		}
+		if source.ID.Valid {
+			if _, err := compactSeries(ctx, q, source.ID, item.SeriesPosition.Int32); err != nil {
+				return err
+			}
+		}
 		audioKeys, err = deleteUnusedAudio(ctx, q, item.UserID, append(assetIDs, item.ActiveAudioAssetID))
 		if err != nil {
 			return err
 		}
-		if item.CoverImageID.Valid {
-			params := queries.LockDeletionCoverParams{OwnerID: item.UserID, ID: item.CoverImageID}
-			if err := q.LockDeletionCover(ctx, params); err != nil {
-				return err
-			}
-			coverKey, err = q.DeleteUnreferencedCover(ctx, queries.DeleteUnreferencedCoverParams(params))
-			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return err
-			}
-		}
-		return nil
+		coverKey, err = deleteUnusedCover(ctx, q, item.UserID, item.CoverImageID)
+		return err
 	})
 	if err != nil {
 		return err
@@ -81,4 +91,19 @@ func (s Library) releaseItemMedia(ctx context.Context, audioKeys []string, cover
 		audioKeys = append(audioKeys, coverKey)
 	}
 	return maintenance.RemoveUnused(ctx, s.Pool, root, audioKeys)
+}
+
+func deleteUnusedCover(ctx context.Context, q *queries.Queries, owner, id pgtype.UUID) (string, error) {
+	if !id.Valid {
+		return "", nil
+	}
+	params := queries.LockDeletionCoverParams{OwnerID: owner, ID: id}
+	if err := q.LockDeletionCover(ctx, params); err != nil {
+		return "", err
+	}
+	key, err := q.DeleteUnreferencedCover(ctx, queries.DeleteUnreferencedCoverParams(params))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return key, err
 }

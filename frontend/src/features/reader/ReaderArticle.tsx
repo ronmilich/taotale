@@ -12,11 +12,13 @@ import {
   createUniqueId,
   flush,
   isPending,
+  onCleanup,
   onSettled,
   refresh,
 } from "solid-js";
 import {
   draftAudioURLs,
+  getItem,
   getItemVocabulary,
   patchVocabulary,
   type Item,
@@ -27,14 +29,20 @@ import {
 } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
 import { usePreferences } from "../../preferences/Preferences";
-import type { Language } from "../../preferences/storage";
+import type { Language, ToolbarPatch } from "../../preferences/storage";
+import ReadingStatusControl from "../library/ReadingStatusControl";
+import { useLibraryReturn } from "../library/return";
+import { useReadingStatus } from "../library/useReadingStatus";
 import TopicChip from "../topics/TopicChip";
 import { useTopics } from "../topics/TopicsProvider";
 import { annotateRuns, sameAnnotations, verifiedAnnotations } from "./annotations";
 import styles from "./ReaderArticle.module.css";
 import ReaderActions from "./ReaderActions";
+import ReaderToolbar from "./ReaderToolbar";
 import ReaderPlayer, { type Recording, type Seek } from "./ReaderPlayer";
 import ReaderVocabulary from "./ReaderVocabulary";
+import { createSelectionLookup } from "../selectionLookup";
+import { SeriesHeader, SeriesFooter } from "./SeriesNavigation";
 import { formatTime, playbackResumeKey } from "./playback";
 import { readTranscriptSelection, selectionError, type TranscriptSelection } from "./selection";
 import { transcriptRuns } from "./transcript";
@@ -56,11 +64,49 @@ export default function ReaderArticle(props: {
   language: Language;
   source: string;
   item?: Item;
-  retry?: () => void;
-  loading?: boolean;
 }) {
   const [mediaFailed, setMediaFailed] = createSignal(false);
+  const [retrying, setRetrying] = createSignal(false);
+  const [recovered, setRecovered] = createSignal<Item["transcript"]>();
+  const [recordingChanged, setRecordingChanged] = createSignal(false);
+  const lifetime = new AbortController();
+  onCleanup(() => lifetime.abort());
+  // A retry may repair timing data. Never mix a new revision with the mounted
+  // text or replace the navigation snapshot, Notes or manual status override.
+  async function retryMedia() {
+    const item = props.item;
+    if (!item || retrying()) return;
+    setRetrying(true);
+    try {
+      const latest = await getItem(
+        item.id,
+        AbortSignal.any([lifetime.signal, AbortSignal.timeout(15_000)]),
+      );
+      if (lifetime.signal.aborted) return;
+      if (
+        latest.id !== item.id ||
+        latest.status !== "published" ||
+        latest.sourceText !== item.sourceText ||
+        latest.audioAssetId !== item.audioAssetId
+      ) {
+        setRecordingChanged(true);
+        return;
+      }
+      if (latest.audioStatus === "READY" && latest.transcript) {
+        setRecovered(latest.transcript);
+        setMediaFailed(false);
+      }
+    } catch {
+      // Keep reading and allow another retry.
+    } finally {
+      if (!lifetime.signal.aborted) setRetrying(false);
+    }
+  }
+  const reading = useReadingStatus(() => props.item);
+  const libraryReturn = useLibraryReturn();
+  const library = () => libraryReturn(`/library?languageCode=${props.language}`);
   const [active, setActive] = createSignal(-1);
+  const activeSegments = createSelectionLookup(() => (active() < 0 ? [] : [active()]));
   const [seek, setSeek] = createSignal<Seek>();
   const [selection, setSelection] = createSignal<TranscriptSelection>();
   const [selectionPosition, setSelectionPosition] = createSignal<{
@@ -122,10 +168,13 @@ export default function ReaderArticle(props: {
     yield refresh(vocabulary);
   });
   const reloadVocabulary = () => refreshRequest(vocabulary);
-  const display = () => preferences.reader().vocabularyDisplay;
+  const display = createMemo(() => preferences.reader.vocabularyDisplay);
+  const toolbar = () => preferences.reader.toolbar;
   let transcript!: HTMLDivElement;
   let paper!: HTMLDivElement;
-  const runs = createMemo(() => transcriptRuns(props.source, props.item?.transcript));
+  let dock: HTMLElement | undefined;
+  const timing = () => recovered() ?? props.item?.transcript;
+  const runs = createMemo(() => transcriptRuns(props.source, timing()));
   const textRuns = createMemo(() => runs() ?? [{ text: props.source }]);
   const view = createMemo(() => {
     const confirmed = projection()?.view;
@@ -150,8 +199,50 @@ export default function ReaderArticle(props: {
     }
     return words;
   });
-  const tooltipWord = createMemo(() => decorated().get(hoveredWord()?.id ?? ""));
+  const tooltipWord = createMemo(
+    () => toolbar().showVocabulary && decorated().get(hoveredWord()?.id ?? ""),
+  );
   const clearTooltip = () => setHoveredWord(undefined);
+
+  function visibleAnchor() {
+    if (runs()) {
+      return Array.from(transcript.querySelectorAll("[data-segment-index]")).find(
+        (node) => node.getBoundingClientRect().bottom > 0,
+      );
+    }
+    // Paragraphs can cross annotation boundaries. Measure them without splitting any words.
+    const walker = document.createTreeWalker(transcript, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    range.setStart(transcript, 0);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent!;
+      for (let i = 0; i < text.length; i++) {
+        if (text[i] !== "\n") continue;
+        range.setEnd(node, i + 1);
+        if (range.getBoundingClientRect().bottom > 0) return range;
+        range.collapse(false);
+      }
+    }
+    range.setEnd(transcript, transcript.childNodes.length);
+    return range;
+  }
+
+  function changeToolbar(patch: ToolbarPatch) {
+    clearTooltip();
+    if (patch.showVocabulary !== undefined || transcript.getBoundingClientRect().top >= 0) {
+      preferences.changeReader({ toolbar: patch });
+      return;
+    }
+    // Measure both sides of the reflow in this event, before another scroll or navigation.
+    const anchor = visibleAnchor();
+    const top = anchor?.getBoundingClientRect().top;
+    preferences.changeReader({ toolbar: patch });
+    if (anchor && top !== undefined && top < window.innerHeight) {
+      flush();
+      if (transcript.isConnected)
+        window.scrollBy({ top: anchor.getBoundingClientRect().top - top, behavior: "instant" });
+    }
+  }
 
   function transcriptSelection(selection: Selection | null) {
     return Boolean(
@@ -170,10 +261,13 @@ export default function ReaderArticle(props: {
   );
   const recording = createMemo<Recording | undefined>(() => {
     const item = props.item;
-    if (item?.audioStatus !== "READY" || !item.audioAssetId || !item.transcript || !runs()) return;
+    const data = timing();
+    if (!item?.audioAssetId || (item.audioStatus !== "READY" && !recovered()) || !data || !runs())
+      return;
     return {
       ...draftAudioURLs(item.id, item.audioAssetId),
-      transcript: item.transcript,
+      assetId: item.audioAssetId,
+      transcript: data,
       resumeKey: playbackResumeKey(item.id, item.audioAssetId),
     };
   });
@@ -269,7 +363,7 @@ export default function ReaderArticle(props: {
       options,
     );
     if (props.item) {
-      setVocabularyOpen(preferences.reader().showVocabularyDetails);
+      setVocabularyOpen(preferences.reader.showVocabularyDetails);
       document.addEventListener("selectionchange", updateSelection, options);
       const layout = new ResizeObserver(() => {
         if (selection()) updateSelection();
@@ -283,6 +377,7 @@ export default function ReaderArticle(props: {
     };
   });
   function showWordTooltip(event: PointerEvent) {
+    if (!toolbar().showVocabulary) return;
     const word = (event.target as Element).closest<HTMLElement>("[data-vocabulary-status]");
     const id = word?.dataset.vocabularyId;
     if (
@@ -321,17 +416,21 @@ export default function ReaderArticle(props: {
       data-vocabulary-open={vocabularyOpen() ? "true" : undefined}
     >
       <Title>{props.title} · TaoTale</Title>
-      <a class={styles.back} href={`/library?languageCode=${props.language}`}>
+      <a class={styles.back} href={library()}>
         <ArrowLeft size={16} aria-hidden="true" /> Back to Library
       </a>
       <div class={styles.workspace}>
         <div class={styles.paper} ref={paper}>
+          <Show when={props.item?.seriesContext}>
+            {(context) => <SeriesHeader context={context()} library={library()} />}
+          </Show>
           <header class={styles.intro}>
             <div class={styles.titleBlock}>
               <h1>{props.title}</h1>
               <Show when={props.item}>
                 <div class={styles.metadata}>
                   <span>{props.language === "zh-CN" ? "Mandarin" : "Korean"}</span>
+                  <ReadingStatusControl control={reading} />
                   <Show when={props.item?.difficulty}>
                     {(level) => <span class={styles.difficulty}>{level()}</span>}
                   </Show>
@@ -374,11 +473,22 @@ export default function ReaderArticle(props: {
                 </>
               )}
             </Show>
+            <ReaderToolbar
+              change={changeToolbar}
+              dockTop={() => dock?.getBoundingClientRect().top ?? window.innerHeight}
+            />
           </header>
           <div
             ref={transcript}
             class={styles.transcript}
             lang={props.language}
+            data-face={toolbar().fontFamily}
+            data-vocabulary={toolbar().showVocabulary ? "shown" : "hidden"}
+            style={{
+              "--reader-size": toolbar().fontSize + "px",
+              "--reader-weight": String(toolbar().fontWeight),
+              "--reader-leading": String(toolbar().lineHeight),
+            }}
             role="region"
             aria-label="Transcript"
             onPointerDown={(event) => {
@@ -430,7 +540,7 @@ export default function ReaderArticle(props: {
                 ) : (
                   <span
                     data-segment-index={run.segmentIndex}
-                    data-active={active() === run.segmentIndex ? "true" : undefined}
+                    data-active={activeSegments[run.segmentIndex] ? "true" : undefined}
                     role={seek() ? "button" : undefined}
                     tabindex={seek() ? 0 : undefined}
                     onClick={(event) => {
@@ -454,6 +564,9 @@ export default function ReaderArticle(props: {
               }}
             </For>
           </div>
+          <Show when={props.item?.seriesContext}>
+            {(context) => <SeriesFooter context={context()} library={library()} />}
+          </Show>
           <Show when={!selecting() && !collection() && selectionPosition()}>
             {(position) => (
               <div
@@ -529,28 +642,36 @@ export default function ReaderArticle(props: {
         </Show>
       </div>
       <Show when={props.item}>
-        <section class={styles.dock} aria-label="Article audio">
+        <section ref={dock} class={styles.dock} aria-label="Article audio">
           <div class={styles.player}>
             <Show
               when={!mediaFailed() && recording()}
               keyed
               fallback={
                 <>
-                  <p role="status">Audio unavailable. You can keep reading.</p>
-                  <button
-                    type="button"
-                    class="ui-button"
-                    disabled={props.loading}
-                    onClick={() => props.retry?.()}
-                  >
-                    {props.loading ? "Retrying…" : "Retry"}
-                  </button>
+                  <p role="status">
+                    {recordingChanged()
+                      ? "The recording changed. Reload to read the latest version."
+                      : "Audio unavailable. You can keep reading."}
+                  </p>
+                  <Show when={!recordingChanged()}>
+                    <button
+                      type="button"
+                      class="ui-button"
+                      disabled={retrying()}
+                      onClick={() => void retryMedia()}
+                    >
+                      {retrying() ? "Retrying…" : "Retry"}
+                    </button>
+                  </Show>
                 </>
               }
             >
               {(asset) => (
                 <ReaderPlayer
                   recording={asset}
+                  onAdvanced={() => reading.automatic("in_progress", asset.assetId)}
+                  onEnded={() => reading.automatic("completed", asset.assetId)}
                   onSegment={setActive}
                   onSeekable={(action) => setSeek(() => action)}
                   onError={() => setMediaFailed(true)}

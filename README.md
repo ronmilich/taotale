@@ -24,6 +24,16 @@ To stop the stack and keep your database and recordings, run this from the root.
 .\taotale.cmd stop
 ```
 
+## Read and organize a Series
+
+In **Library**, create a Series in the reading language. Choose **Create new chapter** to use the ordinary Editor or **Add existing items** to append standalone items in selection order. Under **Manage Series**, drag a chapter handle, select the source and destination handles in turn, or press Space, use the arrow keys and press Enter. Escape cancels. Deleting the Series leaves the items in your Library.
+
+Cards show reading status or availability. Open a chapter in the Reader to play it or set its status manually. A draft blocks the adjacent navigation button. Use the chapter picker to open a different published chapter. Each recording has its own browser-local resume position.
+
+In **Import → Items & Series**, paste or upload [UTF-8 JSON with both root arrays](docs/Q2/records/series-M7.md). Items arrive as drafts without speech generation. If the response is lost, stay on the page and choose **Recover import** within 24 hours. Check the Library before submitting a new copy.
+
+Before upgrading a populated installation, review the [Series release checks and cutover steps](docs/Q2/records/series-M8.md) and make a paired backup.
+
 ## Import vocabulary from JSON
 
 Open **Import**, choose the learning language, then paste a JSON array or upload a UTF-8 `.json` file. **Load example** provides a working sample. Each row needs a `word` and may include `reading`, `meaning` and `note`. A batch can contain up to 500 rows and 1,000,000 UTF-8 bytes.
@@ -72,7 +82,7 @@ The [legacy rehearsal](docs/Q1/records/tao-46-legacy-rehearsal.md) covers source
 
 ## Development checks
 
-Install Node 24.19.0 from `.nvmrc`, pnpm 11.25.0 from `frontend/package.json`, and Go 1.27.4 from `backend/go.mod`. Docker runs the pinned Gitleaks scanner and the local database stack.
+Install Node 24.19.0 from `.nvmrc`, pnpm 11.25.0 from `frontend/package.json`, and Go 1.27.5 from `backend/go.mod`. Docker runs the pinned Gitleaks scanner and the local database stack.
 
 - In `frontend/`, run `pnpm install --frozen-lockfile`. Run `pnpm format` to format source. The CI checks are `pnpm check:ui`, `pnpm check:ui:test`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test --run`, and `pnpm build`.
 - In `backend/`, run `gofmt -w ./cmd ./db ./internal`, then `go mod verify`, `go vet ./...`, and `go test -race ./...`. CI also runs Staticcheck v0.8.2.

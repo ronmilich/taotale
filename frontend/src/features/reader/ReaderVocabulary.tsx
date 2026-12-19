@@ -35,7 +35,7 @@ export default function ReaderVocabulary(props: {
   const [search, setSearch] = createSignal("");
   const [statusError, setStatusError] = createSignal(false);
   const [syncing, setSyncing] = createSignal(false);
-  const display = () => preferences.reader().vocabularyDisplay;
+  const display = createMemo(() => preferences.reader.vocabularyDisplay);
   const broadcast = useVocabularyChanges((language) => {
     if (language === props.item.languageCode) props.reload();
   });

@@ -6,6 +6,15 @@ import styles from "./Library.module.css";
 
 const selectFilters = [
   {
+    name: "type",
+    label: "Content type",
+    options: [
+      ["", "All"],
+      ["items", "Items"],
+      ["series", "Series"],
+    ],
+  },
+  {
     name: "difficulty",
     label: "Difficulty",
     options: [
@@ -20,9 +29,19 @@ const selectFilters = [
     name: "status",
     label: "Status",
     options: [
-      ["", "Status"],
-      ["draft", "Draft"],
-      ["published", "Published"],
+      ["", "Availability"],
+      ["draft", "Has drafts"],
+      ["published", "Has published content"],
+    ],
+  },
+  {
+    name: "readingStatus",
+    label: "Reading status",
+    options: [
+      ["", "Reading status"],
+      ["new", "Not started"],
+      ["in_progress", "In progress"],
+      ["completed", "Completed"],
     ],
   },
 ] as const;
@@ -35,7 +54,10 @@ const sortOptions = [
 ] as const;
 
 type FilterChip =
-  | { filter: "q" | "difficulty" | "status" | "favoritesOnly"; label: string }
+  | {
+      filter: "q" | "difficulty" | "status" | "favoritesOnly" | "type" | "readingStatus";
+      label: string;
+    }
   | { filter: "topics"; label: string; topicId: string };
 
 export default function LibraryFilters(props: {

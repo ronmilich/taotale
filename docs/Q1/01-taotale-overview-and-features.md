@@ -1,5 +1,7 @@
 # 01 — TaoTale: Product overview and features
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Ordered Series group ordinary Library items in one language. Reading status, contextual navigation and JSON import extend the Library (§§1–4, 7–13, 17–18).
+
 **Status:** Proposed local-first, single-user MVP specification (updated **25 November 2026**). This is a **target product specification**, not a statement that every feature has been implemented.
 
 The [specification index](14-taotale-sources-and-coverage.md) identifies the Mandarin Reader source baseline. The [TaoTale decision register](02-taotale-decision-register.md) records which legacy decisions carry forward.

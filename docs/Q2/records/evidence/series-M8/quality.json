@@ -1,0 +1,917 @@
+{
+  "environment": {
+    "chromium": "159.0.8154.6",
+    "node": "v24.19.0",
+    "os": "win32 10.0.19045",
+    "cpu": "AMD Ryzen 7 2700X Eight-Core Processor         ",
+    "logicalCPUs": 16,
+    "memoryGiB": 16
+  },
+  "dataset": {
+    "published": 1000,
+    "drafts": 100,
+    "words": 10000,
+    "topics": 100,
+    "series": 40,
+    "chapters": 400
+  },
+  "measurements": {
+    "api.library.ms": {
+      "statistic": "p95",
+      "value": 24.748,
+      "limit": 400,
+      "samples": [
+        30.122100000000046,
+        9.235999999999876,
+        14.494100000000117,
+        11.293299999999817,
+        16.791400000000067,
+        9.447199999999839,
+        22.683500000000095,
+        6.550599999999804,
+        24.747800000000097,
+        15.506800000000112,
+        14.164800000000014,
+        10.114900000000034,
+        23.3282999999999,
+        19.813100000000077,
+        28.864499999999907,
+        15.904299999999921,
+        10.560700000000224,
+        17.748100000000022,
+        16.988700000000108,
+        9.609299999999848,
+        10.620499999999993,
+        22.947599999999966,
+        11.289499999999862,
+        18.10699999999997,
+        11.232899999999972,
+        17.702599999999848,
+        20.420299999999997,
+        14.534199999999828,
+        11.78469999999993,
+        17.970100000000002,
+        15.996699999999919,
+        12.147899999999936,
+        16.796800000000076,
+        16.635300000000143,
+        11.654899999999998,
+        17.78930000000014,
+        15.184600000000046,
+        12.986300000000028,
+        18.793499999999995,
+        16.312599999999975
+      ]
+    },
+    "api.items.ms": {
+      "statistic": "p95",
+      "value": 17.48,
+      "limit": 400,
+      "samples": [
+        17.480000000000018,
+        13.469900000000052,
+        7.4302000000000135,
+        23.168499999999995,
+        15.251800000000003,
+        14.96810000000005,
+        16.120300000000043,
+        16.014799999999923,
+        14.457699999999932,
+        15.677800000000161,
+        15.025300000000016,
+        15.226199999999835,
+        16.14280000000008,
+        15.518000000000029,
+        14.658400000000029,
+        17.034599999999955,
+        13.828700000000026,
+        16.707499999999982,
+        16.90099999999984,
+        14.99090000000001,
+        8.091400000000021,
+        8.828800000000001,
+        12.724299999999857,
+        15.424499999999853,
+        7.098100000000159,
+        24.931500000000142,
+        14.322999999999865,
+        15.616099999999733,
+        17.083000000000084,
+        12.888699999999972,
+        7.573100000000068,
+        9.60089999999991,
+        14.008400000000165,
+        15.9371000000001,
+        15.489900000000034,
+        15.177500000000236,
+        13.54340000000002,
+        16.131999999999607,
+        15.178599999999733,
+        15.1574999999998
+      ]
+    },
+    "api.combined.ms": {
+      "statistic": "p95",
+      "value": 19.988,
+      "limit": 400,
+      "samples": [
+        12.065200000000004,
+        18.578700000000026,
+        11.85719999999992,
+        19.717999999999847,
+        11.533500000000004,
+        19.3753999999999,
+        11.440899999999601,
+        19.98799999999983,
+        9.520700000000033,
+        18.315999999999804,
+        6.686499999999796,
+        24.434900000000198,
+        11.894800000000032,
+        11.44380000000001,
+        19.664800000000014,
+        19.06970000000001,
+        12.948799999999665,
+        18.085799999999836,
+        10.785600000000159,
+        11.714399999999841,
+        20.235599999999977,
+        11.22479999999996,
+        18.594900000000052,
+        18.4074999999998,
+        11.748399999999947,
+        18.980399999999918,
+        12.363800000000083,
+        18.302799999999934,
+        12.887000000000171,
+        18.80729999999994,
+        11.502899999999954,
+        19.36200000000008,
+        11.425499999999829,
+        17.474099999999908,
+        11.56880000000001,
+        19.409799999999905,
+        12.664499999999862,
+        17.082499999999982,
+        14.75570000000016,
+        17.080199999999877
+      ]
+    },
+    "api.seriesOnly.ms": {
+      "statistic": "p95",
+      "value": 22.395,
+      "limit": 400,
+      "samples": [
+        14.710199999999986,
+        15.586699999999837,
+        15.140499999999975,
+        15.857700000000023,
+        14.696200000000317,
+        15.144300000000385,
+        14.686200000000099,
+        15.651000000000295,
+        15.79379999999992,
+        15.199599999999919,
+        14.354100000000017,
+        16.851799999999912,
+        13.629500000000007,
+        14.883600000000115,
+        8.062800000000152,
+        22.394800000000032,
+        16.85649999999987,
+        14.514200000000073,
+        15.534900000000107,
+        15.018399999999929,
+        16.13720000000012,
+        14.768699999999626,
+        15.270399999999881,
+        15.201599999999871,
+        14.742200000000139,
+        16.008499999999913,
+        14.928800000000138,
+        14.567000000000007,
+        16.0317,
+        15.215099999999893,
+        16.232800000000225,
+        14.193299999999908,
+        16.159499999999753,
+        7.438699999999699,
+        24.638300000000072,
+        14.95049999999992,
+        7.95089999999982,
+        22.928699999999935,
+        15.801200000000335,
+        16.76240000000007
+      ]
+    },
+    "api.seriesDetail.ms": {
+      "statistic": "p95",
+      "value": 16.701,
+      "limit": 400,
+      "samples": [
+        15.594500000000153,
+        15.55600000000004,
+        16.00189999999975,
+        3.7114999999998872,
+        11.871099999999842,
+        16.260099999999966,
+        13.904199999999946,
+        16.32009999999991,
+        15.499299999999948,
+        15.85949999999957,
+        15.066400000000158,
+        15.360799999999927,
+        16.178200000000288,
+        15.614000000000033,
+        14.74310000000014,
+        14.677900000000136,
+        16.289900000000216,
+        15.264800000000378,
+        15.213100000000395,
+        16.913300000000163,
+        5.959699999999884,
+        8.529300000000148,
+        14.11200000000008,
+        16.701100000000224,
+        15.490099999999984,
+        15.565000000000055,
+        15.20470000000023,
+        15.02810000000045,
+        14.75880000000052,
+        15.855499999999665,
+        15.857199999999466,
+        5.10570000000007,
+        9.62920000000031,
+        16.21939999999995,
+        18.051400000000285,
+        6.233600000000479,
+        8.321799999999712,
+        13.95049999999992,
+        14.151300000000447,
+        15.274800000000141
+      ]
+    },
+    "api.detail.ms": {
+      "statistic": "p95",
+      "value": 17.089,
+      "limit": 400,
+      "samples": [
+        14.695300000000316,
+        15.586699999999837,
+        14.590799999999945,
+        14.631000000000313,
+        17.381599999999708,
+        14.469000000000051,
+        15.765300000000025,
+        17.771300000000338,
+        12.84060000000045,
+        15.052200000000084,
+        15.511500000000524,
+        16.160100000000057,
+        15.030899999999747,
+        16.72530000000006,
+        13.736700000000383,
+        15.3128999999999,
+        15.560699999999997,
+        15.660399999999754,
+        17.088600000000042,
+        12.772399999999834,
+        15.549299999999675,
+        15.550700000000688,
+        15.76339999999982,
+        14.481600000000071,
+        15.466199999999844,
+        15.472499999999854,
+        15.045100000000275,
+        15.03060000000005,
+        16.55490000000009,
+        15.823900000000322,
+        13.819400000000314,
+        16.345400000000154,
+        15.132599999999911,
+        14.373900000000503,
+        15.07339999999931,
+        16.300499999999374,
+        16.639999999999418,
+        16.33979999999974,
+        14.8774999999996,
+        15.441800000000512
+      ]
+    },
+    "api.words.ms": {
+      "statistic": "p95",
+      "value": 16.057,
+      "limit": 400,
+      "samples": [
+        14.287399999999252,
+        15.66820000000007,
+        6.0523999999995794,
+        8.718600000000151,
+        15.787399999999252,
+        14.90139999999974,
+        15.29280000000017,
+        14.954400000000533,
+        16.05709999999999,
+        15.443399999999201,
+        16.180900000000292,
+        15.234699999999975,
+        15.03650000000016,
+        15.833099999999831,
+        14.544100000000071,
+        15.309799999999996,
+        15.03650000000016,
+        16.155099999999948,
+        15.498199999999997,
+        15.391499999999724,
+        14.990300000000389,
+        15.644200000000637,
+        15.7483000000002,
+        15.479400000000169,
+        15.478700000000572,
+        15.399499999999534,
+        15.151700000000346,
+        15.170799999999872,
+        15.723799999999756,
+        15.169399999999769,
+        14.49579999999969,
+        15.377300000000105,
+        15.503700000000208,
+        15.78819999999996,
+        15.116099999999278,
+        15.509699999999611,
+        15.505100000000311,
+        15.64220000000023,
+        14.962300000000141,
+        15.152399999999943
+      ]
+    },
+    "api.stats.ms": {
+      "statistic": "p95",
+      "value": 15.977,
+      "limit": 400,
+      "samples": [
+        9.948900000000322,
+        14.543099999999868,
+        15.176399999999376,
+        14.904600000000755,
+        15.781199999999444,
+        5.34020000000055,
+        9.525700000000143,
+        15.699300000000221,
+        15.05619999999999,
+        14.696799999999712,
+        15.534899999999652,
+        15.586900000000242,
+        15.505700000000616,
+        15.90769999999975,
+        15.117199999999684,
+        5.615799999999581,
+        9.616799999999785,
+        16.368000000000393,
+        15.277299999999741,
+        15.326499999999214,
+        15.976599999999962,
+        14.998899999999594,
+        15.790800000000672,
+        14.987499999999272,
+        15.632000000000517,
+        14.782499999999345,
+        14.90689999999995,
+        15.287199999999757,
+        15.016200000000026,
+        15.479800000000068,
+        15.452400000000125,
+        14.923200000000179,
+        15.953100000000632,
+        15.25839999999971,
+        15.65519999999924,
+        9.975900000000365,
+        20.40390000000025,
+        15.57510000000002,
+        14.90769999999975,
+        15.541599999999562
+      ]
+    },
+    "render.library.ms": {
+      "statistic": "p95",
+      "value": 311.4,
+      "limit": 2500,
+      "samples": [
+        307.7000000476837,
+        274.69999998807907,
+        262.0999999642372,
+        281.5,
+        248.4000000357628,
+        311.4000000357628,
+        257.5999999642372
+      ]
+    },
+    "render.series.ms": {
+      "statistic": "p95",
+      "value": 317.5,
+      "limit": 2500,
+      "samples": [
+        221.69999998807907,
+        207,
+        234.89999997615814,
+        192.79999995231628,
+        205.5999999642372,
+        317.5,
+        207.69999998807907
+      ]
+    },
+    "render.vocabulary.ms": {
+      "statistic": "p95",
+      "value": 249,
+      "limit": 2500,
+      "samples": [
+        241.80000001192093,
+        199,
+        212.30000001192093,
+        249,
+        197,
+        199.20000004768372,
+        197.80000001192093
+      ]
+    },
+    "render.reader-zh-CN.ms": {
+      "statistic": "p95",
+      "value": 235.6,
+      "limit": 2000,
+      "samples": [
+        227.80000001192093,
+        228.20000004768372,
+        224.30000001192093,
+        214,
+        219.60000002384186,
+        235.5999999642372,
+        222.80000001192093
+      ]
+    },
+    "render.reader-ko-KR.ms": {
+      "statistic": "p95",
+      "value": 206.7,
+      "limit": 2000,
+      "samples": [
+        193.19999998807907,
+        189.4000000357628,
+        203.69999998807907,
+        192.5,
+        197.5,
+        203.0999999642372,
+        206.70000004768372
+      ]
+    },
+    "seek.zh-CN.ms": {
+      "statistic": "max",
+      "value": 109.8,
+      "limit": 150,
+      "samples": [
+        96.80000001192093,
+        100.5,
+        94,
+        98.90000003576279,
+        109.40000003576279,
+        101,
+        109.79999995231628,
+        99.70000004768372
+      ]
+    },
+    "highlight.zh-CN.ms": {
+      "statistic": "max",
+      "value": 0,
+      "limit": 150,
+      "samples": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "seek.ko-KR.ms": {
+      "statistic": "max",
+      "value": 110.1,
+      "limit": 150,
+      "samples": [
+        92.10000002384186,
+        99.30000001192093,
+        110.09999996423721,
+        100.70000004768372,
+        108.20000004768372,
+        99.89999997615814,
+        109.90000003576279,
+        101.39999997615814
+      ]
+    },
+    "highlight.ko-KR.ms": {
+      "statistic": "max",
+      "value": 0,
+      "limit": 150,
+      "samples": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "memory.heapGrowth.bytes": {
+      "statistic": "max",
+      "value": 851248,
+      "limit": 8388608,
+      "samples": [
+        312308,
+        748632,
+        835152,
+        851248
+      ]
+    },
+    "memory.domGrowth.nodes": {
+      "statistic": "max",
+      "value": 0,
+      "limit": 240,
+      "samples": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "editor.inputToPaint.ms": {
+      "statistic": "p95",
+      "value": 33,
+      "limit": 100,
+      "samples": [
+        24,
+        28.399999976158142,
+        32,
+        33,
+        31.5,
+        32,
+        31.600000023841858,
+        32.10000002384186,
+        31.19999998807907,
+        32.60000002384186,
+        32,
+        31.30000001192093,
+        32.30000001192093,
+        32.69999998807907,
+        32.30000001192093,
+        31,
+        31.899999976158142,
+        31.600000023841858,
+        33,
+        32.799999952316284,
+        30.799999952316284,
+        31.80000001192093,
+        32.69999998807907,
+        31.5,
+        32.5,
+        31.899999976158142,
+        32.200000047683716,
+        32,
+        31.69999998807907,
+        32.69999998807907
+      ]
+    },
+    "production.css.gzipBytes": {
+      "statistic": "max",
+      "value": 12023,
+      "limit": 12288,
+      "samples": [
+        12023
+      ]
+    },
+    "production.js.gzipBytes": {
+      "statistic": "max",
+      "value": 172757,
+      "limit": 174080,
+      "samples": [
+        172757
+      ]
+    },
+    "cold.[...404].js.gzipBytes": {
+      "statistic": "max",
+      "value": 93476,
+      "limit": 117760,
+      "samples": [
+        93476
+      ]
+    },
+    "cold.index.js.gzipBytes": {
+      "statistic": "max",
+      "value": 101344,
+      "limit": 117760,
+      "samples": [
+        101344
+      ]
+    },
+    "cold.library.js.gzipBytes": {
+      "statistic": "max",
+      "value": 101161,
+      "limit": 117760,
+      "samples": [
+        101161
+      ]
+    },
+    "cold.series/[seriesId].js.gzipBytes": {
+      "statistic": "max",
+      "value": 100293,
+      "limit": 117760,
+      "samples": [
+        100293
+      ]
+    },
+    "cold.create.js.gzipBytes": {
+      "statistic": "max",
+      "value": 104003,
+      "limit": 117760,
+      "samples": [
+        104003
+      ]
+    },
+    "cold.items/[id]/edit.js.gzipBytes": {
+      "statistic": "max",
+      "value": 107535,
+      "limit": 117760,
+      "samples": [
+        107535
+      ]
+    },
+    "cold.items/[id]/index.js.gzipBytes": {
+      "statistic": "max",
+      "value": 106593,
+      "limit": 117760,
+      "samples": [
+        106593
+      ]
+    },
+    "cold.vocabulary.js.gzipBytes": {
+      "statistic": "max",
+      "value": 103134,
+      "limit": 117760,
+      "samples": [
+        103134
+      ]
+    },
+    "cold.import.js.gzipBytes": {
+      "statistic": "max",
+      "value": 105407,
+      "limit": 117760,
+      "samples": [
+        105407
+      ]
+    },
+    "cold.practice/index.js.gzipBytes": {
+      "statistic": "max",
+      "value": 98426,
+      "limit": 117760,
+      "samples": [
+        98426
+      ]
+    },
+    "cold.practice/[id].js.gzipBytes": {
+      "statistic": "max",
+      "value": 100033,
+      "limit": 117760,
+      "samples": [
+        100033
+      ]
+    },
+    "cold.settings.js.gzipBytes": {
+      "statistic": "max",
+      "value": 97266,
+      "limit": 117760,
+      "samples": [
+        97266
+      ]
+    }
+  },
+  "memory": {
+    "before": {
+      "heap": 6233984,
+      "documents": 3,
+      "nodes": 2602,
+      "jsEventListeners": 150
+    },
+    "samples": [
+      {
+        "heap": 6546292,
+        "documents": 3,
+        "nodes": 2602,
+        "jsEventListeners": 150
+      },
+      {
+        "heap": 6982616,
+        "documents": 3,
+        "nodes": 2602,
+        "jsEventListeners": 150
+      },
+      {
+        "heap": 7069136,
+        "documents": 3,
+        "nodes": 2602,
+        "jsEventListeners": 150
+      },
+      {
+        "heap": 7085232,
+        "documents": 3,
+        "nodes": 2602,
+        "jsEventListeners": 150
+      }
+    ]
+  },
+  "screens": [
+    "library-1280-light.png",
+    "series-1280-light.png",
+    "library-import-1280-light.png",
+    "editor-1280-light.png",
+    "reader-1280-light.png",
+    "vocabulary-1280-light.png",
+    "settings-1280-light.png",
+    "library-1280-dark.png",
+    "series-1280-dark.png",
+    "library-import-1280-dark.png",
+    "editor-1280-dark.png",
+    "reader-1280-dark.png",
+    "vocabulary-1280-dark.png",
+    "settings-1280-dark.png",
+    "library-1440-light.png",
+    "series-1440-light.png",
+    "library-import-1440-light.png",
+    "editor-1440-light.png",
+    "reader-1440-light.png",
+    "vocabulary-1440-light.png",
+    "settings-1440-light.png",
+    "library-1440-dark.png",
+    "series-1440-dark.png",
+    "library-import-1440-dark.png",
+    "editor-1440-dark.png",
+    "reader-1440-dark.png",
+    "vocabulary-1440-dark.png",
+    "settings-1440-dark.png",
+    "library-768-light.png",
+    "series-768-light.png",
+    "library-import-768-light.png",
+    "editor-768-light.png",
+    "reader-768-light.png",
+    "vocabulary-768-light.png",
+    "settings-768-light.png",
+    "library-768-dark.png",
+    "series-768-dark.png",
+    "library-import-768-dark.png",
+    "editor-768-dark.png",
+    "reader-768-dark.png",
+    "vocabulary-768-dark.png",
+    "settings-768-dark.png",
+    "library-loading.png",
+    "library-error.png",
+    "library-empty.png"
+  ],
+  "bundles": {
+    "files": {
+      "/assets/create-DIYcSbnO.js": 134,
+      "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js": 3593,
+      "/assets/styles-XtqzXD1t.js": 2023,
+      "/assets/_id_-CGtCnrCg.js": 6625,
+      "/assets/index-D6yDpjU4.js": 13185,
+      "/assets/index-CoRoTeJz.js": 183,
+      "/assets/settings-DEVyNNoS.js": 3858,
+      "/assets/styles-VrZd8jii.css": 12023,
+      "/assets/_.404_-BA6XHoPj.js": 68,
+      "/assets/vocabulary-D2c5Ac-F.js": 9726,
+      "/assets/DraftEditor-DQ3iKjxU.js": 10461,
+      "/assets/index-CZMq-nkE.js": 5018,
+      "/assets/shared-B4c64PI_.js": 21653,
+      "/assets/runtime-DfAPbcuP.js": 65927,
+      "/assets/library-C4-qDLM5.js": 7753,
+      "/assets/edit-Bvmb3IWm.js": 3666,
+      "/assets/_seriesId_-7VCOCtbi.js": 6885,
+      "/assets/import-C3fJo5T0.js": 11999
+    },
+    "visits": {
+      "[...404]": {
+        "scripts": [
+          "/assets/_.404_-BA6XHoPj.js",
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      },
+      "index": {
+        "scripts": [
+          "/assets/index-CoRoTeJz.js",
+          "/assets/library-C4-qDLM5.js",
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      },
+      "library": {
+        "scripts": [
+          "/assets/library-C4-qDLM5.js",
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      },
+      "series/[seriesId]": {
+        "scripts": [
+          "/assets/_seriesId_-7VCOCtbi.js",
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      },
+      "create": {
+        "scripts": [
+          "/assets/DraftEditor-DQ3iKjxU.js",
+          "/assets/create-DIYcSbnO.js",
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      },
+      "items/[id]/edit": {
+        "scripts": [
+          "/assets/DraftEditor-DQ3iKjxU.js",
+          "/assets/edit-Bvmb3IWm.js",
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      },
+      "items/[id]/index": {
+        "scripts": [
+          "/assets/index-D6yDpjU4.js",
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      },
+      "vocabulary": {
+        "scripts": [
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js",
+          "/assets/vocabulary-D2c5Ac-F.js"
+        ],
+        "inlineBytes": 212
+      },
+      "import": {
+        "scripts": [
+          "/assets/import-C3fJo5T0.js",
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      },
+      "practice/index": {
+        "scripts": [
+          "/assets/index-CZMq-nkE.js",
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      },
+      "practice/[id]": {
+        "scripts": [
+          "/assets/_id_-CGtCnrCg.js",
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      },
+      "settings": {
+        "scripts": [
+          "/assets/runtime-DfAPbcuP.js",
+          "/assets/settings-DEVyNNoS.js",
+          "/assets/shared-B4c64PI_.js",
+          "/assets/styles-XtqzXD1t.js",
+          "/assets/virtual_solid-ssr-entry-client-BbYjRjjQ.js"
+        ],
+        "inlineBytes": 212
+      }
+    }
+  }
+}

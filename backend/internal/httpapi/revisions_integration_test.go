@@ -31,7 +31,8 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	const draftKey = "aa340000-0000-4000-b000-000000000001"
 	const failedKey = "aa340000-0000-4000-b000-000000000002"
 	const readyKey = "aa340000-0000-4000-b000-000000000003"
-	draft := jsonCall("POST", "/items", "", `{"languageCode":"zh-CN","title":"Original","sourceText":"你好。"}`, 201)
+	parent := jsonCall("POST", "/series", "", `{"languageCode":"zh-CN","title":"Revision parent"}`, 201)["id"].(string)
+	draft := jsonCall("POST", "/items", "", `{"seriesId":"`+parent+`","languageCode":"zh-CN","title":"Original","sourceText":"你好。"}`, 201)
 	itemID := draft["id"].(string)
 	item := "/items/" + itemID
 	revisions := item + "/revisions"
@@ -53,6 +54,42 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	jsonCall("POST", item+"/audio/generate", draftKey, `{"expectedVersion":1}`, 202)
 	original := waitAudio(item, "READY")["audioAssetId"].(string)
 	jsonCall("POST", item+"/publish", "", `{"expectedVersion":1}`, 200)
+	if status := jsonCall("GET", item, "", "", 200)["readingStatus"]; status != "new" {
+		t.Fatalf("first publication reading status = %v", status)
+	}
+	statusPath := item + "/reading-status"
+	auto := func(asset, status string) string {
+		return fmt.Sprintf(`{"mode":"automatic","readingStatus":%q,"audioAssetId":%q}`, status, asset)
+	}
+	checkStatus := func(input, want string) {
+		t.Helper()
+		if r := jsonCall("PUT", statusPath, "", input, 200); r["id"] != itemID || r["readingStatus"] != want {
+			t.Fatalf("%s returned %v, want %s", input, r, want)
+		}
+	}
+	const reset = `{"mode":"manual","readingStatus":"new"}`
+	published := jsonCall("GET", item, "", "", 200)
+	start, end := auto(original, "in_progress"), auto(original, "completed")
+	checkStatus(start, "in_progress")
+	checkStatus(start, "in_progress")
+	checkStatus(end, "completed")
+	checkStatus(start, "completed")
+	checkStatus(reset, "new")
+	checkStatus(end, "completed")
+	checkStatus(`{"mode":"manual","readingStatus":"in_progress"}`, "in_progress")
+	checkStatus(reset, "new")
+	// Two tabs may finish and start in either order. Completion must stick.
+	race := make(chan *httptest.ResponseRecorder, 2)
+	for _, input := range []string{start, end} {
+		go func() { race <- call("PUT", statusPath, "", input) }()
+	}
+	for range 2 {
+		audioResult(t, <-race, 200)
+	}
+	if r := jsonCall("GET", item, "", "", 200); r["readingStatus"] != "completed" ||
+		r["version"] != published["version"] || r["updatedAt"] != published["updatedAt"] {
+		t.Fatal(r)
+	}
 	originalURL := item + "/audio?audioAssetId=" + original
 	reader := call("GET", originalURL, "", "")
 	if reader.Code != 200 {
@@ -143,6 +180,37 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	}
 	assertAPIError(t, call("POST", rev+"/publish", "", body(2, candidate)), 409, "VERSION_CONFLICT")
 	assertAPIError(t, call("POST", rev+"/publish", "", body(3, original)), 409, "AUDIO_NOT_READY")
+	// Hold the asset swap open until an old recording's completion is
+	// blocked on the row. The conditional UPDATE must recheck the pin.
+	checkStatus(reset, "new")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, "UPDATE library_items SET active_audio_asset_id=$2 WHERE id=$1", itemID, candidate); err != nil {
+		t.Fatal(err)
+	}
+	go func() { race <- call("PUT", statusPath, "", end) }()
+	for {
+		var waiting bool
+		if err = tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if result := audioResult(t, <-race, 200); result["readingStatus"] != "new" {
+		t.Fatal(result)
+	}
+	checkStatus(auto(candidate, "completed"), "completed")
 	// Simulate a changed base even with the expected item version.
 	for _, base := range []string{candidate, original} {
 		if _, err := pool.Exec(t.Context(), "UPDATE library_items SET active_audio_asset_id=$2 WHERE id=$1", itemID, base); err != nil {
@@ -172,11 +240,23 @@ func TestWorkingRevisionPostgres(t *testing.T) {
 	if expected.Code != 200 || actual.Code != 200 || !bytes.Equal(actual.Body.Bytes(), expected.Body.Bytes()) ||
 		view["audioAssetId"] != candidate || view["sourceText"] != source || view["speakingRate"] != 0.75 ||
 		view["version"] != float64(4) || view["notes"] != "Kept" || view["isFavorite"] != true || view["title"] != "Retitled" ||
-		view["description"] != "Description" || view["difficulty"] != "advanced" || view["transcript"] == nil {
+		view["description"] != "Description" || view["difficulty"] != "advanced" || view["transcript"] == nil ||
+		view["readingStatus"] != "completed" {
 		t.Fatalf("incorrect published revision: %v, stream %d", view, actual.Code)
 	}
 	assertAPIError(t, call("GET", rev, "", ""), 404, "REVISION_NOT_FOUND")
 	assertAPIError(t, call("GET", originalURL, "", ""), 404, "AUDIO_NOT_FOUND")
+	summary := jsonCall("GET", "/series/"+parent, "", "", 200)["series"].(map[string]any)
+	if summary["version"] != float64(2) || summary["suggestedItemId"] != itemID || summary["readingStatus"] != "completed" || view["series"].(map[string]any)["id"] != parent {
+		t.Fatal(summary)
+	}
+	if res := call("DELETE", "/series/"+parent+"?expectedVersion=2", "", ""); res.Code != 204 {
+		t.Fatal(res.Body)
+	}
+	checkStatus(reset, "new")
+	checkStatus(start, "new")
+	checkStatus(end, "new")
+	checkStatus(auto(candidate, "completed"), "completed")
 
 	// Discarding a playable candidate releases its private file. The active
 	// recording stays accessible, including when both have identical inputs.

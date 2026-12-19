@@ -1,5 +1,6 @@
 # Run in a separate Windows PowerShell process with ports 18445 and 18446 free.
 # The source and restore projects are disposable. The synthetic backup is kept in TEMP.
+param([string]$PreviousMockImage, [switch]$CheckReaders)
 $ErrorActionPreference = 'Stop'
 $workspace = Split-Path -Parent $PSScriptRoot
 $destination = Join-Path ([IO.Path]::GetTempPath()) ('TaoTale 44 rehearsal ' + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -35,9 +36,20 @@ function AssetHash($url) {
     Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file
     (Get-FileHash -LiteralPath $file).Hash
 }
+function CheckReader($phase, $fixture) {
+    if (!$CheckReaders) { return }
+    $state = Join-Path $destination ($fixture.language + '.json')
+    & node (Join-Path $workspace 'frontend/scripts/restore-reader.mjs') $phase $fixture.path $state
+    if ($LASTEXITCODE) { throw "Reader check failed during $phase." }
+}
+function CheckSeries($port, $fixture) {
+    if ((Request $port $fixture.seriesPath | ConvertTo-Json -Depth 12 -Compress) -cne $fixture.seriesDetail) { throw 'Series or chapter order differs.' }
+    if ((Request $port $fixture.path | ConvertTo-Json -Depth 12 -Compress) -cne $fixture.article) { throw 'Reader payload differs.' }
+}
 $restored = $null
 try {
-    Docker @source build api | Out-Null
+    if ($PreviousMockImage) { Docker tag $PreviousMockImage "${project}-api:latest" }
+    else { Docker @source build api | Out-Null }
     Docker @source up --no-build --wait
     Wait-Ready 18445
     $coverData = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQMEgAAAD0AKHM0q+FAAAAAElFTkSuQmCC')
@@ -64,13 +76,55 @@ try {
             throw "Rehearsal fixture incomplete for $language."
         }
         $audioPath = "$path/audio?audioAssetId=$($article.audioAssetId)"
+        $draft = Request 18445 '/items' POST @{languageCode=$language;title="Draft $language";sourceText=$sourceText}
         @{
+            language = $language; draft = $draft.id
             path = $path; article = ($article | ConvertTo-Json -Depth 12 -Compress)
             vocab = "/vocabulary/$($entry.id)"
             word = (Request 18445 "/vocabulary/$($entry.id)" | ConvertTo-Json -Depth 12 -Compress)
             audioPath = $audioPath; audioHash = (AssetHash "http://127.0.0.1:18445/api/v1$audioPath")
         }
     }
+    foreach ($fixture in $fixtures) { CheckReader 'before' $fixture }
+    if ($PreviousMockImage) {
+        Docker @source stop api
+        $previous = Docker @source run --rm --no-deps -T api -check-backup | ConvertFrom-Json
+        if ($previous.schemaRevision -ne 14) { throw 'Expected a pre-Series mock image at schema 14.' }
+        Write-Host "Starting at schema $($previous.schemaRevision)."
+        Docker @source build api | Out-Null
+        Docker @source up --no-build --force-recreate --no-deps --wait api
+        Wait-Ready 18445
+    }
+    foreach ($fixture in $fixtures) {
+        $article = Request 18445 $fixture.path
+        $before = $fixture.article | ConvertFrom-Json
+        foreach ($field in $before.PSObject.Properties.Name) {
+            if ((ConvertTo-Json -Depth 12 -Compress -InputObject $before.$field) -cne
+                (ConvertTo-Json -Depth 12 -Compress -InputObject $article.$field)) { throw "Migration changed $field." }
+        }
+        $draft = Request 18445 "/items/$($fixture.draft)"
+        if ($article.readingStatus -ne 'new' -or $null -ne $draft.readingStatus -or $draft.sourceText -cne $article.sourceText -or
+            (AssetHash "http://127.0.0.1:18445/api/v1$($fixture.audioPath)") -cne $fixture.audioHash) { throw 'Migration changed item data.' }
+        CheckReader 'after' $fixture
+        $series = Request 18445 '/series' POST @{languageCode=$fixture.language;title="Restore $($fixture.language)";topicIds=@($topic.id);coverImageId=$cover.id}
+        $fixture.seriesPath = "/series/$($series.id)"
+        Request 18445 "$($fixture.seriesPath)/favorite" PUT @{isFavorite=$true} | Out-Null
+        Request 18445 "$($fixture.seriesPath)/items" POST @{expectedVersion=1;itemIds=@($draft.id,$article.id)} | Out-Null
+        Request 18445 "$($fixture.path)/reading-status" PUT @{mode='manual';readingStatus='completed'} | Out-Null
+        $detail = Request 18445 $fixture.seriesPath
+        $updated = Request 18445 $fixture.path
+        if (!$detail.series.isFavorite -or $detail.series.topics[0].id -ne $topic.id -or $detail.series.coverImageId -ne $cover.id -or
+            $detail.chapters.Count -ne 2 -or $detail.chapters[0].itemId -ne $draft.id -or $detail.chapters[0].position -ne 1 -or
+            $detail.chapters[1].itemId -ne $article.id -or $detail.chapters[1].position -ne 2 -or $updated.seriesContext.id -ne $series.id -or
+            $updated.readingStatus -ne 'completed' -or !$updated.isFavorite) { throw 'Series fixture incomplete.' }
+        $fixture.seriesDetail = $detail | ConvertTo-Json -Depth 12 -Compress
+        $fixture.article = $updated | ConvertTo-Json -Depth 12 -Compress
+    }
+    # Reuse the exact request after restoring the receipt and its Topic.
+    $importKey = [guid]::NewGuid().ToString()
+    $document = [ordered]@{items=@();series=@([ordered]@{languageCode='ko-KR';title='Imported';topics=@('Rehearsal import');items=@()})}
+    $counts = Request 18445 '/import/library' POST $document $true $importKey
+    if ($counts.seriesCreated -ne 1 -or $counts.topicsCreated -ne 1) { throw 'Import fixture incomplete.' }
     # Keep a confirmed review, its Undo checkpoint and the opposite prompt live across restore.
     $start = @{sessionId=[guid]::NewGuid().ToString();config=@{languageCode='zh-CN';workflow='CUSTOM';direction='MIXED';size='ALL';filters=@{status='LEARNING'}}}
     $sessionPath = "/practice/sessions/$($start.sessionId)"
@@ -87,12 +141,20 @@ try {
     $out = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $script -Backup -Path $bundle -EnvFile $envfile
     if ($LASTEXITCODE -or $out -ne $bundle) { throw 'Unexpected backup output.' }
     if (!(Get-Acl -LiteralPath $bundle).AreAccessRulesProtected) { throw 'Backup ACL still inherits its parent permissions.' }
+    $manifest = Get-Content -LiteralPath (Join-Path $bundle 'manifest.json') -Raw | ConvertFrom-Json
+    Write-Host "Schema $($manifest.schemaRevision) database digest $($manifest.databaseContentSha256)"
     Wait-Ready 18445
+    foreach ($fixture in $fixtures) { CheckSeries 18445 $fixture }
     $restored = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $script -Restore -Path $bundle -Port 18446 -EnvFile $envfile
     if ($LASTEXITCODE -or $restored -cnotmatch '^taotale-restore-[0-9a-f]{32}$') { throw 'Restore did not return its project name.' }
     Wait-Ready 18446
+    $retry = Request 18446 '/import/library' POST $document $true $importKey
+    if (($counts | ConvertTo-Json -Compress) -cne ($retry | ConvertTo-Json -Compress) -or
+        (Request 18446 '/series?languageCode=ko-KR&q=Imported').total -ne 1) { throw 'Restored Library import replay diverged.' }
+    Write-Host 'Verified restored Library import receipt and single creation.'
     foreach ($fixture in $fixtures) {
-        if ((Request 18446 $fixture.path | ConvertTo-Json -Depth 12 -Compress) -cne $fixture.article) { throw 'Restored Reader payload differs.' }
+        CheckSeries 18446 $fixture
+        CheckReader 'restored' $fixture
         if ((Request 18446 $fixture.vocab | ConvertTo-Json -Depth 12 -Compress) -cne $fixture.word) { throw 'Restored vocabulary differs.' }
         if ((AssetHash "http://127.0.0.1:18446/api/v1$($fixture.audioPath)") -cne $fixture.audioHash) { throw 'Restored audio differs.' }
         $reader = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:18446$($fixture.path)"
@@ -127,6 +189,9 @@ try {
         [IO.File]::WriteAllBytes($checksums, $original)
     }
     Write-Host 'Tampered backup was rejected before restore.'
+    foreach ($name in 'database.dump','media.tar.gz','media.sha256') {
+        Write-Host "$name SHA256 $((Get-FileHash -LiteralPath (Join-Path $bundle $name)).Hash)"
+    }
 } finally {
     if ($restored -cmatch '^taotale-restore-[0-9a-f]{32}$') { Docker compose --env-file $envfile -f $composeFile -p $restored down --volumes }
     Docker @source down --volumes

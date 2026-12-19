@@ -83,14 +83,26 @@ def run(output):
                 'cd "$MEDIA_ROOT"; while IFS="|" read -r src dst; do ln -- "$src" "$dst"; done', input=files)
         counts = sql(b"""SELECT language_code,count(*) FILTER (WHERE published_at IS NOT NULL),
             count(*) FILTER (WHERE published_at IS NULL),(SELECT count(*) FROM vocabulary_entries v
-            WHERE v.language_code=i.language_code),(SELECT count(*) FROM topics) FROM library_items i
+            WHERE v.language_code=i.language_code),(SELECT count(*) FROM topics),
+            count(DISTINCT series_id),count(series_id) FROM library_items i
             GROUP BY language_code ORDER BY language_code;""")
-        if counts.splitlines() != [b"ko-KR|500|50|5000|100", b"zh-CN|500|50|5000|100"]:
+        if counts.splitlines() != [b"ko-KR|500|50|5000|100|20|200", b"zh-CN|500|50|5000|100|20|200"]:
             raise ValueError("Incomplete F7 dataset")
+        series = dict(line.split("|") for line in sql(
+            b"SELECT language_code,id FROM library_series WHERE title='F7 Series 20'").decode().splitlines())
+        # Exercise the generated query itself, including its projection and pagination.
+        source = (ROOT / "backend/internal/persistence/queries/browse.sql.go").read_text(encoding="utf8")
+        query = source.split("const browseLibrary = `", 1)[1].split("`", 1)[0]
+        for name, args in {
+            "default": "0,8,'','zh-CN','all',false,'','all','all',false,NULL,'newest'",
+            "combined": "0,8,'advanced','ko-KR','all',true,'','published','in_progress',false,NULL,'title_asc'",
+        }.items():
+            plan = sql(f"PREPARE browse AS {query}; EXPLAIN (ANALYZE, BUFFERS) EXECUTE browse({args});".encode())
+            (output / f"browse-{name}.txt").write_bytes(plan)
         dist = "/opt/taotale/frontend/"
         names = compose("exec", "-T", "api", "find", dist, "-type", "f", capture_output=True, text=True).stdout.splitlines()
-        assets = ["/" + name.removeprefix(dist) for name in names if name.endswith((".js", ".css"))]
-        config = {"base": base, "items": items, "assets": assets, "output": str(output.resolve())}
+        assets = ["/" + name.removeprefix(dist) for name in names if name.endswith((".js", ".mjs", ".css"))]
+        config = {"base": base, "items": items, "series": series, "assets": assets, "output": str(output.resolve())}
         subprocess.run(["node", "scripts/quality.mjs"], cwd=ROOT / "frontend", check=True,
                        input=json.dumps(config).encode())
     finally:

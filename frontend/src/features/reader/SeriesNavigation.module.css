@@ -1,0 +1,85 @@
+.header,
+.footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+  padding: var(--space-12) clamp(16px, 3vw, 36px);
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+.header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-soft);
+  border-radius: var(--radius-paper) var(--radius-paper) 0 0;
+}
+.header p {
+  flex-basis: 100%;
+}
+.parent,
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-weight: 600;
+  text-underline-offset: 0.2em;
+}
+.parent {
+  flex: 1 1 12rem;
+}
+.parent svg,
+.footer svg {
+  flex-shrink: 0;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.picker {
+  width: min(23rem, calc(100vw - 2 * var(--space-16)));
+  max-height: min(23rem, 55vh);
+  padding: var(--space-8);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.picker ol {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.picker li > * {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-12);
+  min-height: 44px;
+  border-radius: var(--radius-control);
+  text-decoration: none;
+}
+.picker a {
+  color: var(--color-text);
+}
+.picker a:hover {
+  background: var(--color-surface-soft);
+}
+.picker [aria-current] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.draft {
+  color: var(--color-text-muted);
+}
+.footer {
+  border-top: 1px solid var(--color-border);
+  justify-content: flex-end;
+  min-height: 60px;
+  scroll-margin-bottom: var(--dock-height);
+}
+.footer a {
+  min-height: 40px;
+}

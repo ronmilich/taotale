@@ -68,12 +68,19 @@ func (s Library) openCover(record queries.MediaImage) (*media.File, error) {
 }
 
 func (s Library) claimCover(ctx context.Context, q *queries.Queries, id pgtype.UUID) error {
+	return s.claimCoverWithinLimit(ctx, q, id, 0)
+}
+
+func (s Library) claimCoverWithinLimit(ctx context.Context, q *queries.Queries, id pgtype.UUID, maxBytes int64) error {
 	if !id.Valid {
 		return nil
 	}
 	record, err := q.ClaimCoverImage(ctx, id)
 	if err != nil {
 		return missing(err, ErrCoverNotFound)
+	}
+	if maxBytes > 0 && record.SizeBytes > maxBytes {
+		return ErrCoverNotFound
 	}
 	file, err := s.openCover(record)
 	if err != nil {

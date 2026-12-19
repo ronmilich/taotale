@@ -1,5 +1,7 @@
 # 06 — TaoTale: Text segmentation, audio alignment and Reader synchronization
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Playback advancing and ending can update reading status only for the active recording. Status survives revision publication. Chapter changes remount the Reader and use the destination recording’s own resume key (§§10–13).
+
 **Status:** MVP implementation specification for `zh-CN` and `ko-KR`. TAO-03 verified Go/Azure feasibility for the two candidate voices on Linux amd64. Language-specific segmentation, migration compatibility and production recording validation have their own milestones.
 
 **Authority:** [01 — Product overview](01-taotale-overview-and-features.md) defines MVP scope; [03 — Client](03-taotale-client.md) defines the SolidJS Reader; [04 — Backend](04-taotale-backend.md) defines Go/Gin/Azure adapters; [05 — Database](05-taotale-database.md) defines persisted job, asset and segment fields. Historical reference: Mandarin Reader SYN/SEG/ALN rules and D-08/23/31–33/37/45/54/55. Where they conflict, current TaoTale decisions win.

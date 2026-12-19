@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { createStore, flush } from "solid-js";
 import { customFilters, initialFilters, readSettings, saveSettings, sizes } from "./setup";
 
 afterEach(() => {
@@ -35,4 +36,21 @@ it("omits unrestricted filters and validates whole positive thresholds before pr
     ...selection,
     minimumPreviousFailures: 2,
   });
+});
+
+it("keeps a submitted filter snapshot independent of later edits", () => {
+  const [filters, setFilters] = createStore({
+    ...initialFilters(),
+    topicIds: ["topic"],
+    libraryItemIds: ["item"],
+  });
+  const submitted = customFilters(filters);
+  setFilters((draft) => {
+    draft.topicIds.push("another");
+    draft.libraryItemIds.length = 0;
+    draft.status = "ACQUIRED";
+  });
+  flush();
+  expect(customFilters(filters)).toEqual({ status: "ACQUIRED", topicIds: ["topic", "another"] });
+  expect(submitted).toEqual({ status: "LEARNING", topicIds: ["topic"], libraryItemIds: ["item"] });
 });

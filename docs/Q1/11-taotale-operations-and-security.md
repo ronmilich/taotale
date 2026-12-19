@@ -1,5 +1,7 @@
 # 11 — TaoTale local operations, deployment and security
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Back up the database and media as a pair before upgrade. Verify restored Series, order, Topics, Favorites, reading status and pinned recordings on a separate installation (§21.9).
+
 **Status:** Target MVP operating model, revised **25 November 2026**. **Authority:** [01 — Overview](01-taotale-overview-and-features.md), [04 — Go backend](04-taotale-backend.md), [05 — PostgreSQL model](05-taotale-database.md), [10 — API](10-taotale-api.md), and [12 — Quality](12-taotale-quality-and-acceptance.md). Commands and configuration keys shown here are **proposed implementation conventions**, not verified commands from an existing TaoTale repository.
 
 ## 1. Deployment boundary and selected stack

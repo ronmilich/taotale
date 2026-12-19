@@ -128,13 +128,18 @@ test("loads a UTF-8 file and keeps drafts out of browser storage", async ({ page
   await page.goto("/import");
   const source = page.getByLabel("Vocabulary JSON");
   const content = '[{"word":"도서관","meaning":"Library"}]';
-  await page.getByLabel("Upload JSON file").evaluate((input: HTMLInputElement, text) => {
-    const files = new DataTransfer();
-    files.items.add(new File([text], "vocabulary.json", { type: "application/json" }));
-    input.files = files.files;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  }, content);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Upload file" }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "vocabulary.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(content),
+  });
   await expect(source).toHaveValue(content);
+  await expect(source.locator("..").locator("pre")).toHaveText(content);
+  await expect(source).toHaveCSS("color", "rgba(0, 0, 0, 0)");
   await expect(
     page.getByText(`${new TextEncoder().encode(content).length} / 1,000,000 UTF-8 bytes`, {
       exact: false,

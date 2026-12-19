@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 
-export async function reviewScreens(browser, base, items, output) {
+export async function reviewScreens(browser, base, items, series, output) {
   const screens = [];
   for (const [width, height] of [
     [1280, 800],
@@ -18,6 +18,8 @@ export async function reviewScreens(browser, base, items, output) {
       page.on("dialog", (dialog) => void dialog.accept());
       const views = [
         ["library", "/library", "article h2"],
+        ["series", "/series/" + series["zh-CN"], "#series-title"],
+        ["library-import", "/import?category=library", "textarea"],
         ["editor", "/create", "textarea"],
         [
           "reader",
@@ -132,7 +134,7 @@ export async function reviewScreens(browser, base, items, output) {
     release = resolve;
   });
   await page.route(
-    "**/api/v1/items?**",
+    "**/api/v1/library?**",
     async (route) => {
       await held;
       await route.fulfill({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE" } } });

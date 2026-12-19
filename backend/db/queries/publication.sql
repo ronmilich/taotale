@@ -22,7 +22,7 @@ FOR SHARE OF g, a;
 
 -- name: PublishItem :execrows
 UPDATE public.library_items
-SET published_at = statement_timestamp(), updated_at = statement_timestamp(), version = version + 1,
+SET published_at = statement_timestamp(), reading_status = 'new', updated_at = statement_timestamp(), version = version + 1,
     active_audio_asset_id = sqlc.arg(asset_id), voice_id = sqlc.arg(voice_id), speaking_rate = sqlc.arg(speaking_rate)
 WHERE library_items.id = sqlc.arg(item_id) AND published_at IS NULL AND version = sqlc.arg(expected_version)
   AND user_id = (SELECT u.id FROM public.users u WHERE u.singleton);

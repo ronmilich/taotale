@@ -1,6 +1,7 @@
 import { ChevronRight } from "@lucide/solid";
 import { For, Show, createEffect } from "solid-js";
 import type { Topic, VocabularyEntry, VocabularyStatus } from "../../api/client";
+import { createSelectionLookup } from "../selectionLookup";
 import styles from "./Vocabulary.module.css";
 import { WordStatus, WordTopics } from "./WordBadges";
 import { readingLabel } from "./words";
@@ -17,6 +18,7 @@ export default function VocabularyTable(props: {
   open: (id: string) => void;
 }) {
   let selectAll!: HTMLInputElement;
+  const selected = createSelectionLookup(() => props.selected);
   const all = () => props.selected.length === props.words.length && props.words.length > 0;
   createEffect(
     () => props.selected.length > 0 && !all(),
@@ -53,7 +55,7 @@ export default function VocabularyTable(props: {
       <tbody>
         <For each={props.words} keyed={(word) => word.id}>
           {(word) => {
-            const checked = () => props.selected.includes(word().id);
+            const checked = () => selected[word().id] === true;
             return (
               <tr
                 data-selected={checked() ? "true" : undefined}

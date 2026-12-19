@@ -1,10 +1,11 @@
-import { useBeforeLeave, type BeforeLeaveEventArgs } from "@solidjs/router";
+import { useBeforeLeave, useLocation, type BeforeLeaveEventArgs } from "@solidjs/router";
 import { Show, createEffect, createSignal } from "solid-js";
 import { ApiError, getItem, patchItem, type Item } from "../../api/client";
 import { useFavorite } from "../library/useFavorite";
 import styles from "./ReaderArticle.module.css";
 
 export default function ReaderActions(props: { item: Item; download?: string }) {
+  const location = useLocation();
   const { favorite, pending, failed, toggle } = useFavorite(() => props.item);
 
   return (
@@ -12,6 +13,7 @@ export default function ReaderActions(props: { item: Item; download?: string }) 
       <a
         class={["ui-button ui-button--quiet ui-button--toggle ui-button--icon", styles.icon]}
         href={`/items/${encodeURIComponent(props.item.id)}/edit`}
+        state={JSON.stringify(location.state)}
         aria-label="Edit article"
         title="Edit article"
       >

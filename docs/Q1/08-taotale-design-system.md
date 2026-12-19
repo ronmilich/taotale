@@ -1,5 +1,7 @@
 # 08 — TaoTale Iris visual design system
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Every Library card shows a text status or availability. Reuse the existing semantic colors and controls for Series metadata, progress and the reorder handle (§§7–9, 21.8).
+
 **Status:** Application-owned MVP visual specification, revised **25 November 2026**. **Authority:** [01 — Product](01-taotale-overview-and-features.md), [03 — Client](03-taotale-client.md), [09 — UI states](09-taotale-ui-states.md).
 
 ## 1. Vision: Iris Reading Studio

@@ -1,39 +1,57 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Item, Topic } from "../src/api/client";
-
-async function publishedArticle(
-  request: APIRequestContext,
-  languageCode: Item["languageCode"],
-  sourceText: string,
-) {
-  const draft = await request.post("/api/v1/items", {
-    data: { languageCode, title: "Reader fixture", sourceText },
-  });
-  expect(draft.status()).toBe(201);
-  const { id, version } = (await draft.json()) as Item;
-  const api = `/api/v1/items/${id}`;
-  const job = await request.post(`${api}/audio/generate`, {
-    headers: { "Idempotency-Key": crypto.randomUUID() },
-    data: { expectedVersion: version },
-  });
-  expect(job.status()).toBe(202);
-  const { generationId } = await job.json();
-  await expect
-    .poll(
-      async () => {
-        const response = await request.get(`${api}/audio/generations/${generationId}`);
-        return (await response.json()).status;
-      },
-      { timeout: 15_000 },
-    )
-    .toBe("READY");
-  const published = await request.post(`${api}/publish`, { data: { expectedVersion: version } });
-  expect(published.status()).toBe(200);
-  return api;
-}
+import { publishedArticle } from "./readerFixture";
 
 const chinese = "  第一行𠀀。🙂\r\n\r\n第二行，保留空行。\t ";
 const korean = "  첫 줄이에요.🙂\n\n둘째 줄도 그대로예요.\r ";
+
+test("anchors unsegmented Korean text and keeps the toolbar usable at 200% zoom", async ({
+  page,
+  request,
+}) => {
+  const paragraph =
+    "창밖의 꽃에는 이슬이 맺혀 있었어요. 저는 창가에 앉아 바람에 나뭇잎이 흔들리는 소리를 들으며 차를 천천히 마셨어요.\n";
+  const source = paragraph.repeat(19);
+  const api = await publishedArticle(request, "ko-KR", source);
+  await page.route("**" + api, async (route) => {
+    const response = await route.fetch();
+    const item = await response.json();
+    delete item.transcript;
+    await route.fulfill({ response, json: item });
+  });
+  await page.goto(api.replace("/api/v1", ""));
+  const body = page.getByRole("region", { name: "Transcript" });
+  await expect(body).toHaveAttribute("lang", "ko-KR");
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "2";
+  });
+  const trigger = page.getByRole("button", { name: "Reading appearance" });
+  await trigger.press("Enter");
+  const panel = page.getByRole("region", { name: "Reading appearance" });
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(
+    (await page.getByRole("region", { name: "Article audio" }).boundingBox())!.y,
+  );
+  await panel.getByRole("radio", { name: "Sans" }).click();
+  await expect(body).toHaveCSS("font-family", /Malgun Gothic.*Noto Sans CJK KR/);
+  const range = await body.evaluateHandle((el, offset) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    range.setStart(walker.nextNode()!, offset);
+    range.collapse(true);
+    window.scrollBy(0, range.getBoundingClientRect().top + 4);
+    return range;
+  }, paragraph.length * 6);
+  const top = () => range.evaluate((r) => r.getBoundingClientRect().top);
+  const before = await top();
+  await panel.getByRole("button", { name: "Increase text size" }).click();
+  await expect(body).toHaveCSS("font-size", "24px");
+  expect(Math.abs((await top()) - before)).toBeLessThan(3);
+  expect(await body.textContent()).toBe(source);
+});
 
 test("edits and reviews published metadata while preserving the pinned recording", async ({
   page,
@@ -202,6 +220,17 @@ for (const [language, source] of [
     } else {
       await expect(transcript).toHaveCSS("font-family", /Noto Serif KR.*Batang.*Malgun Gothic/);
       await expect(transcript).toHaveCSS("word-break", "keep-all");
+      for (const weight of [400, 700]) {
+        expect(
+          await page.evaluate(
+            async (weight) =>
+              (
+                await document.fonts.load(`${weight} 22px "TaoTale Noto Serif KR"`, "첫 줄이에요")
+              ).some((font) => font.status === "loaded"),
+            weight,
+          ),
+        ).toBe(true);
+      }
     }
   });
 
@@ -313,6 +342,10 @@ test("preserves selections and play state, resumes per recording and restarts af
   const api = await publishedArticle(request, "ko-KR", korean);
   const item = (await (await request.get(api)).json()) as Item;
   const key = `taotale.playback.v1.${item.id}.${item.audioAssetId}`;
+  const changes: unknown[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith(`${api}/reading-status`)) changes.push(req.postDataJSON());
+  });
   const route = api.replace("/api/v1", "");
   await page.goto(route);
   const player = page.getByRole("region", { name: "Article audio" });
@@ -363,6 +396,8 @@ test("preserves selections and play state, resumes per recording and restarts af
   await page.keyboard.press("End");
   expect(await readTime()).toBeCloseTo(item.transcript!.durationMs / 1000, 3);
   await page.keyboard.press("Home");
+  await expect(page.getByRole("button", { name: "Reading status: Not started" })).toBeVisible();
+  expect(changes).toEqual([]);
   await play.click();
   await parts.nth(1).click();
   await expect
@@ -375,11 +410,16 @@ test("preserves selections and play state, resumes per recording and restarts af
     .toBe(true);
   await expect(play).toBeEnabled();
   await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.ended)).toBe(true);
+  await expect(page.getByRole("button", { name: "Reading status: Completed" })).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBeNull();
   await play.click();
   await expect(pause).toBeVisible();
   expect(await readTime()).toBeLessThan(second.startMs / 1000);
   await pause.click();
+  expect(changes).toEqual([
+    { mode: "automatic", readingStatus: "in_progress", audioAssetId: item.audioAssetId },
+    { mode: "automatic", readingStatus: "completed", audioAssetId: item.audioAssetId },
+  ]);
   const link = page.getByRole("link", { name: "Download Audio" });
   expect(await link.getAttribute("href")).toBe(
     `${api}/audio/download?audioAssetId=${item.audioAssetId}`,
@@ -442,12 +482,45 @@ test("keeps the transcript readable through corrupt timing and a missing recordi
   await failure;
   await expect(retry).toBeVisible();
   await expect(audio).toHaveCount(0);
+  await page.getByRole("button", { name: "Reading status: Not started" }).click();
+  await page.getByRole("button", { name: "Completed", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reading status: Completed" })).toBeFocused();
   expect(await transcript.textContent()).toBe(chinese);
   await retry.click();
   await expect
     .poll(() => audio.evaluate((element: HTMLAudioElement) => element.duration))
     .toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Reading status: Completed" })).toBeVisible();
   expect(await transcript.textContent()).toBe(chinese);
+});
+
+test("manual reset keeps the same recording playing and suppresses completion until remount", async ({
+  page,
+  request,
+}) => {
+  const api = await publishedArticle(request, "zh-CN", chinese.repeat(8));
+  await page.goto(api.replace("/api/v1", ""));
+  const audio = page.locator("audio");
+  const original = (await audio.elementHandle())!;
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  const progress = page.getByRole("button", { name: "Reading status: In progress" });
+  await progress.press("Enter");
+  await page.keyboard.press("Tab");
+  const reset = page.getByRole("button", { name: "Not started", exact: true });
+  await expect(reset).toBeFocused();
+  await reset.press("Enter");
+  await expect(page.getByRole("button", { name: "Reading status: Not started" })).toBeFocused();
+  expect(await original.evaluate((el: HTMLAudioElement) => el.isConnected && !el.paused)).toBe(
+    true,
+  );
+  await audio.evaluate((el: HTMLAudioElement) => {
+    el.currentTime = el.duration - 0.25;
+  });
+  await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.ended)).toBe(true);
+  expect((await (await request.get(api)).json()).readingStatus).toBe("new");
+  await page.reload();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(progress).toBeVisible();
 });
 
 test("keeps the recording and transcript mounted while changing favorite, notes and theme", async ({

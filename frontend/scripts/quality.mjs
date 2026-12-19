@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { cpus, totalmem, release, platform } from "node:os";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
 import { chromium } from "@playwright/test";
+import { measureBundles } from "./quality-bundles.mjs";
 import { reviewScreens } from "./quality-screens.mjs";
 
-const { base, items, assets, output } = JSON.parse(readFileSync(0, "utf8"));
+const { base, items, series, assets, output } = JSON.parse(readFileSync(0, "utf8"));
 const browser = await chromium.launch();
 const report = {
   environment: {
@@ -17,7 +17,7 @@ const report = {
     logicalCPUs: cpus().length,
     memoryGiB: Math.round(totalmem() / 2 ** 30),
   },
-  dataset: { published: 1000, drafts: 100, words: 10000, topics: 100 },
+  dataset: { published: 1000, drafts: 100, words: 10000, topics: 100, series: 40, chapters: 400 },
   measurements: {},
 };
 const failures = [];
@@ -39,7 +39,15 @@ const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 async function apiMeasurements() {
   for (const [label, path] of Object.entries({
+    library: (lang, i) =>
+      "/library?languageCode=" + lang + (i % 3 === 0 ? "&favoritesOnly=true" : ""),
     items: (lang, i) => "/items?languageCode=" + lang + (i % 3 === 0 ? "&favoritesOnly=true" : ""),
+    combined: (lang) =>
+      "/library?languageCode=" +
+      lang +
+      "&status=published&difficulty=advanced&readingStatus=in_progress&sort=title_asc",
+    seriesOnly: (lang) => "/library?type=series&languageCode=" + lang,
+    seriesDetail: (lang) => "/series/" + series[lang],
     detail: (lang) => "/items/" + items[lang + "-long"],
     words: (lang, i) => "/vocabulary?languageCode=" + lang + (i % 3 === 0 ? "&page=8" : ""),
     stats: (lang) => "/vocabulary/stats?languageCode=" + lang,
@@ -47,26 +55,19 @@ async function apiMeasurements() {
     const samples = [];
     for (let i = 0; i < 45; i++) {
       const start = performance.now();
-      await (await get("/api/v1" + path(i % 2 ? "ko-KR" : "zh-CN", i))).json();
+      const result = await (await get("/api/v1" + path(i % 2 ? "ko-KR" : "zh-CN", i))).json();
       if (i >= 5) samples.push(performance.now() - start);
+      if (label === "combined") assert(result.total > 0);
+      if (label === "seriesOnly") assert.equal(result.total, 20);
+      if (label === "seriesDetail") assert.equal(result.chapters.length, 10);
     }
     measure("api." + label + ".ms", samples, 400);
-  }
-  for (const [ext, limit] of [
-    ["js", 115 * 1024],
-    ["css", 12 * 1024],
-  ]) {
-    const paths = assets.filter((path) => path.endsWith("." + ext));
-    assert(paths.length);
-    let bytes = 0;
-    for (const path of paths)
-      bytes += gzipSync(Buffer.from(await (await get(path)).arrayBuffer())).length;
-    measure("production." + ext + ".gzipBytes", [bytes], limit, "max");
   }
 }
 async function firstRender() {
   for (const [screen, route, selector, limit] of [
     ["library", "/library", "article h2", 2500],
+    ["series", "/series/" + series["zh-CN"], "#series-title", 2500],
     ["vocabulary", "/vocabulary", "tbody th button", 2500],
     [
       "reader-zh-CN",
@@ -205,7 +206,7 @@ async function memory(page) {
     return { heap: usedSize, ...(await cdp.send("Memory.getDOMCounters")) };
   }
   async function cycle() {
-    await page.getByRole("link", { name: "Open in Reader" }).first().click();
+    await page.getByRole("link", { name: "Read in Reader" }).first().click();
     await page.locator("audio").waitFor({ state: "attached" });
     await page.getByRole("link", { name: "Back to Library" }).click();
     await page.getByRole("link", { name: "Vocabulary", exact: true }).click();
@@ -242,7 +243,8 @@ try {
   await memory(page);
   await inputLatency(page);
   await page.close();
-  report.screens = await reviewScreens(browser, base, items, output);
+  report.screens = await reviewScreens(browser, base, items, series, output);
+  report.bundles = await measureBundles({ browser, base, items, series, assets, measure });
   assert.equal(failures.length, 0, failures.join("; "));
 } finally {
   writeFileSync(join(output, "quality.json"), JSON.stringify(report, null, 2));

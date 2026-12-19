@@ -1,5 +1,7 @@
 # 09 — TaoTale UI states and interaction contract
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Keep confirmed data through refresh failures. Reconcile uncertain writes before reapplying them. Chapter reordering supports drag, keyboard and two-tap placement (§§5, 9, 21).
+
 **Status:** Simple MVP interaction specification, revised **25 November 2026**. **Authority:** [01 — Product](01-taotale-overview-and-features.md), [03 — Client](03-taotale-client.md), [06 — Audio](06-taotale-segmentation-and-audio.md), [08 — Iris design](08-taotale-design-system.md).
 
 ## 1. Scope and interaction philosophy

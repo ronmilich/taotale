@@ -2,10 +2,21 @@ import type { components, operations, paths } from "./schema";
 
 export type LearningLanguage = components["schemas"]["LearningLanguage"];
 export type Item = components["schemas"]["Item"];
+export type ReadingStatus = components["schemas"]["ReadingStatus"];
+export type ReadingStatusChange = components["schemas"]["SetReadingStatus"];
 export type ItemCreate = components["schemas"]["ItemCreate"];
 export type DirectPublication = components["schemas"]["DirectPublication"];
 export type ItemPatch = components["schemas"]["ItemPatch"];
 export type ItemPage = components["schemas"]["ItemPage"];
+export type LibraryPage = JSONResult<operations["listLibrary"]>;
+export type LibraryItemSummary = components["schemas"]["LibraryItemSummary"];
+export type SeriesSummary = components["schemas"]["LibrarySeriesSummary"];
+export type SeriesDetails = components["schemas"]["LibrarySeriesDetails"];
+export type Chapter = SeriesDetails["chapters"][number];
+export type SeriesPage = components["schemas"]["SeriesPage"];
+export type Destination = SeriesPage["series"][number];
+export type SeriesMetadata = components["schemas"]["SeriesMetadataCreate"];
+type SeriesMutation = components["schemas"]["SeriesMutationResult"];
 export type WorkingRevision = components["schemas"]["WorkingRevision"];
 type RevisionPatch = operations["patchRevision"]["requestBody"]["content"]["application/json"];
 type RevisionPublication =
@@ -36,6 +47,8 @@ export type VocabularyImportEntry = components["schemas"]["VocabularyImportEntry
 export type VocabularyImportConfirmRequest =
   components["schemas"]["VocabularyImportConfirmRequest"];
 export type VocabularyImportResult = components["schemas"]["VocabularyImportResult"];
+export type LibraryImportResult = components["schemas"]["LibraryImportResult"];
+export type LibraryImport = components["schemas"]["LibraryImport"];
 type TopicCreate = operations["createTopic"]["requestBody"]["content"]["application/json"];
 type TopicPatch = operations["patchTopic"]["requestBody"]["content"]["application/json"];
 export type PreviewInput = components["schemas"]["PreviewInput"];
@@ -135,6 +148,94 @@ export function changePracticeSession({ id, action, body, key }: PracticeChange)
 }
 
 export const libraryPageSize = 8;
+
+export function listLibrary(
+  language: LearningLanguage["code"],
+  page: number,
+  signal: AbortSignal,
+  filters: URLSearchParams,
+) {
+  const query = new URLSearchParams({
+    languageCode: language,
+    page: String(page),
+    pageSize: String(libraryPageSize),
+  });
+  filters.forEach((value, key) => query.set(key, value));
+  return readJSON<LibraryPage>(`/library?${query}`, signal);
+}
+
+export function getSeries(id: string, signal: AbortSignal) {
+  return readJSON<SeriesDetails>(`/series/${encodeURIComponent(id)}`, signal);
+}
+
+export function listSeries(
+  languageCode: Destination["languageCode"],
+  page: number,
+  q: string,
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({ languageCode, page: String(page), q });
+  return readJSON<SeriesPage>(`/series?${query}`, signal);
+}
+
+export function createSeries(body: SeriesMetadata) {
+  return writeJSON<SeriesSummary>("/series", "POST", body, AbortSignal.timeout(15_000));
+}
+
+export function updateSeries(id: string, body: components["schemas"]["SeriesMetadataPatch"]) {
+  return writeJSON<SeriesSummary>(
+    `/series/${encodeURIComponent(id)}`,
+    "PATCH",
+    body,
+    AbortSignal.timeout(15_000),
+  );
+}
+
+export function deleteSeries(series: SeriesSummary) {
+  return requestJSON<void>(
+    `/series/${encodeURIComponent(series.id)}?expectedVersion=${series.version}`,
+    {
+      method: "DELETE",
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+}
+
+export function appendChapters(id: string, body: components["schemas"]["AddSeriesItems"]) {
+  return writeJSON<SeriesMutation>(
+    `/series/${encodeURIComponent(id)}/items`,
+    "POST",
+    body,
+    AbortSignal.timeout(15_000),
+  );
+}
+
+export function reorderChapters(id: string, body: components["schemas"]["ReorderSeriesItems"]) {
+  return writeJSON<SeriesMutation>(
+    `/series/${encodeURIComponent(id)}/order`,
+    "PUT",
+    body,
+    AbortSignal.timeout(15_000),
+  );
+}
+
+export function setItemSeries(id: string, body: components["schemas"]["SetItemSeries"]) {
+  return writeJSON<SeriesMutation>(
+    itemPath(id) + "/series",
+    "PUT",
+    body,
+    AbortSignal.timeout(15_000),
+  );
+}
+
+export function setSeriesFavorite(id: string, isFavorite: boolean) {
+  return writeJSON<JSONResult<operations["setSeriesFavorite"]>>(
+    `/series/${encodeURIComponent(id)}/favorite`,
+    "PUT",
+    { isFavorite },
+    AbortSignal.timeout(15_000),
+  );
+}
 
 export function listItems(
   language: LearningLanguage["code"],
@@ -264,8 +365,16 @@ function vocabularyPath(id: string) {
   return `/vocabulary/${encodeURIComponent(id)}`;
 }
 
+export function importLibrary(body: string, key: string, signal: AbortSignal) {
+  return sendImport<LibraryImportResult>("/import/library", body, key, signal);
+}
+
 export function confirmVocabularyImport(body: string, key: string, signal: AbortSignal) {
-  return requestJSON<VocabularyImportResult>("/import/vocabulary/confirm", {
+  return sendImport<VocabularyImportResult>("/import/vocabulary/confirm", body, key, signal);
+}
+
+function sendImport<T>(path: string, body: string, key: string, signal: AbortSignal) {
+  return requestJSON<T>(path, {
     method: "POST",
     headers: {
       Accept: "application/json",
@@ -351,8 +460,15 @@ export function patchItem(id: string, patch: ItemPatch, signal?: AbortSignal): P
   return writeItem(itemPath(id), "PATCH", patch, signal);
 }
 
-export function deleteItem(id: string) {
-  return requestJSON<void>(itemPath(id), {
+export function deleteItem(id: string, parent?: LibraryItemSummary["series"]) {
+  const query = parent
+    ? "?" +
+      new URLSearchParams({
+        expectedSeriesId: parent.id,
+        expectedSeriesVersion: String(parent.version),
+      })
+    : "";
+  return requestJSON<void>(itemPath(id) + query, {
     method: "DELETE",
     signal: AbortSignal.timeout(15_000),
   });
@@ -375,6 +491,15 @@ export function uploadCover(
 
 export function coverURL(id: string) {
   return `/api/v1/storage/images/${encodeURIComponent(id)}`;
+}
+
+export function setItemReadingStatus(id: string, change: ReadingStatusChange) {
+  return writeJSON<JSONResult<operations["setItemReadingStatus"]>>(
+    `${itemPath(id)}/reading-status`,
+    "PUT",
+    change,
+    AbortSignal.timeout(15_000),
+  );
 }
 
 type FavoriteReceipt = JSONResult<operations["setItemFavorite"]>;
@@ -510,7 +635,12 @@ function writeItem(
   return writeJSON<Item>(path, method, body, signal);
 }
 
-function writeJSON<T>(path: string, method: "POST" | "PATCH", body: object, signal?: AbortSignal) {
+function writeJSON<T>(
+  path: string,
+  method: "POST" | "PATCH" | "PUT",
+  body: object,
+  signal?: AbortSignal,
+) {
   return requestJSON<T>(path, {
     method,
     headers: { Accept: "application/json", "Content-Type": "application/json" },

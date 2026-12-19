@@ -1,5 +1,10 @@
 import { Title } from "@solidjs/meta";
-import { useBeforeLeave, useNavigate, type BeforeLeaveEventArgs } from "@solidjs/router";
+import {
+  useBeforeLeave,
+  useLocation,
+  useNavigate,
+  type BeforeLeaveEventArgs,
+} from "@solidjs/router";
 import {
   Errored,
   Loading,
@@ -7,6 +12,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  createStore,
   onCleanup,
 } from "solid-js";
 import {
@@ -38,6 +44,7 @@ function speech(revision: Speech): Speech {
 }
 
 export default function RevisionEditor(props: { itemId: string }) {
+  const location = useLocation();
   const readerURL = () => `/items/${encodeURIComponent(props.itemId)}`;
   const opened = createMemo(() => openRevision(props.itemId, requestSignal()), {
     ssrSource: "client",
@@ -48,10 +55,10 @@ export default function RevisionEditor(props: { itemId: string }) {
       <header class={styles.header}>
         <h1>Edit Text &amp; Voice</h1>
         <div class={styles.actions}>
-          <a class="ui-button" href={`${readerURL()}/edit`}>
+          <a class="ui-button" href={`${readerURL()}/edit`} state={JSON.stringify(location.state)}>
             Back to Edit Article
           </a>
-          <a class="ui-button" href={readerURL()}>
+          <a class="ui-button" href={readerURL()} state={JSON.stringify(location.state)}>
             Back to Reader
           </a>
         </div>
@@ -80,9 +87,13 @@ export default function RevisionEditor(props: { itemId: string }) {
 
 function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const readerURL = () => `/items/${encodeURIComponent(props.itemId)}`;
   const [revision, setRevision] = createSignal(() => props.initial);
-  const [values, setValues] = createSignal(() => speech(props.initial));
+  const [values, setValues] = createStore<Speech & Pick<WorkingRevision, "languageCode">>(() => ({
+    ...speech(props.initial),
+    languageCode: props.initial.languageCode,
+  }));
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
   const [saved, setSaved] = createSignal(false);
@@ -101,23 +112,27 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
 
   const dirty = createMemo(() => {
     const baseline = revision();
-    return Boolean(baseline && speechFields.some((field) => values()[field] !== baseline[field]));
+    return Boolean(baseline && speechFields.some((field) => values[field] !== baseline[field]));
   });
   const sourceError = createMemo(() => {
-    const source = values().sourceText;
+    const source = values.sourceText;
     if (source.length > textLimits.sourceText) return "Use at most 1500 UTF-16 units.";
     if (source.includes("\0") || !source.isWellFormed()) return "Remove unsupported characters.";
     return "";
   });
   const blocked = () => busy() || needsReview() || Boolean(uncertainAsset());
+  const audioEnabled = createMemo(() => Boolean(revision()));
   const audio = useDraftAudio({
-    enabled: () => Boolean(revision()),
+    enabled: audioEnabled,
     item: revision,
-    values: () => ({ ...values(), languageCode: revision()?.languageCode ?? "" }),
+    values: () => values,
     synthesisChanged: dirty,
     editingBlocked: () => blocked() || Boolean(sourceError()),
     setSpeech(voiceId, speakingRate) {
-      setValues((current) => ({ ...current, voiceId, speakingRate }));
+      setValues((state) => {
+        state.voiceId = voiceId;
+        state.speakingRate = speakingRate;
+      });
       setSaved(false);
     },
     review: () => setNeedsReview(true),
@@ -132,7 +147,9 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
 
   function confirm(rev: WorkingRevision, edits = speech(rev)) {
     setRevision(rev);
-    setValues(edits);
+    setValues((state) => {
+      Object.assign(state, edits, { languageCode: rev.languageCode });
+    });
     setNeedsReview(false);
     setLatest(undefined);
     setMessage("");
@@ -158,7 +175,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
       confirm(
         await patchRevision(rev.itemId, rev.id, {
           expectedVersion: rev.version,
-          ...speech(values()),
+          ...speech(values),
         }),
       );
       setSaved(true);
@@ -189,17 +206,14 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
     const current = latest();
     const old = revision();
     if (!current || !old) return;
-    const original = values();
     audio.reset();
     confirm(current, {
       sourceText:
-        keepEdits && original.sourceText !== old.sourceText
-          ? original.sourceText
-          : current.sourceText,
-      voiceId: keepEdits && original.voiceId !== old.voiceId ? original.voiceId : current.voiceId,
+        keepEdits && values.sourceText !== old.sourceText ? values.sourceText : current.sourceText,
+      voiceId: keepEdits && values.voiceId !== old.voiceId ? values.voiceId : current.voiceId,
       speakingRate:
-        keepEdits && original.speakingRate !== old.speakingRate
-          ? original.speakingRate
+        keepEdits && values.speakingRate !== old.speakingRate
+          ? values.speakingRate
           : current.speakingRate,
     });
   }
@@ -207,7 +221,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
   function finish(url: string) {
     if (!mounted) return;
     leaving = true;
-    navigate(url, { replace: true });
+    navigate(url, { replace: true, state: location.state });
   }
 
   async function publish() {
@@ -315,18 +329,20 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
             <textarea
               id="revision-source"
               class={["ui-input ui-input--roomy", styles.source]}
-              value={values().sourceText}
+              value={values.sourceText}
               disabled={busy() || Boolean(uncertainAsset())}
               aria-invalid={sourceError() ? "true" : undefined}
               aria-describedby="revision-source-length"
               onInput={(event) => {
                 const sourceText = event.currentTarget.value;
-                setValues((current) => ({ ...current, sourceText }));
+                setValues((state) => {
+                  state.sourceText = sourceText;
+                });
                 setSaved(false);
               }}
             />
             <p id="revision-source-length" class={styles.count}>
-              {values().sourceText.length} / {textLimits.sourceText}
+              {values.sourceText.length} / {textLimits.sourceText}
             </p>
             <Show when={sourceError()}>
               <p class={styles.fieldError} role="alert">

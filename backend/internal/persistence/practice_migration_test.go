@@ -1,6 +1,7 @@
 package persistence
 
 import (
+	"context"
 	"crypto/rand"
 	"os"
 	"strings"
@@ -9,8 +10,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Exercise a populated Import installation independently of the empty-schema test.
-func TestPracticeMigrationPostgres(t *testing.T) {
+// Give each populated upgrade its own database, independent of the clean install.
+func upgradeDatabase(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	dsn := os.Getenv("TAOTALE_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("requires disposable PostgreSQL")
@@ -24,23 +26,29 @@ func TestPracticeMigrationPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Close()
-	name := "practice_upgrade_" + strings.ToLower(rand.Text())
+	t.Cleanup(admin.Close)
+	name := "upgrade_" + strings.ToLower(rand.Text())
 	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
-		if _, err := admin.Exec(ctx, "DROP DATABASE "+name); err != nil {
+	t.Cleanup(func() {
+		if _, err := admin.Exec(context.Background(), "DROP DATABASE "+name); err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 	db := config.Copy()
 	db.ConnConfig.Database = name
 	pool, err := pgxpool.NewWithConfig(ctx, db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+func TestPracticeMigrationPostgres(t *testing.T) {
+	ctx := t.Context()
+	pool := upgradeDatabase(t)
 	current, err := LoadSchema()
 	if err != nil {
 		t.Fatal(err)

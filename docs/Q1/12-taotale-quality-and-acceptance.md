@@ -1,5 +1,7 @@
 # 12 — TaoTale quality, testing and MVP acceptance
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Add AC-01–30 and representative Series to F7. The approved M8 JavaScript limits are 115 KiB per cold route and 170 KiB across all routes, measured with gzip. The 12 KiB total CSS limit and all timing and memory limits remain unchanged. See the [release register](../Q2/records/series-M8.md).
+
 **Status:** Release gates defined 25 November 2026. The [TAO-51 acceptance report](records/tao-51-mvp-acceptance.md) records the 29 November results on the Go/Solid release candidate. **Authority:** [01 — Product](01-taotale-overview-and-features.md), [03 — Client](03-taotale-client.md), [04 — Backend](04-taotale-backend.md), [05 — DB](05-taotale-database.md), [06 — Audio](06-taotale-segmentation-and-audio.md), [08 — Iris](08-taotale-design-system.md), [09 — UI states](09-taotale-ui-states.md).
 
 ## 1. Release scope

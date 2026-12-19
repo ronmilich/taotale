@@ -28,6 +28,8 @@ func limitJSON(c *gin.Context) {
 		limit := MaxJSONBytes
 		if c.Request.Method == http.MethodPost {
 			switch c.FullPath() {
+			case "/api/v1/import/library":
+				limit = libraryImportBytes
 			case "/api/v1/import/vocabulary/preview", "/api/v1/import/vocabulary/confirm":
 				limit = importEnvelopeBytes
 			}
@@ -43,8 +45,14 @@ func limitJSON(c *gin.Context) {
 
 func failJSONLimit(c *gin.Context, limit int64) {
 	message := "JSON exceeds the 100 KiB limit."
+	if limit > MaxJSONBytes {
+		message = "JSON exceeds the allowed request size."
+	}
 	if limit == importEnvelopeBytes {
 		message = "Import JSON exceeds the 1,250,000-byte request limit."
+	}
+	if limit == libraryImportBytes {
+		message = "Import JSON exceeds the 1,000,000-byte request limit."
 	}
 	fail(c, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE", message)
 }

@@ -49,6 +49,14 @@ type itemInput struct {
 	CoverImageID field[string]   `json:"coverImageId"`
 }
 
+func validMetadata(value string, limit int) bool {
+	return utf8.RuneCountInString(value) <= limit && !strings.ContainsRune(value, 0)
+}
+
+func validDifficulty(level string) bool {
+	return level == "beginner" || level == "intermediate" || level == "advanced"
+}
+
 func (i itemInput) validate(providerID string) (persistence.ItemPatch, string) {
 	for _, entry := range []struct {
 		value field[string]
@@ -57,19 +65,15 @@ func (i itemInput) validate(providerID string) (persistence.ItemPatch, string) {
 	}{
 		{i.Title, 120, "title"}, {i.Description, 1000, "description"}, {i.Notes, 5000, "notes"},
 	} {
-		if entry.value.Value != nil && (utf8.RuneCountInString(*entry.value.Value) > entry.max || strings.ContainsRune(*entry.value.Value, 0)) {
+		if entry.value.Value != nil && !validMetadata(*entry.value.Value, entry.max) {
 			return persistence.ItemPatch{}, "Invalid " + entry.name + "."
 		}
 	}
 	if i.SourceText.Set && (i.SourceText.Value == nil || !validSource(*i.SourceText.Value)) {
 		return persistence.ItemPatch{}, "Source must be a string of at most 1500 UTF-16 units."
 	}
-	if i.Difficulty.Value != nil {
-		switch *i.Difficulty.Value {
-		case "beginner", "intermediate", "advanced":
-		default:
-			return persistence.ItemPatch{}, "Choose a supported difficulty."
-		}
+	if i.Difficulty.Value != nil && !validDifficulty(*i.Difficulty.Value) {
+		return persistence.ItemPatch{}, "Choose a supported difficulty."
 	}
 	if i.VoiceID.Value != nil && !tts.AllowedVoice("zh-CN", providerID, *i.VoiceID.Value) &&
 		!tts.AllowedVoice("ko-KR", providerID, *i.VoiceID.Value) {
@@ -132,6 +136,10 @@ func (i itemInput) validate(providerID string) (persistence.ItemPatch, string) {
 }
 
 func validSource(source string) bool {
+	// A UTF-16 unit needs at most three UTF-8 bytes. Avoid indexing oversized input.
+	if len(source) > 3*1500 {
+		return false
+	}
 	index, err := sourcetext.NewIndex(source)
 	if err != nil || strings.ContainsRune(source, 0) {
 		return false
@@ -173,7 +181,14 @@ func itemResponse(item persistence.Item) gin.H {
 		"topicIds": item.TopicIDs, "version": r.Version, "status": status, "publishedAt": r.PublishedAt,
 		"createdAt": r.CreatedAt.Time.UTC(), "updatedAt": r.UpdatedAt.Time.UTC(),
 		"audioStatus": item.Audio.Status, "audioAssetId": item.Audio.AssetID, "audioGenerationId": item.Audio.ID,
-		"coverImageId": r.CoverImageID,
+		"coverImageId":  r.CoverImageID,
+		"readingStatus": r.ReadingStatus, "series": nil, "seriesContext": nil,
+	}
+	if r.SeriesID.Valid {
+		response["series"] = gin.H{"id": r.SeriesID, "title": item.SeriesTitle, "position": r.SeriesPosition}
+		if len(item.Chapters) > 0 {
+			response["seriesContext"] = seriesContext(item)
+		}
 	}
 	if r.PublishedAt.Valid {
 		response["automaticVocabularyMatching"] = vocabmatch.Enabled(r.LanguageCode)
@@ -184,7 +199,29 @@ func itemResponse(item persistence.Item) gin.H {
 	return response
 }
 
+func seriesContext(item persistence.Item) gin.H {
+	chapters := make([]gin.H, len(item.Chapters))
+	context := gin.H{"id": item.SeriesID, "title": item.SeriesTitle, "position": item.SeriesPosition,
+		"totalItems": len(chapters), "chapters": chapters, "previousItem": nil, "nextItem": nil}
+	for i, chapter := range item.Chapters {
+		status := "draft"
+		if chapter.PublishedAt.Valid {
+			status = "published"
+		}
+		chapters[i] = gin.H{"id": chapter.ID, "title": chapter.Title, "position": chapter.SeriesPosition,
+			"publicationStatus": status, "readingStatus": chapter.ReadingStatus}
+		switch chapter.SeriesPosition.Int32 - item.SeriesPosition.Int32 {
+		case -1:
+			context["previousItem"] = chapters[i]
+		case 1:
+			context["nextItem"] = chapters[i]
+		}
+	}
+	return context
+}
+
 func registerLibrary(router *gin.Engine, store *persistence.Library, providerID string) {
+	router.GET("/api/v1/library", browseLibrary(store))
 	router.GET("/api/v1/items", func(c *gin.Context) {
 		query, err := url.ParseQuery(c.Request.URL.RawQuery)
 		page, pageOK := pageValue(query["page"], 1, 2147483647)
@@ -215,7 +252,7 @@ func registerLibrary(router *gin.Engine, store *persistence.Library, providerID 
 		if !ok || !hasLibrary(c, store) {
 			return
 		}
-		item, err := store.CreateItem(c.Request.Context(), input.Item, input.TopicIDs, input.PreviewID)
+		item, err := store.CreateDraft(c.Request.Context(), input)
 		writeItem(c, item, err, http.StatusCreated)
 	})
 	router.GET("/api/v1/items/:itemId", func(c *gin.Context) {
@@ -255,6 +292,40 @@ func registerLibrary(router *gin.Engine, store *persistence.Library, providerID 
 		item, err := store.PatchItem(c.Request.Context(), id, patch)
 		writeItem(c, item, err, http.StatusOK)
 	})
+	router.PUT("/api/v1/items/:itemId/reading-status", func(c *gin.Context) {
+		id, ok := resourceID(c, "itemId", "ITEM_NOT_FOUND")
+		if !ok {
+			return
+		}
+		var input map[string]string
+		if !DecodeJSON(c, &input) {
+			return
+		}
+		change := queries.SetReadingStatusParams{ItemID: id, Target: input["readingStatus"]}
+		forward := change.Target == "in_progress" || change.Target == "completed"
+		switch {
+		case input["mode"] == "manual" && len(input) == 2 && (forward || change.Target == "new"):
+			change.Manual = true
+		case input["mode"] == "automatic" && len(input) == 3 && forward:
+			change.AssetID, ok = parseID(input["audioAssetId"])
+			if !ok {
+				fail(c, 400, "VALIDATION_ERROR", "Automatic status changes require an audio asset ID.")
+				return
+			}
+		default:
+			fail(c, 400, "VALIDATION_ERROR", "Send a valid manual or automatic reading status change.")
+			return
+		}
+		if !hasLibrary(c, store) {
+			return
+		}
+		status, err := store.SetReadingStatus(c.Request.Context(), change)
+		if err != nil {
+			failLibrary(c, err)
+			return
+		}
+		c.JSON(200, gin.H{"id": id, "readingStatus": status})
+	})
 	router.PUT("/api/v1/items/:itemId/favorite", func(c *gin.Context) {
 		id, ok := resourceID(c, "itemId", "ITEM_NOT_FOUND")
 		if !ok {
@@ -282,8 +353,12 @@ func registerLibrary(router *gin.Engine, store *persistence.Library, providerID 
 	})
 	router.DELETE("/api/v1/items/:itemId", func(c *gin.Context) {
 		id, ok := resourceID(c, "itemId", "ITEM_NOT_FOUND")
+		if !ok {
+			return
+		}
+		source, ok := deleteMembership(c)
 		if ok && hasLibrary(c, store) {
-			writeDeletion(c, store.DeleteItem(c.Request.Context(), id))
+			writeDeletion(c, store.DeleteItem(c.Request.Context(), id, source))
 		}
 	})
 }
@@ -291,12 +366,21 @@ func registerLibrary(router *gin.Engine, store *persistence.Library, providerID 
 func decodeNewItem(c *gin.Context, providerID string) (persistence.NewItem, bool) {
 	var input struct {
 		itemInput
-		Language string `json:"languageCode"`
+		Language string        `json:"languageCode"`
+		SeriesID field[string] `json:"seriesId"`
 	}
 	if !DecodeJSON(c, &input) {
 		return persistence.NewItem{}, false
 	}
 	patch, message := input.validate(providerID)
+	var seriesID pgtype.UUID
+	if input.SeriesID.Set {
+		var ok bool
+		seriesID, ok = parseID(defaultValue(input.SeriesID.Value))
+		if !ok {
+			message = "Send a valid Series ID."
+		}
+	}
 	if message == "" && !tts.SupportsLanguage(input.Language) {
 		message = "Choose a supported learning language."
 	}
@@ -307,7 +391,7 @@ func decodeNewItem(c *gin.Context, providerID string) (persistence.NewItem, bool
 		fail(c, http.StatusBadRequest, "VALIDATION_ERROR", message)
 		return persistence.NewItem{}, false
 	}
-	return persistence.NewItem{Item: queries.AddItemParams{
+	return persistence.NewItem{SeriesID: seriesID, Item: queries.AddItemParams{
 		LanguageCode: input.Language, Title: defaultValue(patch.Title), SourceText: defaultValue(patch.SourceText),
 		Description: defaultValue(patch.Description), Notes: defaultValue(patch.Notes), Difficulty: defaultValue(patch.Difficulty),
 		IsFavorite: defaultValue(input.IsFavorite.Value), VoiceID: defaultValue(patch.Voice), SpeakingRate: defaultValue(patch.Rate),
@@ -386,15 +470,21 @@ func failLibrary(c *gin.Context, err error) {
 	case errors.Is(err, persistence.ErrVocabularySelection):
 		fail(c, 404, "VOCABULARY_SELECTION_NOT_FOUND", "One or more selected entries are unavailable in this language.")
 	case errors.As(err, &conflict):
-		failDetails(c, 409, "VERSION_CONFLICT", "The item changed since it was loaded.", gin.H{"currentVersion": conflict.Current})
+		failDetails(c, 409, "VERSION_CONFLICT", "The resource changed since it was loaded.", gin.H{"currentVersion": conflict.Current})
 	case errors.As(err, &duplicate):
 		failDetails(c, 409, "DUPLICATE_TOPIC", "A topic already has that name.", gin.H{"existingId": duplicate.ID})
+	case errors.Is(err, persistence.ErrSeriesNotFound):
+		fail(c, 404, "SERIES_NOT_FOUND", "Series not found.")
+	case errors.Is(err, persistence.ErrMembership):
+		fail(c, 409, "MEMBERSHIP_CONFLICT", "Check the current Series membership and language before retrying.")
+	case errors.Is(err, persistence.ErrInvalidSeries):
+		fail(c, 400, "VALIDATION_ERROR", "Send valid, distinct chapter IDs.")
 	case errors.Is(err, persistence.ErrItemNotFound):
 		fail(c, 404, "ITEM_NOT_FOUND", "Resource not found.")
 	case errors.Is(err, persistence.ErrRevisionNotFound):
 		fail(c, 404, "REVISION_NOT_FOUND", "Working revision not found.")
 	case errors.Is(err, persistence.ErrUnpublished):
-		fail(c, 409, "INVALID_ITEM_STATE", "Publish the item before opening a working revision.")
+		fail(c, 409, "INVALID_ITEM_STATE", "This action requires a published item.")
 	case errors.Is(err, persistence.ErrRevisionBase):
 		fail(c, 409, "REVISION_BASE_CHANGED", "The published recording has changed since this revision was opened.")
 	case errors.Is(err, media.Full):

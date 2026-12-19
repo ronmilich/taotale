@@ -14,6 +14,21 @@ The original document numbers are retained. Documents 15 and 16 are numbered ind
 
 ## Milestone records
 
+Library Item Series has its own milestone sequence.
+
+| Milestone | Report |
+| --- | --- |
+| M0–M1 | [Audit and migration](records/series-M0-M1.md) |
+| M2 | [Lifecycle and membership](records/series-M2.md) |
+| M3 | [Reading status](records/series-M3.md) |
+| M4 | [Unified Library](records/series-M4.md) |
+| M5 | [Series management](records/series-M5.md) |
+| M6 | [Reader navigation](records/series-M6.md) |
+| M7 | [Items & Series import and sample JSON](records/series-M7.md) |
+| M8 | [Acceptance register, release decision and cutover](records/series-M8.md) |
+
+The following reports cover Import and Practice.
+
 | Milestone | Report |
 | --- | --- |
 | M00–M01 | [Repository audit and import contract review](records/M00-M01-integration.md) |
@@ -28,7 +43,5 @@ The original document numbers are retained. Documents 15 and 16 are numbered ind
 | M17 | [Practice setup](records/M17-practice-setup.md) |
 | M18–M19 | [Practice sessions and results UI](records/M18-M19-practice-ui.md) |
 | M20 | [Integrated verification and open release gates](records/M20-release.md) |
-
-The milestone numbers above belong to the Import and Practice plan. Series has its own M0–M8 sequence in its work plan.
 
 Raw M20 evidence accompanies the reports in [records/evidence](records/evidence/): [browser samples](records/evidence/M20-browser.csv) and [query plans](records/evidence/M20-plans.txt).

@@ -1,5 +1,7 @@
 # 13 — TaoTale rebuild plan, adopted decisions and remaining choices
 
+> **[Q2 Library Item Series amendment](../Q2/specifications/15-taotale-library-item-series.md)** — Ordered Series use the existing application, ordinary items, Editor, Reader and Import Center. The [delivery plan](../Q2/plans/16-taotale-library-item-series-work-plan.md) records the implementation sequence (§§20–23).
+
 This plan describes the rebuild stages. The [TaoTale roadmap](taotale-roadmap.md) owns milestones, dependencies and evidence. The [product overview](01-taotale-overview-and-features.md) defines release scope and the [decision register](02-taotale-decision-register.md) records implementation choices.
 
 ## 1. Locked direction

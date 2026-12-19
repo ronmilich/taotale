@@ -33,7 +33,7 @@ var (
 
 type VersionConflict struct{ Current int32 }
 
-func (e *VersionConflict) Error() string { return "item version conflict" }
+func (e *VersionConflict) Error() string { return "version conflict" }
 
 type DuplicateTopic struct{ ID pgtype.UUID }
 
@@ -41,17 +41,23 @@ func (e *DuplicateTopic) Error() string { return "duplicate topic name" }
 
 type Item struct {
 	queries.LibraryItem
-	TopicIDs   []pgtype.UUID
-	Audio      Candidate
-	Transcript *queries.GetTranscriptRow
+	SeriesTitle string
+	Chapters    []queries.GetSeriesChaptersRow
+	TopicIDs    []pgtype.UUID
+	Audio       Candidate
+	Transcript  *queries.GetTranscriptRow
 }
 
 // Write transactions serialize updates to an item and its topic associations.
 func (s Library) CreateItem(ctx context.Context, input queries.AddItemParams, topics []pgtype.UUID, previewID pgtype.UUID) (Item, error) {
+	return s.CreateDraft(ctx, NewItem{Item: input, TopicIDs: topics, PreviewID: previewID})
+}
+
+func (s Library) CreateDraft(ctx context.Context, draft NewItem) (Item, error) {
 	var result Item
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		q := queries.New(tx)
-		row, err := s.insertDraft(ctx, q, input, topics, previewID)
+		row, err := s.insertDraft(ctx, q, draft)
 		if err != nil {
 			return err
 		}
@@ -61,21 +67,49 @@ func (s Library) CreateItem(ctx context.Context, input queries.AddItemParams, to
 	return result, err
 }
 
-func (s Library) insertDraft(ctx context.Context, q *queries.Queries, input queries.AddItemParams, topics []pgtype.UUID, previewID pgtype.UUID) (queries.LibraryItem, error) {
-	if err := s.claimCover(ctx, q, input.CoverImageID); err != nil {
+func (s Library) insertDraft(ctx context.Context, q *queries.Queries, draft NewItem) (queries.LibraryItem, error) {
+	// Initial positions are only for importing newly created parents. An
+	// interactive creation always appends under the existing parent's lock.
+	if draft.Item.SeriesID.Valid || draft.Item.SeriesPosition.Valid {
+		return queries.LibraryItem{}, ErrMembership
+	}
+	if draft.SeriesID.Valid {
+		parents, err := lockParents(ctx, q, draft.SeriesID)
+		if err != nil {
+			return queries.LibraryItem{}, err
+		}
+		if parents[draft.SeriesID].LanguageCode != draft.Item.LanguageCode {
+			return queries.LibraryItem{}, ErrMembership
+		}
+	}
+	if err := s.claimCover(ctx, q, draft.Item.CoverImageID); err != nil {
 		return queries.LibraryItem{}, err
 	}
-	row, err := q.AddItem(ctx, input)
+	rows, err := InsertDraftRows(ctx, q, []queries.AddItemParams{draft.Item})
 	if err != nil {
-		return row, missing(err, ErrUnsupportedLanguage)
+		return queries.LibraryItem{}, err
 	}
-	if err := insertItemTopics(ctx, q, row.ID, topics); err != nil {
+	row := rows[0]
+	if err := insertItemTopics(ctx, q, row.ID, draft.TopicIDs); err != nil {
 		return row, err
 	}
-	if previewID.Valid {
-		err = s.claimPreview(ctx, q, row, previewID)
+	if draft.PreviewID.Valid {
+		if err := s.claimPreview(ctx, q, row, draft.PreviewID); err != nil {
+			return row, err
+		}
 	}
-	return row, err
+	if draft.SeriesID.Valid {
+		position, err := appendMembers(ctx, q, draft.SeriesID, []pgtype.UUID{row.ID})
+		if err != nil {
+			return row, err
+		}
+		row.SeriesID = draft.SeriesID
+		row.SeriesPosition = pgtype.Int4{Int32: position, Valid: true}
+		if _, err = q.AdvanceSeriesVersion(ctx, draft.SeriesID); err != nil {
+			return row, err
+		}
+	}
+	return row, nil
 }
 
 type ItemPatch struct {
@@ -193,6 +227,9 @@ func (s Library) GetItem(ctx context.Context, id pgtype.UUID) (Item, error) {
 			return missing(err, ErrItemNotFound)
 		}
 		result, err = s.loadItem(ctx, q, row)
+		if err == nil && row.SeriesID.Valid {
+			result.Chapters, err = q.GetSeriesChapters(ctx, row.SeriesID)
+		}
 		if err != nil || !row.PublishedAt.Valid || !result.Audio.AssetID.Valid {
 			return err
 		}
@@ -216,7 +253,8 @@ func (s Library) ListItems(ctx context.Context, params queries.PageItemsParams) 
 		q := queries.New(tx)
 		var err error
 		total, err = q.CountItems(ctx, queries.CountItemsParams{
-			LanguageCode: params.LanguageCode, TitlePattern: params.TitlePattern, Status: params.Status,
+			StandaloneOnly: params.StandaloneOnly,
+			LanguageCode:   params.LanguageCode, TitlePattern: params.TitlePattern, Status: params.Status,
 			Difficulty: params.Difficulty, FavoritesOnly: params.FavoritesOnly, TopicIds: params.TopicIds,
 		})
 		if err != nil {
@@ -243,12 +281,15 @@ func (s Library) loadItem(ctx context.Context, q *queries.Queries, row queries.L
 func (s Library) loadItems(ctx context.Context, q *queries.Queries, rows []queries.LibraryItem) ([]Item, error) {
 	items := make([]Item, len(rows))
 	ids := make([]pgtype.UUID, len(rows))
-	var drafts, published []pgtype.UUID
+	var drafts, published, parents []pgtype.UUID
 	positions := make(map[pgtype.UUID]int, len(rows))
 	for i, row := range rows {
 		ids[i] = row.ID
 		positions[row.ID] = i
 		items[i] = Item{LibraryItem: row, TopicIDs: []pgtype.UUID{}, Audio: Candidate{Status: "NOT_GENERATED"}}
+		if row.SeriesID.Valid {
+			parents = append(parents, row.SeriesID)
+		}
 		if !row.PublishedAt.Valid {
 			drafts = append(drafts, row.ID)
 		} else if row.ActiveAudioAssetID.Valid {
@@ -258,6 +299,19 @@ func (s Library) loadItems(ctx context.Context, q *queries.Queries, rows []queri
 	}
 	if len(rows) == 0 {
 		return items, nil
+	}
+	if len(parents) > 0 {
+		series, err := q.GetSeriesTitles(ctx, parents)
+		if err != nil {
+			return nil, err
+		}
+		titles := make(map[pgtype.UUID]string, len(series))
+		for _, parent := range series {
+			titles[parent.ID] = parent.Title
+		}
+		for i := range items {
+			items[i].SeriesTitle = titles[items[i].SeriesID]
+		}
 	}
 	joins, err := q.GetItemTopics(ctx, ids)
 	if err != nil {

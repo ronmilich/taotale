@@ -36,6 +36,7 @@ DELETE FROM public.media_images WHERE id IN (
     SELECT m.id FROM public.media_images m
     WHERE (m.expires_at IS NULL OR m.expires_at <= now())
       AND NOT EXISTS (SELECT 1 FROM public.library_items i WHERE i.cover_image_id = m.id)
+      AND NOT EXISTS (SELECT 1 FROM public.library_series s WHERE s.cover_image_id = m.id)
     ORDER BY m.id LIMIT $1 FOR UPDATE SKIP LOCKED
 ) RETURNING storage_key;
 

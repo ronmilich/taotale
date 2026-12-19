@@ -2,7 +2,7 @@
 
 **Roadmap:** Q2 · Feature 03\
 **Baseline:** 15 December 2026\
-**Status:** Implementation plan — discovery complete (21/21); all implementation milestones and acceptance tests unverified.\
+**Status:** [M0 and M1](../records/series-M0-M1.md), [M2](../records/series-M2.md), [M3](../records/series-M3.md), [M4](../records/series-M4.md), [M5](../records/series-M5.md), [M6](../records/series-M6.md) and [M7](../records/series-M7.md) complete. [M8 verification](../records/series-M8.md) executed on 16 December 2026. All twelve cold routes, both aggregate size checks and the other F7 budgets passed under the approved amendment.\
 **Authority:** [15 — Library Item Series final specification](../specifications/15-taotale-library-item-series.md), existing TaoTale specifications 01–14 where not amended by 15.
 
 ## 1. Delivery strategy
@@ -58,18 +58,18 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M0.1 Inspect actual repository tree, current app/backend versions, route naming, sqlc queries, migration runner, schema, OpenAPI and generated client types. Compare to specs 01–14 and final 15; document differences instead of rewriting unrelated code.
-- [ ] M0.2 Inspect existing Import page/Vocabulary JSON import input mechanism, parsing/validation, success/error UI, replay/idempotency service, normalized Topic identity and default custom Topic colors. Identify reusable functions, not just visual similarity.
-- [ ] M0.3 Inspect item lifecycle (draft/direct publish/saved publish/revision/delete), focused Favorite/Notes/vocabulary mutations, timestamps/creation-based sort, cover reference cleanup, active asset health and existing local resume key.
-- [ ] M0.4 Inspect external SolidJS UI package's dialog, popover, focus, keyboard and reorder support; build tiny accessible drag-handle/pick-and-place spike if necessary. Choose smallest verified approach; no new framework or dependency by default. Record if a UI library enhancement is needed and its boundary.
-- [ ] M0.5 Inspect default body limits, import 1 MB cap feasibility, actual idempotency retention/expiry and replay locking. Define bounded full-order/multi-association request strategy consistent with no product chapter cap. Do not invent a maximum number of chapters as a UX rule.
-- [ ] M0.6 Verify media-health evidence available for incomplete-duration projection without per-card file decoding. Record how known missing/invalid audio is surfaced and tested.
-- [ ] M0.7 Run baseline Go, integration, frontend typecheck/build/component and E2E tests as available. Record actual versions/commands/failures; separate pre-existing failures from feature regressions. Record initial representative Library query/performance behavior.
-- [ ] M0.8 Back up populated PostgreSQL and matching media consistently using existing backup policy; rehearse disposable restore if not already evidenced. Create branch and disposable test fixtures.
+- [x] M0.1 Inspect actual repository tree, current app/backend versions, route naming, sqlc queries, migration runner, schema, OpenAPI and generated client types. Compare to specs 01–14 and final 15; document differences instead of rewriting unrelated code.
+- [x] M0.2 Inspect existing Import page/Vocabulary JSON import input mechanism, parsing/validation, success/error UI, replay/idempotency service, normalized Topic identity and default custom Topic colors. Identify reusable functions, not just visual similarity.
+- [x] M0.3 Inspect item lifecycle (draft/direct publish/saved publish/revision/delete), focused Favorite/Notes/vocabulary mutations, timestamps/creation-based sort, cover reference cleanup, active asset health and existing local resume key.
+- [x] M0.4 Inspect external SolidJS UI package's dialog, popover, focus, keyboard and reorder support; build tiny accessible drag-handle/pick-and-place spike if necessary. Choose smallest verified approach; no new framework or dependency by default. Record if a UI library enhancement is needed and its boundary.
+- [x] M0.5 Inspect default body limits, import 1 MB cap feasibility, actual idempotency retention/expiry and replay locking. Define bounded full-order/multi-association request strategy consistent with no product chapter cap. Do not invent a maximum number of chapters as a UX rule.
+- [x] M0.6 Verify media-health evidence available for incomplete-duration projection without per-card file decoding. Record how known missing/invalid audio is surfaced and tested.
+- [x] M0.7 Run baseline Go, integration, frontend typecheck/build/component and E2E tests as available. Record actual versions/commands/failures; separate pre-existing failures from feature regressions. Record initial representative Library query/performance behavior.
+- [x] M0.8 Back up populated PostgreSQL and matching media consistently using existing backup policy; rehearse disposable restore if not already evidenced. Create branch and disposable test fixtures.
 
 **Deliverables:** audit/decision log, baseline evidence, backup/restore evidence, implementation task estimates based on actual repository, final contract issues list. No new product decision unless a genuine incompatibility requires owner review.
 
-**Exit gate:** actual repository is understood; data protected; import/replay/reorder/media/size issues have concrete implementation paths; tests can run. Block schema changes on unresolved integrity or backup risks. M0 not yet performed in discovery.
+**Exit gate:** actual repository is understood; data protected; import/replay/reorder/media/size issues have concrete implementation paths; tests can run. Block schema changes on unresolved integrity or backup risks. See the [baseline and backup record](../records/series-M0-M1.md).
 
 ## 3. M1 — OpenAPI and database foundation
 
@@ -77,11 +77,11 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M1.1 Author/update canonical OpenAPI 3.1 for `/library`, `/series`, membership/order, status, `/import/library` and item creation/detail extensions. Freeze parameter names, nullability, typed errors, versions, current-asset automatic status preconditions, body bounds, examples and response codes; use exact two-root-property import schema, reject additional fields.
-- [ ] M1.2 Add reviewed forward migration: `library_series`, `series_topics`, new `series_id`, `series_position`, `reading_status` columns. Set existing published items `new`, drafts null, all standalone. Add composite owner/language FK, paired-null and reading-status checks, deferred position uniqueness, required indexes. No cascade item deletion.
-- [ ] M1.3 Add sqlc SQL query files and generate DB Go types/methods. Update existing media reference cleanup to include Series cover; preserve existing Topic cleanup/default protection. Add minimal fixtures for all domain states.
-- [ ] M1.4 Generate TypeScript API types and verify Go/TS contract tooling. Ensure existing callers remain compatible; extend item summaries/detail without exposing internal storage or owner authority.
-- [ ] M1.5 Test clean install, populated migration, seed/restart, invalid SQL writes (half-null position, negative/duplicate position, cross-language/owner, published null or draft non-null status). Compare pre/post UUIDs, source bytes, timestamps, version, Favorite, vocabulary and audio references. Verify valid same-language membership and empty Series.
+- [x] M1.1 Author/update canonical OpenAPI 3.1 for `/library`, `/series`, membership/order, status, `/import/library` and item creation/detail extensions. Freeze parameter names, nullability, typed errors, versions, current-asset automatic status preconditions, body bounds, examples and response codes; use exact two-root-property import schema, reject additional fields.
+- [x] M1.2 Add reviewed forward migration: `library_series`, `series_topics`, new `series_id`, `series_position`, `reading_status` columns. Set existing published items `new`, drafts null, all standalone. Add composite owner/language FK, paired-null and reading-status checks, deferred position uniqueness, required indexes. No cascade item deletion.
+- [x] M1.3 Add sqlc SQL query files and generate DB Go types/methods. Update existing media reference cleanup to include Series cover; preserve existing Topic cleanup/default protection. Add minimal fixtures for all domain states.
+- [x] M1.4 Generate TypeScript API types and verify Go/TS contract tooling. Ensure existing callers remain compatible; extend item summaries/detail without exposing internal storage or owner authority.
+- [x] M1.5 Test clean install, populated migration, seed/restart, invalid SQL writes (half-null position, negative/duplicate position, cross-language/owner, published null or draft non-null status). Compare pre/post UUIDs, source bytes, timestamps, version, Favorite, vocabulary and audio references. Verify valid same-language membership and empty Series.
 
 **Deliverables:** reviewed migration, sqlc outputs, OpenAPI and client types, test fixtures, migration report. No new progress table or Chapter entity.
 
@@ -93,13 +93,13 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M2.1 Implement independent Series create/read/list/metadata update, fixed language, Topics, optional cover and focused Favorite. Reuse existing validators, staged media references, default/cleanup behavior; expected version and timestamp semantics.
-- [ ] M2.2 Implement atomic append of existing standalone item(s), selection-order append, validated same owner/language, reject duplicate/ineligible batch. Use parent row lock, item locks and deferred uniqueness where needed.
-- [ ] M2.3 Extend ordinary item create and direct publish with optional Series context. Reuse existing draft/READY/idempotency lifecycle and atomic membership; no placeholder or failed standalone fallback. Preserve membership on later draft publish/edit/revision.
-- [ ] M2.4 Implement focused detach/move/reorder, close source gaps, deterministic two-parent lock order, expected source/destination versions and membership rechecks. No-op same-position reorder or same-destination move without bumps. Entire ordered set validated.
-- [ ] M2.5 Extend ordinary item delete to close membership gap, preserve vocabulary entries and release only unused media. Implement Series delete by explicit detach all then delete; preserve item state and media, remove Series Topic joins; version-confirmed consequences.
-- [ ] M2.6 Add thin Gin endpoints and error mapping. Make version-sensitive requests explicit; no hidden overwrite. Return confirmed affected versions/state or coherent detail for refresh.
-- [ ] M2.7 Unit and real DB integration tests: append order, missing/cross-language/duplicate selection, invalid reorder sets, no-op writes, rollback after each intermediate failure, concurrent append/reorder/move/deletion, opposite moves lock order, parent gone during item save, stale membership/version, unchanged item fields and pinned audio. Test automatic Topic deletion and cover cleanup references.
+- [x] M2.1 Implement independent Series create/read/list/metadata update, fixed language, Topics, optional cover and focused Favorite. Reuse existing validators, staged media references, default/cleanup behavior; expected version and timestamp semantics.
+- [x] M2.2 Implement atomic append of existing standalone item(s), selection-order append, validated same owner/language, reject duplicate/ineligible batch. Use parent row lock, item locks and deferred uniqueness where needed.
+- [x] M2.3 Extend ordinary item create and direct publish with optional Series context. Reuse existing draft/READY/idempotency lifecycle and atomic membership; no placeholder or failed standalone fallback. Preserve membership on later draft publish/edit/revision.
+- [x] M2.4 Implement focused detach/move/reorder, close source gaps, deterministic two-parent lock order, expected source/destination versions and membership rechecks. No-op same-position reorder or same-destination move without bumps. Entire ordered set validated.
+- [x] M2.5 Extend ordinary item delete to close membership gap, preserve vocabulary entries and release only unused media. Implement Series delete by explicit detach all then delete; preserve item state and media, remove Series Topic joins; version-confirmed consequences.
+- [x] M2.6 Add thin Gin endpoints and error mapping. Make version-sensitive requests explicit; no hidden overwrite. Return confirmed affected versions/state or coherent detail for refresh.
+- [x] M2.7 Unit and real DB integration tests: append order, missing/cross-language/duplicate selection, invalid reorder sets, no-op writes, rollback after each intermediate failure, concurrent append/reorder/move/deletion, opposite moves lock order, parent gone during item save, stale membership/version, unchanged item fields and pinned audio. Test automatic Topic deletion and cover cleanup references.
 
 **Deliverables:** transaction-aware Go services and sqlc queries, API handlers, focused integration tests. No internal HTTP, separate collection framework or external calls inside transaction.
 
@@ -111,11 +111,11 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M3.1 Add focused manual status setter for published item; drafts reject. Initial publication sets `new` atomically. Preserve status on revised text/voice/audio publication, ordinary edits, Favorite and membership; no content version/updated_at changes from status alone.
-- [ ] M3.2 Add conditional automatic setter scoped to current active asset and allowed forward transition. Start only `new→in_progress`, end `new/in_progress→completed`; no stale asset mutation, no auto downgrade. Return confirmed state for no-op. No extra status-version column.
-- [ ] M3.3 Integrate existing ordinary Reader: one auto write when playback actually advances, native audio end completion, no write on open/resume/paused seek, no coverage threshold or unload dependency. Serialize pending manual/automatic writes; suppress future auto after manual choice during same mounted Reader. Across tabs preserve approved conditional semantics without promising global manual precedence.
-- [ ] M3.4 Build reusable `ReadingStatusControl` and common icon/label presentation for item cards, Reader and chapter rows. Draft availability label noneditable. Use existing UI-library menu/focus/feedback. No Editor/picker setter.
-- [ ] M3.5 Unit/DB/API/component tests for default/null status, actual playback versus restore, repeat playback, end, manual reset/complete with missing audio, delayed auto after manual choice, obsolete active asset, cross-tab conditional races, revision preservation, failed/unknown writes and no audio remount.
+- [x] M3.1 Add focused manual status setter for published item; drafts reject. Initial publication sets `new` atomically. Preserve status on revised text/voice/audio publication, ordinary edits, Favorite and membership; no content version/updated_at changes from status alone.
+- [x] M3.2 Add conditional automatic setter scoped to current active asset and allowed forward transition. Start only `new→in_progress`, end `new/in_progress→completed`; no stale asset mutation, no auto downgrade. Return confirmed state for no-op. No extra status-version column.
+- [x] M3.3 Integrate existing ordinary Reader: one auto write when playback actually advances, native audio end completion, no write on open/resume/paused seek, no coverage threshold or unload dependency. Serialize pending manual/automatic writes; suppress future auto after manual choice during same mounted Reader. Across tabs preserve approved conditional semantics without promising global manual precedence.
+- [x] M3.4 Build reusable `ReadingStatusControl` and common icon/label presentation for item cards, Reader and chapter rows. Draft availability label noneditable. Use existing UI-library menu/focus/feedback. No Editor/picker setter.
+- [x] M3.5 Unit/DB/API/component tests for default/null status, actual playback versus restore, repeat playback, end, manual reset/complete with missing audio, delayed auto after manual choice, obsolete active asset, cross-tab conditional races, revision preservation, failed/unknown writes and no audio remount.
 
 **Deliverables:** status endpoint, lifecycle integration, reusable status control, focused tests. No session/history/progress table.
 
@@ -127,13 +127,13 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M4.1 Implement set-based SQL unified read (`UNION ALL`) with owner/language, contextual member visibility, literal own-title search, independent Topics/Favorite, actual member difficulty, derived availability and reading-status predicates. Apply sort and total/page after union; stable kind/UUID ties. Coherent count/page snapshots.
-- [ ] M4.2 Implement derived Series summary (counts, min/max, exact ratio, known validated duration/incomplete flag, status, continuation target). Independently aggregate Topics/member data to avoid inflated totals. Share calculation/policy with details.
-- [ ] M4.3 Extend existing `/items` selection behavior as needed (standalone candidates); add `/library` unified read and typed client access. Inspect query plans and verify existing budgets with representative dataset.
-- [ ] M4.4 Extend Library URL filters and content selector, existing sort/page/debounce/history, reset/clamp behavior. No second filter store. Preserve filters on applicable return.
-- [ ] M4.5 Extend `LibraryItemCard` (parent link/true chapter number, mandatory Draft or reading status). Add `LibrarySeriesCard` (own metadata, status, counts, progress, drafts, stable placeholder, direct Start/Continue/Read again plus Open Series). Every card, including empty/draft-only and media-failure cases, must visibly show applicable status. Series derived status read-only. Avoid nested controls, hover-only status, player or chapter grid.
-- [ ] M4.6 Implement targeted projection refresh on confirmed status/Favorite/publication/membership/metadata changes; maintain creation-based sort. Retain previous safe data while refreshing. No N+1 fetches.
-- [ ] M4.7 Test default All/Items/Series, substantive filters, independent title/Topic/Favorite matching, actual difficulty versus range, explicit Unspecified, mixed independent aggregate predicates, specific reading status excludes drafts/no-published, tie pagination, sorting after mutation, stale target behavior, all status labels in every card mode and tablet layout. No false progress/duration.
+- [x] M4.1 Implement set-based SQL unified read (`UNION ALL`) with owner/language, contextual member visibility, literal own-title search, independent Topics/Favorite, actual member difficulty, derived availability and reading-status predicates. Apply sort and total/page after union; stable kind/UUID ties. Coherent count/page snapshots.
+- [x] M4.2 Implement derived Series summary (counts, min/max, exact ratio, known validated duration/incomplete flag, status, continuation target). Independently aggregate Topics/member data to avoid inflated totals. Share calculation/policy with details.
+- [x] M4.3 Extend existing `/items` selection behavior as needed (standalone candidates); add `/library` unified read and typed client access. Inspect query plans and verify existing budgets with representative dataset.
+- [x] M4.4 Extend Library URL filters and content selector, existing sort/page/debounce/history, reset/clamp behavior. No second filter store. Preserve filters on applicable return.
+- [x] M4.5 Extend `LibraryItemCard` (parent link/true chapter number, mandatory Draft or reading status). Add `LibrarySeriesCard` (own metadata, status, counts, progress, drafts, stable placeholder, direct Start/Continue/Read again plus Open Series). Every card, including empty/draft-only and media-failure cases, must visibly show applicable status. Series derived status read-only. Avoid nested controls, hover-only status, player or chapter grid.
+- [x] M4.6 Implement targeted projection refresh on confirmed status/Favorite/publication/membership/metadata changes; maintain creation-based sort. Retain previous safe data while refreshing. No N+1 fetches.
+- [x] M4.7 Test default All/Items/Series, substantive filters, independent title/Topic/Favorite matching, actual difficulty versus range, explicit Unspecified, mixed independent aggregate predicates, specific reading status excludes drafts/no-published, tie pagination, sorting after mutation, stale target behavior, all status labels in every card mode and tablet layout. No false progress/duration.
 
 **Deliverables:** unified endpoint/query, typed response, Library controls/cards, filter and projection tests, query/performance evidence.
 
@@ -145,14 +145,14 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M5.1 Implement coherent Series details projection with ordered lightweight summaries (no full source/audio); `/series/:seriesId` by stored language. Shared continuation/progress policy, loading, error/retry and empty/draft-only guidance.
-- [ ] M5.2 Unified Create control (New Item fast path, New Series); shared `SeriesMetadataDialog` for create/edit. Reuse cover upload, Topic selector, form validation, dirty guard/focus, version handling. Create navigates to details; no wizard.
-- [ ] M5.3 Series overview and chapter rows with numbers, title/difficulty/duration/status/Favorite, direct reading action; drafts open existing Editor. Every published row selectable; no filters/sort/search on list.
-- [ ] M5.4 Local management mode, Done exits mode. Add chapters → ordinary Editor with Series context; preserve input if save/parent failure. Existing saved item menu add/move/remove actions, explicit destination/confirmation, no permanent membership form field.
-- [ ] M5.5 Searchable multi-select existing standalone items; preserve selection across pages, show order/count, atomic append. Reuse existing filter/search behavior.
-- [ ] M5.6 Accessible reorder handle with mouse/touch/keyboard/non-drag pick-and-place; optimistic changed drop, one atomic request, no write while dragging/no-op drop, block conflicting pending mutations, rollback/reconcile/version conflict. Use M0 capability decision. No separate visible up/down controls.
-- [ ] M5.7 Confirm Series deletion with current count/consequences, reconfirm stale version, preserve all member data; ordinary member delete includes consequences. Targeted invalidation and Library return/clamping.
-- [ ] M5.8 Component/E2E tests for create/edit shared dialog, management toggle without writes, create chapter draft/direct publish, add selection, all membership actions, reorder accessibility/failure, empty/draft-only, independent status/Favorite, deletion and stale version/dirty input.
+- [x] M5.1 Implement coherent Series details projection with ordered lightweight summaries (no full source/audio); `/series/:seriesId` by stored language. Shared continuation/progress policy, loading, error/retry and empty/draft-only guidance.
+- [x] M5.2 Unified Create control (New Item fast path, New Series); shared `SeriesMetadataDialog` for create/edit. Reuse cover upload, Topic selector, form validation, dirty guard/focus, version handling. Create navigates to details; no wizard.
+- [x] M5.3 Series overview and chapter rows with numbers, title/difficulty/duration/status/Favorite, direct reading action; drafts open existing Editor. Every published row selectable; no filters/sort/search on list.
+- [x] M5.4 Local management mode, Done exits mode. Add chapters → ordinary Editor with Series context; preserve input if save/parent failure. Existing saved item menu add/move/remove actions, explicit destination/confirmation, no permanent membership form field.
+- [x] M5.5 Searchable multi-select existing standalone items; preserve selection across pages, show order/count, atomic append. Reuse existing filter/search behavior.
+- [x] M5.6 Accessible reorder handle with mouse/touch/keyboard/non-drag pick-and-place; optimistic changed drop, one atomic request, no write while dragging/no-op drop, block conflicting pending mutations, rollback/reconcile/version conflict. Use M0 capability decision. No separate visible up/down controls.
+- [x] M5.7 Confirm Series deletion with current count/consequences, reconfirm stale version, preserve all member data; ordinary member delete includes consequences. Targeted invalidation and Library return/clamping.
+- [x] M5.8 Component/E2E tests for create/edit shared dialog, management toggle without writes, create chapter draft/direct publish, add selection, all membership actions, reorder accessibility/failure, empty/draft-only, independent status/Favorite, deletion and stale version/dirty input.
 
 **Deliverables:** details route, dialogs/components, management and Editor integration, browser evidence. No `/manage` route, generic bulk toolbar or direct import entry.
 
@@ -164,12 +164,12 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M6.1 Extend item detail with coherent lightweight `seriesContext` (parent, true position/count, strict adjacent refs, full ordered lightweight chapter refs). Standalone null. No separate navigation service or additional full-content fetch.
-- [ ] M6.2 Add compact contextual header, linked parent, Previous/Next, end-of-transcript Next/last Series link and accessible chapter picker. Show draft block explanation; no skipping. Direct published selection after drafts allowed.
-- [ ] M6.3 Key full item-specific Reader lifecycle by item UUID. Honor existing dirty Notes guard; outgoing resume save, audio/listener/request cleanup; incoming exact text/audio/timings and own resume; no autoplay. Keep existing preferences and unrelated interaction behavior.
-- [ ] M6.4 Freeze mounted Series navigation snapshot; no polling/focus revalidation/automatic target substitution. Fresh mount/reload refreshes. Follow displayed UUID; stale deleted/draft/parent recovery via ordinary route handling. Own status remains authoritative without replacing navigation snapshot.
-- [ ] M6.5 Integrate shared Start/Continue/Read again targets from card/details and status controls, with no automatic next on end. Preserve browser history and explicit Library/parent links.
-- [ ] M6.6 E2E tests: first/last, draft adjacency in both directions, picker direct, direct URL, item move/detach/reorder in another tab, stale destination delete, old response cancellation, dirty guard canceled navigation, asset-pinned resume, missing media fallback, source revision status preservation, no autoplay/audio end navigation, no remount for Favorite/theme/Notes/status.
+- [x] M6.1 Extend item detail with coherent lightweight `seriesContext` (parent, true position/count, strict adjacent refs, full ordered lightweight chapter refs). Standalone null. No separate navigation service or additional full-content fetch.
+- [x] M6.2 Add compact contextual header, linked parent, Previous/Next, end-of-transcript Next/last Series link and accessible chapter picker. Show draft block explanation; no skipping. Direct published selection after drafts allowed.
+- [x] M6.3 Key full item-specific Reader lifecycle by item UUID. Honor existing dirty Notes guard; outgoing resume save, audio/listener/request cleanup; incoming exact text/audio/timings and own resume; no autoplay. Keep existing preferences and unrelated interaction behavior.
+- [x] M6.4 Freeze mounted Series navigation snapshot; no polling/focus revalidation/automatic target substitution. Fresh mount/reload refreshes. Follow displayed UUID; stale deleted/draft/parent recovery via ordinary route handling. Own status remains authoritative without replacing navigation snapshot.
+- [x] M6.5 Integrate shared Start/Continue/Read again targets from card/details and status controls, with no automatic next on end. Preserve browser history and explicit Library/parent links.
+- [x] M6.6 E2E tests: first/last, draft adjacency in both directions, picker direct, direct URL, item move/detach/reorder in another tab, stale destination delete, old response cancellation, dirty guard canceled navigation, asset-pinned resume, missing media fallback, source revision status preservation, no autoplay/audio end navigation, no remount for Favorite/theme/Notes/status.
 
 **Deliverables:** API projection, Reader contextual components, lifecycle integration and navigation/playback tests.
 
@@ -181,12 +181,12 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M7.1 Implement strict import DTO/decoder matching §17: exactly required `items` and `series` arrays, chapter language inheritance/match, required nonblank title/text, allowed optional fields/defaults, exact decoded Unicode/whitespace, correct length units, reject unknown and wrong type. Enforce 1,000,000 encoded-byte cap before excessive parsing.
-- [ ] M7.2 Resolve existing Topics by normalized global key, deduplicate per entity, create missing custom Topics with ordinary colors/rules, independent associations, limits. Handle concurrent normalized-name creation correctly. No implicit inheritance or overwrite.
-- [ ] M7.3 Implement small transaction-aware import orchestration using ordinary draft and Series creation functions. Create new standalone items and ordered Series (empty allowed), no existing-ID matching, no external TTS/generation/vocabulary write. Backend assigns identities and positions. Whole batch rollback including Topics.
-- [ ] M7.4 Integrate existing idempotency table: same key+intent atomic replay, changed intent conflict, concurrent duplicate suppression, durable counts result committed with content. Confirm expiry/unknown-outcome recovery behavior. No dedicated history table or background worker.
-- [ ] M7.5 Extend actual existing Import page and reusable Vocabulary import controls with Items & Series category, JSON format example, one explicit Import action, pending/validation/success feedback and counts. Preserve input on failure and immutable intent/key on uncertain result; no wizard/mandatory preview. Refresh affected Library/Topics. Existing Vocabulary import unchanged.
-- [ ] M7.6 Test standalone, mixed, multiple languages, empty Series/both arrays empty, malformed/unknown/Unicode/wrong types, invalid fields, boundary bytes, duplicate titles, normalized Topic reuse and new creation, mid-batch fault rollback, same-key concurrent replay/lost response/conflict/expired uncertain, intentional new-key import, draft status and zero paid provider calls. E2E import standalone then associate to existing Series using M5.
+- [x] M7.1 Implement strict import DTO/decoder matching §17: exactly required `items` and `series` arrays, chapter language inheritance/match, required nonblank title/text, allowed optional fields/defaults, exact decoded Unicode/whitespace, correct length units, reject unknown and wrong type. Enforce 1,000,000 encoded-byte cap before excessive parsing.
+- [x] M7.2 Resolve existing Topics by normalized global key, deduplicate per entity, create missing custom Topics with ordinary colors/rules, independent associations, limits. Handle concurrent normalized-name creation correctly. No implicit inheritance or overwrite.
+- [x] M7.3 Implement small transaction-aware import orchestration using ordinary draft and Series creation functions. Create new standalone items and ordered Series (empty allowed), no existing-ID matching, no external TTS/generation/vocabulary write. Backend assigns identities and positions. Whole batch rollback including Topics.
+- [x] M7.4 Integrate existing idempotency table: same key+intent atomic replay, changed intent conflict, concurrent duplicate suppression, durable counts result committed with content. Confirm expiry/unknown-outcome recovery behavior. No dedicated history table or background worker.
+- [x] M7.5 Extend actual existing Import page and reusable Vocabulary import controls with Items & Series category, JSON format example, one explicit Import action, pending/validation/success feedback and counts. Preserve input on failure and immutable intent/key on uncertain result; no wizard/mandatory preview. Refresh affected Library/Topics. Existing Vocabulary import unchanged.
+- [x] M7.6 Test standalone, mixed, multiple languages, empty Series/both arrays empty, malformed/unknown/Unicode/wrong types, invalid fields, boundary bytes, duplicate titles, normalized Topic reuse and new creation, mid-batch fault rollback, same-key concurrent replay/lost response/conflict/expired uncertain, intentional new-key import, draft status and zero paid provider calls. E2E import standalone then associate to existing Series using M5.
 
 **Deliverables:** import API/service/validation/replay, Import page extension, documented sample JSON, tests and counts examples.
 
@@ -198,22 +198,22 @@ flowchart TD
 
 ### Tasks
 
-- [ ] M8.1 Execute all §21 edge cases and AC-01–30. Record test IDs, actual pass/fail/skip, environment, evidence. Fix any blocking correctness/accessibility regression.
-- [ ] M8.2 Fault/concurrency tests with real PostgreSQL: rollback midway, opposite moves, append vs detach/delete, stale reorders, duplicate import replay, Topic races, automatic status vs revision/old asset, multiple browser tabs. Check no invariant violation/deadlock left unresolved.
-- [ ] M8.3 Representative query plans and performance (F7 baseline plus Series), pagination ties/combined filters, large Series ordering and operation limits, coherent projections, no per-card/chapter requests or full-source summary loads. Validate actual incomplete-duration reporting; don't invent missing audio data.
-- [ ] M8.4 Desktop/tablet and keyboard accessibility, visible status on every item/Series card, contrast/focus/zoom/reduced motion, accessible reorder handle and single-pointer alternative, modal/popover focus, no nested or hover-only controls. Record manual and automated evidence. No phone-specific QA gate.
-- [ ] M8.5 Verify migration in disposable populated copy and clean startup, restart retention, existing audio bytes/segments/resume, ordinary Editor draft/preview/publish/revision, Favorites, Notes, Vocabulary, Topic deletion and cover cleanup. Existing provider validation unaffected; use mock provider in ordinary CI.
-- [ ] M8.6 Perform consistent paired PostgreSQL + media backup/restore rehearsal into fresh volume/root. Verify Series, positions, item status, Topics, Favorites, existing IDs and media hashes; open sample Readers. Preserve real data and avoid destructive restore onto only copy.
-- [ ] M8.7 Security/contract/build gates: strict JSON/size/Unicode, owner/language, local origin/Host, sanitized errors/logs, media reference safety, sqlc/OpenAPI/TS drift checks, dependencies and build. Reconcile affected specs 01–14 by targeted amendments/links per governance (15 remains feature authority); update actual route/contract docs and work plan evidence. No broad rewrite of unrelated specs.
-- [ ] M8.8 Prepare release report and cutover checklist; confirm clean backups and actual migration readiness, known limitations documented, no scope exclusions implemented. Release only when all mandatory gates pass; unverified acceptance is not pass.
+- [x] M8.1 Execute all §21 edge cases and AC-01–30. Record test IDs, actual pass/fail/skip, environment, evidence. Fix any blocking correctness/accessibility regression.
+- [x] M8.2 Fault/concurrency tests with real PostgreSQL: rollback midway, opposite moves, append vs detach/delete, stale reorders, duplicate import replay, Topic races, automatic status vs revision/old asset, multiple browser tabs. Check no invariant violation/deadlock left unresolved.
+- [x] M8.3 Representative query plans and performance (F7 baseline plus Series), pagination ties/combined filters, large Series ordering and operation limits, coherent projections, no per-card/chapter requests or full-source summary loads. Validate actual incomplete-duration reporting; don't invent missing audio data.
+- [x] M8.4 Desktop/tablet and keyboard accessibility, visible status on every item/Series card, contrast/focus/zoom/reduced motion, accessible reorder handle and single-pointer alternative, modal/popover focus, no nested or hover-only controls. Record manual and automated evidence. No phone-specific QA gate.
+- [x] M8.5 Verify migration in disposable populated copy and clean startup, restart retention, existing audio bytes/segments/resume, ordinary Editor draft/preview/publish/revision, Favorites, Notes, Vocabulary, Topic deletion and cover cleanup. Existing provider validation unaffected; use mock provider in ordinary CI.
+- [x] M8.6 Perform consistent paired PostgreSQL + media backup/restore rehearsal into fresh volume/root. Verify Series, positions, item status, Topics, Favorites, existing IDs and media hashes; open sample Readers. Preserve real data and avoid destructive restore onto only copy.
+- [x] M8.7 Security/contract/build gates: strict JSON/size/Unicode, owner/language, local origin/Host, sanitized errors/logs, media reference safety, sqlc/OpenAPI/TS drift checks, dependencies and build. Reconcile affected specs 01–14 by targeted amendments/links per governance (15 remains feature authority); update actual route/contract docs and work plan evidence. No broad rewrite of unrelated specs.
+- [x] M8.8 Prepare release report and cutover checklist; confirm clean backups and actual migration readiness, known limitations documented, no scope exclusions implemented. Release only when all mandatory gates pass; unverified acceptance is not pass.
 
-**Deliverables:** release evidence report, final test register, migration/restore proof, query/performance results, synchronized code/contracts/docs. No claim of implementation completion in this planning document.
+**Deliverables:** release evidence report, final test register, migration/restore proof, query/performance results, synchronized code/contracts/docs. See the [M8 evidence and cutover checklist](../records/series-M8.md). The exit gate passed after the optimized build met the approved cold-route JavaScript and total JavaScript and CSS limits.
 
 **Exit gate:** all AC-01–30 verified, existing baseline regression and safety gates pass, restore evidence available, no material unresolved integrity or accessibility defect. Any deviation from locked scope or acceptance requires explicit approval, not silent waiver.
 
 ## 11. Acceptance traceability and verification matrix
 
-All currently **Not started / Unverified**. Earlier milestone evidence is provisional until full integration where applicable. AC IDs match specification §21.10.
+The [M8 acceptance register](../records/series-M8.md#acceptance-register) records the actual results for all 30 functional criteria. The table below maps the verification methods. The F7 performance checks passed.
 
 | AC | Requirement | Delivery milestone(s) | Final verification |
 |---|---|---|---|
@@ -283,4 +283,4 @@ Use this record in the actual development project. Do not mark complete based on
 - Exit gate: Not met | Met (with evidence)
 ```
 
-Initial implementation status: M0–M8 not started; no live code inspection, migrations, provider calls or tests were performed in producing this plan. Discovery is complete; implementation verification is not. This sequencing, task breakdown and relative effort/risk labels are proposed engineering planning choices, not additional product decisions or calendar estimates. Reassess after M0 using actual repository evidence.
+Initial implementation status: M0–M8 were unstarted at discovery. See the status above for current verification. Discovery is complete; implementation verification is not. This sequencing, task breakdown and relative effort/risk labels are proposed engineering planning choices, not additional product decisions or calendar estimates. Reassess after M0 using actual repository evidence.

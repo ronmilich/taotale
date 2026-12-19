@@ -232,7 +232,7 @@ func TestWorkerPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	query("UPDATE library_items SET published_at=now() WHERE id=$1", a)
+	query("UPDATE library_items SET published_at=now(), reading_status='new' WHERE id=$1", a)
 	// Deliberately target the published path and verify no bytes are replaced.
 	if err := os.WriteFile(stage, []byte("different"), 0600); err != nil {
 		t.Fatal(err)

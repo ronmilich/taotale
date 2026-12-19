@@ -51,11 +51,12 @@ FROM legacy.audio_assets a JOIN import_files f USING (storage_key);
 
 INSERT INTO public.library_items (id, user_id, language_code, title, source_text, description,
     notes, difficulty, is_favorite, voice_id, speaking_rate, version, published_at,
-    created_at, updated_at, active_audio_asset_id, cover_image_id)
+    created_at, updated_at, active_audio_asset_id, cover_image_id, reading_status)
 SELECT i.id, i.user_id, 'zh-CN', i.title, i.text, i.description, i.notes,
        CASE WHEN m.id IS NOT NULL THEN m.difficulty ELSE lower(i.difficulty::text) END,
        false, i.voice_id, i.speaking_rate, i.version, i.published_at,
-       i.created_at, i.updated_at, i.active_audio_asset_id, i.image_id
+       i.created_at, i.updated_at, i.active_audio_asset_id, i.image_id,
+       CASE WHEN i.published_at IS NOT NULL THEN 'new' END
 FROM legacy.library_items i LEFT JOIN import_difficulties m USING (id);
 
 INSERT INTO public.working_revisions (id, user_id, item_id, base_audio_asset_id, source_text,

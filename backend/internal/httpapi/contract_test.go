@@ -45,7 +45,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				servers = *operation.Servers
 			}
 			for _, server := range servers {
-				key := method + " " + strings.NewReplacer("{itemId}", ":itemId", "{revisionId}", ":revisionId", "{topicId}", ":topicId", "{generationId}", ":generationId", "{imageId}", ":imageId", "{vocabularyId}", ":vocabularyId", "{importId}", ":importId", "{sessionId}", ":sessionId").Replace(path.Join(server.URL, template))
+				key := method + " " + strings.NewReplacer("{seriesId}", ":seriesId", "{itemId}", ":itemId", "{revisionId}", ":revisionId", "{topicId}", ":topicId", "{generationId}", ":generationId", "{imageId}", ":imageId", "{vocabularyId}", ":vocabularyId", "{importId}", ":importId", "{sessionId}", ":sessionId").Replace(path.Join(server.URL, template))
 				if operations[key] != nil {
 					t.Fatalf("duplicate contract route %s", key)
 				}
@@ -65,7 +65,7 @@ func TestOpenAPIConformance(t *testing.T) {
 			t.Errorf("implemented operation %s must remove x-contract-only", key)
 		}
 		t.Run(key, func(t *testing.T) {
-			url := "http://127.0.0.1" + strings.NewReplacer(":itemId", contractID, ":revisionId", contractID, ":topicId", contractID, ":generationId", contractID, ":imageId", contractID, ":vocabularyId", contractID, ":importId", contractID, ":sessionId", contractID).Replace(route.Path)
+			url := "http://127.0.0.1" + strings.NewReplacer(":seriesId", contractID, ":itemId", contractID, ":revisionId", contractID, ":topicId", contractID, ":generationId", contractID, ":imageId", contractID, ":vocabularyId", contractID, ":importId", contractID, ":sessionId", contractID).Replace(route.Path)
 			operation := contractRoute.Operation.OperationID
 			var body string
 			status := http.StatusOK
@@ -96,7 +96,17 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"workflow":"CUSTOM","languageCode":"ko-KR","direction":"MIXED","size":"ALL"}`, http.StatusServiceUnavailable
 			case "listTTSVoices":
 				url += "?languageCode=ko-KR"
-			case "listItems", "listVocabulary", "getVocabularyStats":
+			case "createSeries":
+				body, status = `{"languageCode":"ko-KR","title":"Book"}`, 503
+			case "updateSeries":
+				body, status = `{"expectedVersion":1,"title":"Book"}`, 503
+			case "addSeriesItems":
+				body, status = `{"expectedVersion":1,"itemIds":["`+contractID+`"]}`, 503
+			case "reorderSeriesItems":
+				body, status = `{"expectedVersion":1,"orderedItemIds":[]}`, 503
+			case "setItemSeries":
+				body, status = `{"expectedSeriesId":null,"expectedSourceVersion":null,"seriesId":null,"expectedDestinationVersion":null}`, 503
+			case "listLibrary", "listSeries", "listItems", "listVocabulary", "getVocabularyStats":
 				url += "?languageCode=ko-KR"
 				status = http.StatusServiceUnavailable
 			case "lookupVocabulary":
@@ -104,6 +114,8 @@ func TestOpenAPIConformance(t *testing.T) {
 				status = http.StatusServiceUnavailable
 			case "createVocabulary":
 				body, status = `{"languageCode":"ko-KR","word":"example"}`, http.StatusServiceUnavailable
+			case "importLibrary":
+				body, status = `{"items":[],"series":[{"languageCode":"zh-CN","title":"Book","items":[]}]}`, 503
 			case "previewVocabularyImport":
 				body, status = `{"languageCode":"ko-KR","entries":[{"word":"example"}]}`, http.StatusServiceUnavailable
 			case "confirmVocabularyImport":
@@ -114,7 +126,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"itemId":"`+contractID+`"}`, http.StatusServiceUnavailable
 			case "bulkVocabulary":
 				body, status = `{"languageCode":"ko-KR","action":"delete","ids":["`+contractID+`"]}`, http.StatusServiceUnavailable
-			case "getItem", "deleteItem", "deleteTopic", "generateDraftAudio", "getDraftGeneration",
+			case "getSeries", "getItem", "deleteItem", "deleteTopic", "generateDraftAudio", "getDraftGeneration",
 				"getTTSPreview", "streamTTSPreview", "downloadTTSPreview", "getCoverImage", "openRevision", "getRevision",
 				"getVocabulary", "deleteVocabulary", "getItemVocabulary", "syncItemVocabulary", "unlinkVocabularyReference",
 				"retryVocabularyImportSync":
@@ -130,7 +142,7 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"languageCode":"zh-CN"}`, http.StatusServiceUnavailable
 			case "publishPreview":
 				body, status = `{"languageCode":"zh-CN","title":"Title","sourceText":"你好。","previewGenerationId":"`+contractID+`"}`, http.StatusServiceUnavailable
-			case "discardRevision":
+			case "deleteSeries", "discardRevision":
 				url += "?expectedVersion=1"
 				status = http.StatusServiceUnavailable
 			case "publishRevision":
@@ -139,13 +151,15 @@ func TestOpenAPIConformance(t *testing.T) {
 				body, status = `{"expectedVersion":1}`, http.StatusServiceUnavailable
 			case "patchItem":
 				body, status = `{"expectedVersion":1,"notes":"Example"}`, http.StatusServiceUnavailable
-			case "setItemFavorite":
+			case "setItemReadingStatus":
+				body, status = `{"mode":"manual","readingStatus":"new"}`, http.StatusServiceUnavailable
+			case "setSeriesFavorite", "setItemFavorite":
 				body, status = `{"isFavorite":false}`, http.StatusServiceUnavailable
 			case "createTopic", "patchTopic":
 				body, status = `{"name":"Example"}`, http.StatusServiceUnavailable
 			}
 			req := httptest.NewRequest(route.Method, url, strings.NewReader(body))
-			if practiceMutation || operation == "generateDraftAudio" || operation == "generateRevisionAudio" || operation == "createTTSPreview" || operation == "publishPreview" || operation == "confirmVocabularyImport" {
+			if practiceMutation || operation == "importLibrary" || operation == "generateDraftAudio" || operation == "generateRevisionAudio" || operation == "createTTSPreview" || operation == "publishPreview" || operation == "confirmVocabularyImport" {
 				req.Header.Set("Idempotency-Key", contractID)
 			}
 			if body != "" {
@@ -204,6 +218,9 @@ func TestOpenAPIConformance(t *testing.T) {
 			assertAPIError(t, result, 403, "FORBIDDEN")
 
 			limit := MaxJSONBytes
+			if operation == "importLibrary" {
+				limit = libraryImportBytes
+			}
 			if operation == "previewVocabularyImport" || operation == "confirmVocabularyImport" {
 				limit = importEnvelopeBytes
 			}
@@ -216,7 +233,7 @@ func TestOpenAPIConformance(t *testing.T) {
 		})
 	}
 	for key := range operations {
-		t.Errorf("OpenAPI route %s is missing from Gin", key)
+		t.Errorf("unimplemented OpenAPI operation %s", key)
 	}
 }
 

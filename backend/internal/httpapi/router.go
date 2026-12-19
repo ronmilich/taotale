@@ -17,7 +17,7 @@ func Router(health HealthChecks, logger *slog.Logger, devOrigin string, catalog 
 	router := gin.New()
 	router.HandleMethodNotAllowed = true
 	router.RedirectTrailingSlash = false
-	router.Use(requestMetadata(logger), recoverRequest, localRequests(devOrigin), requestDeadline(RequestTimeout), limitJSON)
+	router.Use(requestMetadata(logger), recoverRequest, localRequests(devOrigin), requestDeadline(RequestTimeout), libraryJSONLimit(library))
 	router.NoRoute(func(c *gin.Context) {
 		if spa != nil && spa.serve(c) {
 			return
@@ -52,6 +52,7 @@ func Router(health HealthChecks, logger *slog.Logger, devOrigin string, catalog 
 		library = &store
 	}
 	registerLibrary(router, library, provider.ProviderID())
+	registerSeries(router, library)
 	registerPublication(router, library, provider.ProviderID())
 	registerRevisions(router, library, provider.ProviderID())
 	registerGenerations(router, library)
@@ -63,6 +64,7 @@ func Router(health HealthChecks, logger *slog.Logger, devOrigin string, catalog 
 	router.GET("/api/v1/practice/summary", func(c *gin.Context) { practiceSummary(c, library) })
 	router.POST("/api/v1/practice/preview", func(c *gin.Context) { practicePreview(c, library) })
 	registerPracticeSessions(router, library)
+	router.POST("/api/v1/import/library", func(c *gin.Context) { importLibrary(c, library) })
 	router.POST("/api/v1/import/vocabulary/preview", func(c *gin.Context) { previewVocabularyImport(c, library) })
 	router.POST("/api/v1/import/vocabulary/confirm", func(c *gin.Context) { confirmVocabularyImport(c, library) })
 	router.POST("/api/v1/import/vocabulary/:importId/sync/retry", func(c *gin.Context) { retryVocabularyImportSync(c, library) })

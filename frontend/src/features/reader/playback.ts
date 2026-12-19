@@ -59,6 +59,8 @@ type PlaybackView = {
   segment(index: number): void;
   playing(value: boolean): void;
   buffering(value: boolean): void;
+  advanced(): void;
+  ended(): void;
   ready(): void;
   failed(): void;
 };
@@ -77,6 +79,9 @@ export function bindPlayback(
   let active = -1;
   let initialized = false;
   let started = false;
+  let playbackActive = false;
+  let playOrigin: number | undefined;
+  let advanced = false;
   let lastSave = performance.now();
   let seekTarget: number | undefined;
 
@@ -107,6 +112,16 @@ export function bindPlayback(
   }
   function updateProgress() {
     sample();
+    if (
+      !advanced &&
+      playOrigin !== undefined &&
+      !audio.paused &&
+      !audio.seeking &&
+      audio.currentTime > playOrigin
+    ) {
+      advanced = true;
+      view.advanced();
+    }
     if (!audio.paused && performance.now() - lastSave >= 5000) persist();
   }
   function tick() {
@@ -121,6 +136,7 @@ export function bindPlayback(
   }
   function seek(ms: number) {
     if (!initialized || !Number.isFinite(ms)) return;
+    playOrigin = undefined;
     started = true;
     seekTarget = Math.max(0, Math.min(ms, durationMs, audio.duration * 1000));
     audio.currentTime = seekTarget / 1000;
@@ -135,6 +151,8 @@ export function bindPlayback(
   }
   function pause() {
     stopClock();
+    if (!audio.ended) playbackActive = false;
+    playOrigin = undefined;
     view.playing(false);
     view.buffering(false);
     sample();
@@ -147,6 +165,8 @@ export function bindPlayback(
     "play",
     () => {
       started = true;
+      playbackActive = true;
+      playOrigin = audio.currentTime;
       lastSave = performance.now();
       view.playing(true);
       sample();
@@ -162,20 +182,39 @@ export function bindPlayback(
     },
     options,
   );
-  audio.addEventListener("seeking", stopClock, options);
+  audio.addEventListener(
+    "seeking",
+    () => {
+      playOrigin = undefined;
+      stopClock();
+    },
+    options,
+  );
   audio.addEventListener(
     "seeked",
     () => {
       sample();
       if (audio.paused) persist();
-      else if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) startClock();
+      else {
+        playOrigin = audio.currentTime;
+        if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) startClock();
+      }
     },
     options,
   );
   audio.addEventListener("timeupdate", updateProgress, options);
   audio.addEventListener("ratechange", sample, options);
   audio.addEventListener("pause", pause, options);
-  audio.addEventListener("ended", pause, options);
+  audio.addEventListener(
+    "ended",
+    () => {
+      // A paused seek to the last sample must not count as listening.
+      if (playbackActive) view.ended();
+      playbackActive = false;
+      pause();
+    },
+    options,
+  );
   audio.addEventListener("error", view.failed, options);
   window.addEventListener("pagehide", persist, options);
   if (audio.error) view.failed();

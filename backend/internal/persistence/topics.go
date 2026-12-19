@@ -10,6 +10,9 @@ import (
 	"taotale/backend/internal/persistence/queries"
 )
 
+// TopicKey folds a validated, trimmed display name for the owner's global catalog.
+func TopicKey(name string) string { return cases.Fold().String(name) }
+
 type TopicPalette struct {
 	LightBackground, LightText, DarkBackground, DarkText string
 }
@@ -36,7 +39,7 @@ func (s Library) SaveTopic(ctx context.Context, id pgtype.UUID, name *string, co
 		}
 		nextName, nextKey := current.Name, current.NameKey
 		if name != nil {
-			nextName, nextKey = *name, cases.Fold().String(*name)
+			nextName, nextKey = *name, TopicKey(*name)
 			existing, err := q.FindTopicByName(ctx, queries.FindTopicByNameParams{UserID: owner, NameKey: nextKey})
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err

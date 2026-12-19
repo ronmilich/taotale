@@ -3,6 +3,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  createStore,
   onSettled,
   useContext,
   type Accessor,
@@ -12,6 +13,7 @@ import { apiGet, type LearningLanguage } from "../api/client";
 import { refreshRequest, requestSignal } from "../api/reactive";
 import {
   darkMedia,
+  normalizeToolbar,
   readPreference,
   readReaderPreferences,
   readSpeechPreference,
@@ -22,6 +24,7 @@ import {
   type LibraryView,
   type PlaybackSpeed,
   type ReaderPreferences,
+  type ReaderPatch,
   type SpeechPreference,
   type Theme,
 } from "./storage";
@@ -41,8 +44,9 @@ interface LocalPreferences {
   changePlaybackSpeed: (speed: PlaybackSpeed) => void;
   speech: (language: Language) => SpeechPreference | undefined;
   changeSpeech: (language: Language, value: SpeechPreference) => void;
-  reader: Accessor<ReaderPreferences>;
-  changeReader: (patch: Partial<ReaderPreferences>) => void;
+  reader: ReaderPreferences;
+  changeReader: (patch: ReaderPatch) => void;
+  readerSessionOnly: Accessor<boolean>;
 }
 
 const Preferences = createContext<LocalPreferences>();
@@ -58,8 +62,9 @@ export function PreferenceProvider(props: ParentProps) {
   const [libraryView, setLibraryView] = createSignal(readPreference("libraryView"));
   const [preferredLanguage, setPreferredLanguage] = createSignal(readPreference("language"));
   const [playbackSpeed, setPlaybackSpeed] = createSignal(readPreference("playbackSpeed"));
-  const [reader, setReader] = createSignal(readReaderPreferences());
-  const [speech, setSpeech] = createSignal({
+  const [reader, setReader] = createStore(readReaderPreferences());
+  const [readerSessionOnly, setReaderSessionOnly] = createSignal(false);
+  const [speech, setSpeech] = createStore({
     "zh-CN": readSpeechPreference("zh-CN"),
     "ko-KR": readSpeechPreference("ko-KR"),
   });
@@ -121,15 +126,46 @@ export function PreferenceProvider(props: ParentProps) {
       setPlaybackSpeed(speed);
       savePreference("playbackSpeed", speed);
     },
-    speech: (code) => speech()[code],
+    speech: (code) => speech[code],
     changeSpeech(code, value) {
-      setSpeech((previous) => ({ ...previous, [code]: value }));
+      setSpeech((draft) => {
+        draft[code] = value;
+      });
       saveSpeechPreference(code, value);
     },
     reader,
+    readerSessionOnly,
     changeReader(patch) {
-      const value = setReader((previous) => ({ ...previous, ...patch }));
-      saveReaderPreferences(value);
+      let changed = false;
+      setReader((draft) => {
+        const { toolbar, ...settings } = patch;
+        if (
+          settings.vocabularyDisplay !== undefined &&
+          settings.vocabularyDisplay !== draft.vocabularyDisplay
+        ) {
+          draft.vocabularyDisplay = settings.vocabularyDisplay;
+          changed = true;
+        }
+        if (
+          settings.showVocabularyDetails !== undefined &&
+          settings.showVocabularyDetails !== draft.showVocabularyDetails
+        ) {
+          draft.showVocabularyDetails = settings.showVocabularyDetails;
+          changed = true;
+        }
+        if (toolbar) {
+          const next = normalizeToolbar({ ...draft.toolbar, ...toolbar });
+          if (
+            (Object.keys(next) as (keyof typeof next)[]).some(
+              (key) => next[key] !== draft.toolbar[key],
+            )
+          ) {
+            Object.assign(draft.toolbar, next);
+            changed = true;
+          }
+        }
+      });
+      if (changed && !saveReaderPreferences(patch)) setReaderSessionOnly(true);
     },
   };
   return <Preferences value={value}>{props.children}</Preferences>;
