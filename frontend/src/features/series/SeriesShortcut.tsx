@@ -23,6 +23,10 @@ export default function SeriesShortcut(props: {
   const navigate = useNavigate();
   const returnState = () => ({ library: props.returnTo });
   const [opening, setOpening] = createSignal(false);
+  const label = () => {
+    const status = props.series.readingStatus;
+    return status && (opening() ? "Opening…" : actions[status]);
+  };
   const [message, setMessage] = createSignal("");
   const lifetime = new AbortController();
   onCleanup(() => lifetime.abort());
@@ -57,20 +61,23 @@ export default function SeriesShortcut(props: {
 
   return (
     <>
-      <Show when={props.series.readingStatus}>
-        {(status) => (
+      <Show when={label()}>
+        {(action) => (
           <button
             type="button"
+            aria-label={action()}
+            title={props.primary ? undefined : action()}
+            aria-busy={opening() ? "true" : undefined}
             class={
               props.primary
                 ? "ui-button ui-button--primary"
-                : ["ui-button ui-button--text ui-button--compact", styles.read]
+                : ["ui-button ui-button--text ui-button--compact ui-button--icon", styles.read]
             }
             disabled={props.disabled || opening()}
             onClick={() => void openReader()}
           >
-            <BookOpen size={16} aria-hidden="true" />
-            {opening() ? "Opening…" : actions[status()]}
+            <BookOpen size={props.primary ? 16 : 18} aria-hidden="true" />
+            {props.primary && action()}
           </button>
         )}
       </Show>

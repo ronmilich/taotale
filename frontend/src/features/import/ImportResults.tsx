@@ -21,7 +21,7 @@ export default function ImportResults(props: {
 }) {
   const sync = () => props.receipt.sync;
   return (
-    <section class={styles.panel} aria-labelledby="import-results-title">
+    <section class={styles.content} aria-labelledby="import-results-title">
       <div>
         <h2 id="import-results-title" tabindex="-1" ref={(el) => queueMicrotask(() => el.focus())}>
           Vocabulary saved

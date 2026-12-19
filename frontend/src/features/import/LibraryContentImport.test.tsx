@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   reload.mockClear();
 });
-const body = '{"items":[],"series":[{"title":"A","languageCode":"zh-CN","items":[]}]}';
+const body = '{"series":[{"title":"A","languageCode":"zh-CN","items":[]}]}';
 const counts = {
   standaloneItemsCreated: 0,
   seriesCreated: 1,

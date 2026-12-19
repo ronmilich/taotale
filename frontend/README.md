@@ -6,13 +6,19 @@ The SolidJS app uses Vite's existing client build, Solid Router's lazy file rout
 
 The default `/library` page combines Series and standalone items. Content type, filters, sort and page use the URL. `/series/:seriesId` reads the ordered chapters and supports management. `/create?seriesId=…` appends on the first successful save or direct publication. The normal `/items/:itemId` Reader keeps its chapter snapshot until remount. Changing chapter disposes the old recording, then restores only the destination asset’s bookmark.
 
-`/import` defaults to Vocabulary. `/import?category=library` opens [Items & Series](../docs/Q2/records/series-M7.md). Run the browser suite against a disposable mock installation. The [F7 checks](../scripts/quality.py) capture both themes and measure combined Library queries, Series details, repeated navigation and playback.
+`/import` defaults to Vocabulary. `/import?category=library` opens [Items & Series](../docs/Q2/records/series-M7.md). Top-level `items` and `series` lists may be omitted or set to `null`. Each series still needs an `items` array for its chapters. Run the browser suite against a disposable mock installation. The [F7 checks](../scripts/quality.py) capture both themes and measure combined Library queries, Series details, repeated navigation and playback.
 
 ## Production size checks
 
 Run `python scripts/quality.py` from the repository root with Docker and Playwright Chromium installed. The [bundle checks](scripts/quality-bundles.mjs) gzip each file independently and enforce 170 KiB of JavaScript and 12 KiB of CSS across the client. Each cold route also has a 115 KiB JavaScript limit, including the shell, preloads, shared chunks and inline scripts. Add a working URL and readiness selector to the check when adding a route. Inspect `.work/quality/quality.json` for the files loaded by each route.
 
 The [Vite configuration](vite.config.ts) keeps page imports lazy and consolidates CSS into one stylesheet linked from the initial HTML. The [build helper](build/styles.ts) shortens scoped classes and private CSS custom properties and folds fixed Iris spacing and radii. Keep DOM-supplied properties such as Topic colors and playback position out of CSS declarations. Use `var()` fallbacks for those properties. Development retains readable names.
+
+## Reader preferences
+
+Use **Aa** to adjust text size, typeface, weight and line spacing. **Reset** restores typography and keeps the eye setting. The eye hides both vocabulary highlights and automatic tooltips. Selecting text to add a word and seeking by segment still work.
+
+The [preference adapter](src/preferences/storage.ts) merges changes into `taotale.preferences.reader`. Its versioned `toolbar` object is shared across chapters and languages in this browser. The transcript resolves the typeface using the article language and [local font fallbacks](src/features/reader/fonts/README.md).
 
 ## Shared controls
 

@@ -1,15 +1,19 @@
 @font-face {
   font-family: "TaoTale Noto Serif SC";
-  src: url("./fonts/noto-serif-sc-reader.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400;
+  src: url("./fonts/noto-serif-sc-reader.woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "TaoTale Noto Serif KR";
+  src: url("./fonts/noto-serif-kr-reader.woff2");
+  font-weight: 400 700;
   font-display: swap;
 }
 
 .shell {
   --reader-width: 960px;
   --vocabulary-width: 400px;
-  --panel-gap: var(--space-24);
   --workspace-width: var(--reader-width);
   --dock-height: 96px;
   max-width: var(--workspace-width);
@@ -41,7 +45,7 @@
 
 .intro {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(5, auto);
+  grid-template-columns: minmax(0, 1fr) repeat(6, auto);
   align-items: start;
   gap: var(--space-4);
   padding: var(--space-16) clamp(16px, 3vw, 36px);
@@ -58,8 +62,77 @@
   font-size: clamp(1.375rem, 2.6vw, 2rem);
 }
 
-.intro > .icon {
+.intro > .icon,
+.toolbar {
   grid-row: 1;
+}
+
+.toolbar,
+.panelActions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.toolbar {
+  gap: var(--space-4);
+}
+
+.icon + .toolbar::before {
+  content: "";
+  height: 22px;
+  margin-inline: var(--space-4);
+  border-left: 1px solid var(--color-border);
+}
+
+.toolbar [popovertarget] {
+  font: 600 1.125rem serif;
+}
+
+.appearance {
+  position-area: none;
+  inset: auto;
+  margin: 0;
+  width: 322px;
+  overscroll-behavior: contain;
+  font-size: 0.875rem;
+}
+
+.setting {
+  display: grid;
+  grid-template-columns: 1fr 56%;
+  align-items: center;
+  margin-top: var(--space-12);
+}
+
+.setting label {
+  position: relative;
+  text-align: center;
+  flex: 1;
+  padding-block: var(--space-4);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.setting input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.setting label:has(:checked) {
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+}
+
+.setting label:has(:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
 }
 
 .intro > [role="status"],
@@ -101,8 +174,9 @@
 .transcript {
   min-width: 0;
   padding: clamp(18px, 3vw, 32px) clamp(16px, 3vw, 36px);
-  font-size: clamp(1.3125rem, 2.1vw, 1.375rem);
-  line-height: 1.8;
+  font-size: var(--reader-size, 22px);
+  font-weight: var(--reader-weight, 400);
+  line-height: var(--reader-leading, 1.8);
   white-space: pre-wrap;
 }
 
@@ -195,16 +269,16 @@
   flex-shrink: 0;
 }
 
-@media (min-width: 1200px) {
+@container (min-width: 1152px) {
   .shell[data-vocabulary-open="true"] {
-    --workspace-width: calc(var(--reader-width) + var(--vocabulary-width) + var(--panel-gap));
+    --workspace-width: calc(var(--reader-width) + var(--vocabulary-width) + var(--space-24));
   }
 
   .shell[data-vocabulary-open="true"] :is(.workspace, .dock) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--vocabulary-width);
     align-items: start;
-    gap: var(--panel-gap);
+    gap: var(--space-24);
   }
 
   .vocabularyPanel {
@@ -231,12 +305,6 @@
 .panelHeader h2 {
   font-size: 1rem;
   font-weight: 600;
-}
-
-.panelActions {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
 }
 
 .panelActions .icon {
@@ -336,9 +404,16 @@
 
 .transcript:lang(ko-KR) {
   font-family:
-    "Noto Serif KR", Batang, "AppleMyungjo", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR",
-    serif;
+    "Noto Serif KR", Batang, "AppleMyungjo", "TaoTale Noto Serif KR", "Malgun Gothic", serif;
   word-break: keep-all;
+}
+
+.transcript:lang(zh)[data-face="sans"] {
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+}
+
+.transcript:lang(ko)[data-face="sans"] {
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
 }
 
 .wordTooltip {
@@ -413,24 +488,24 @@
   background: var(--color-highlight);
 }
 
-.transcript [data-vocabulary-status] {
+.transcript[data-vocabulary="shown"] [data-vocabulary-status] {
   text-decoration-line: underline;
   text-underline-offset: 0.18em;
 }
 
-.transcript [data-vocabulary-status="LEARNING"] {
+.transcript[data-vocabulary="shown"] [data-vocabulary-status="LEARNING"] {
   text-decoration-style: dotted;
   text-decoration-color: var(--color-vocabulary-learning);
   color: var(--color-vocabulary-learning);
 }
 
-.transcript [data-vocabulary-status="ACQUIRED"] {
+.transcript[data-vocabulary="shown"] [data-vocabulary-status="ACQUIRED"] {
   text-decoration-style: solid;
   text-decoration-color: var(--color-vocabulary-acquired);
   color: var(--color-vocabulary-acquired);
 }
 
-.transcript [data-active="true"] [data-vocabulary-status] {
+.transcript[data-vocabulary="shown"] [data-active="true"] [data-vocabulary-status] {
   color: inherit;
 }
 
@@ -556,11 +631,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   padding: var(--space-16);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.notes {
   margin-top: var(--space-8);
   scroll-margin-bottom: var(--dock-height);
 }
@@ -588,7 +658,7 @@
   color: var(--color-text-muted);
 }
 
-@media (max-width: 690px) {
+@container (max-width: 650px) {
   .intro {
     display: flex;
     flex-wrap: wrap;
@@ -600,7 +670,7 @@
   }
 }
 
-@media (max-width: 490px) {
+@container (max-width: 458px) {
   .shell {
     --dock-height: 136px;
   }

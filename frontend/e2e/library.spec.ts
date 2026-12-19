@@ -93,6 +93,9 @@ test("shows recoverable Library errors and opens published titles in both views"
   const published: Item = {
     ...item,
     status: "published",
+    description: "An extended introduction to the history of tea and its place in daily life. "
+      .repeat(4)
+      .trim(),
     readingStatus: "new",
     publishedAt: item.createdAt,
   };
@@ -125,8 +128,20 @@ test("shows recoverable Library errors and opens published titles in both views"
   );
   await page.getByLabel("Reading language").selectOption("ko-KR");
   const card = page.getByRole("article");
-  await expect(card.getByText("Published", { exact: true })).toBeVisible();
-  await expect(card.getByText("Advanced")).toBeVisible();
+  await expect(card.getByRole("img", { name: "Not started" })).toBeVisible();
+  await expect(card.getByText("Published", { exact: true })).toHaveCount(0);
+  const description = card.getByTitle(published.description!);
+  for (const view of ["List", "Grid"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await expect(description).toHaveText(published.description!);
+    await expect(description).toHaveCSS("text-overflow", "ellipsis");
+    await expect(description).toHaveCSS("white-space", "nowrap");
+    expect(await description.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect(page.getByText("Details", { exact: true })).toHaveCount(0);
+  }
+  const read = card.getByRole("link", { name: "Read in Reader" });
+  await expect(read).toHaveText("");
+  await expect(read).toHaveAttribute("title", "Read in Reader");
   const readerURL = `/items/${item.id}`;
   const title = card.getByRole("heading", { name: "Published fixture" }).getByRole("link");
   await expect(card.getByRole("link", { name: "Read in Reader" })).toHaveAttribute(

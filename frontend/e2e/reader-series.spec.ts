@@ -51,6 +51,105 @@ async function series(request: APIRequestContext, languageCode: Item["languageCo
   return { parent, api, chapter, draft, details, version, move };
 }
 
+test("keeps live Reader settings, playback and scroll position across appearance edits", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  const book = await series(request);
+  const word = "茶馆" + crypto.randomUUID().slice(0, 6);
+  expect(
+    (await request.post("/api/v1/vocabulary", { data: { languageCode: "zh-CN", word } })).status(),
+  ).toBe(201);
+  const source = `早上好。今天天气很好。我们去${word}喝茶吧。\n`.repeat(60).slice(0, 1500);
+  const first = await book.chapter("茶馆里的故事".repeat(12), source);
+  const second = await book.chapter("Second");
+  await page.goto(path(first));
+  const aa = button(page, "Reading appearance");
+  const eye = button(page, "Vocabulary highlights");
+  const panel = page.getByRole("region", { name: "Reading appearance" });
+  const body = transcript(page);
+  const audio = page.locator("audio");
+  await expect(button(page, "Play")).toBeEnabled();
+  await expect(body.locator("[data-vocabulary-id]").first()).toBeVisible();
+  await expect(body).toHaveCSS("font-size", "22px");
+  await expect(eye).toHaveAttribute("aria-pressed", "true");
+  const original = await body.elementHandle();
+  const player = await audio.elementHandle();
+  const requests: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith(path(first)) || req.url().includes("/vocabulary"))
+      requests.push(req.url());
+  });
+  await page.getByLabel("Playback speed").selectOption("0.75");
+  await button(page, "Play").click();
+  await expect(button(page, "Pause")).toBeVisible();
+  await aa.press("Space");
+  await expect(panel).toBeVisible();
+  await button(page, "Increase text size").click({ clickCount: 2 });
+  await panel.getByRole("radio", { name: "Serif" }).press("ArrowRight");
+  await panel.getByRole("radio", { name: "Bold" }).click();
+  await panel.getByRole("radio", { name: "2.1" }).click();
+  await expect(body).toHaveCSS("font-size", "26px");
+  await expect(body).toHaveCSS("line-height", "54.6px");
+  await expect(body).toHaveCSS("font-weight", "700");
+  await expect(body).toHaveCSS("font-family", /Microsoft YaHei/);
+  await page.keyboard.press("Escape");
+  await expect(aa).toBeFocused();
+  await expect(panel).toBeHidden();
+  await expect(body.locator('[data-active="true"]')).toHaveCount(1);
+  expect(
+    await player!.evaluate(
+      (el: HTMLAudioElement) => el.isConnected && !el.paused && el.playbackRate === 0.75,
+    ),
+  ).toBe(true);
+  await button(page, "Pause").click();
+  const paused = await audio.evaluate((el: HTMLAudioElement) => el.currentTime);
+  await aa.click();
+  await eye.click();
+  await expect(panel).toBeHidden();
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
+  await aa.click();
+  await page.evaluate(() => window.scrollBy(0, 1200));
+  const anchor = await body.evaluateHandle((el) =>
+    Array.from(el.querySelectorAll("[data-segment-index]")).find(
+      (segment) => segment.getBoundingClientRect().bottom > 0,
+    )!,
+  );
+  const top = () => anchor.evaluate((el) => el.getBoundingClientRect().top);
+  const before = await top();
+  await button(page, "Increase text size").click();
+  await expect(body).toHaveCSS("font-size", "28px");
+  expect(Math.abs((await top()) - before)).toBeLessThan(2);
+  expect(await original!.evaluate((el) => el.isConnected && el.textContent)).toBe(source);
+  expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(paused);
+  expect(requests).toEqual([]);
+  await page.reload();
+  await expect(body).toHaveCSS("font-size", "28px");
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
+  await aa.click();
+  await link(page, "Next").click();
+  await expect(page).toHaveURL(path(second));
+  await expect(panel).toBeHidden();
+  await expect(body).toHaveCSS("font-size", "28px");
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
+  await page.setViewportSize({ width: 384, height: 512 });
+  await aa.click();
+  await button(page, "Increase text size").click({ clickCount: 4 });
+  await expect(button(page, "Increase text size")).toBeDisabled();
+  await expect(body).toHaveCSS("font-size", "36px");
+  const bounds = (await panel.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(384);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(
+    (await page.getByRole("region", { name: "Article audio" }).boundingBox())!.y,
+  );
+  await button(page, "Reset").click();
+  await page.reload();
+  await expect(body).toHaveCSS("font-size", "22px");
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
+});
+
 test("strict chapter boundaries block drafts, picker follows a published UUID and preserves Library history", async ({
   page,
   request,

@@ -12,6 +12,7 @@ import { apiGet, type LearningLanguage } from "../api/client";
 import { refreshRequest, requestSignal } from "../api/reactive";
 import {
   darkMedia,
+  normalizeToolbar,
   readPreference,
   readReaderPreferences,
   readSpeechPreference,
@@ -22,6 +23,7 @@ import {
   type LibraryView,
   type PlaybackSpeed,
   type ReaderPreferences,
+  type ReaderPatch,
   type SpeechPreference,
   type Theme,
 } from "./storage";
@@ -42,7 +44,8 @@ interface LocalPreferences {
   speech: (language: Language) => SpeechPreference | undefined;
   changeSpeech: (language: Language, value: SpeechPreference) => void;
   reader: Accessor<ReaderPreferences>;
-  changeReader: (patch: Partial<ReaderPreferences>) => void;
+  changeReader: (patch: ReaderPatch) => void;
+  readerSessionOnly: Accessor<boolean>;
 }
 
 const Preferences = createContext<LocalPreferences>();
@@ -59,6 +62,7 @@ export function PreferenceProvider(props: ParentProps) {
   const [preferredLanguage, setPreferredLanguage] = createSignal(readPreference("language"));
   const [playbackSpeed, setPlaybackSpeed] = createSignal(readPreference("playbackSpeed"));
   const [reader, setReader] = createSignal(readReaderPreferences());
+  const [readerSessionOnly, setReaderSessionOnly] = createSignal(false);
   const [speech, setSpeech] = createSignal({
     "zh-CN": readSpeechPreference("zh-CN"),
     "ko-KR": readSpeechPreference("ko-KR"),
@@ -127,9 +131,23 @@ export function PreferenceProvider(props: ParentProps) {
       saveSpeechPreference(code, value);
     },
     reader,
+    readerSessionOnly,
     changeReader(patch) {
-      const value = setReader((previous) => ({ ...previous, ...patch }));
-      saveReaderPreferences(value);
+      let changed = false;
+      setReader((previous) => {
+        const toolbar = patch.toolbar
+          ? normalizeToolbar({ ...previous.toolbar, ...patch.toolbar })
+          : previous.toolbar;
+        const next = { ...previous, ...patch, toolbar };
+        changed =
+          next.vocabularyDisplay !== previous.vocabularyDisplay ||
+          next.showVocabularyDetails !== previous.showVocabularyDetails ||
+          (Object.keys(toolbar) as (keyof typeof toolbar)[]).some(
+            (key) => toolbar[key] !== previous.toolbar[key],
+          );
+        return changed ? next : previous;
+      });
+      if (changed && !saveReaderPreferences(patch)) setReaderSessionOnly(true);
     },
   };
   return <Preferences value={value}>{props.children}</Preferences>;

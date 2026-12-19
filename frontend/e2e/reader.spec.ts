@@ -5,6 +5,54 @@ import { publishedArticle } from "./readerFixture";
 const chinese = "  第一行𠀀。🙂\r\n\r\n第二行，保留空行。\t ";
 const korean = "  첫 줄이에요.🙂\n\n둘째 줄도 그대로예요.\r ";
 
+test("anchors unsegmented Korean text and keeps the toolbar usable at 200% zoom", async ({
+  page,
+  request,
+}) => {
+  const paragraph =
+    "창밖의 꽃에는 이슬이 맺혀 있었어요. 저는 창가에 앉아 바람에 나뭇잎이 흔들리는 소리를 들으며 차를 천천히 마셨어요.\n";
+  const source = paragraph.repeat(19);
+  const api = await publishedArticle(request, "ko-KR", source);
+  await page.route("**" + api, async (route) => {
+    const response = await route.fetch();
+    const item = await response.json();
+    delete item.transcript;
+    await route.fulfill({ response, json: item });
+  });
+  await page.goto(api.replace("/api/v1", ""));
+  const body = page.getByRole("region", { name: "Transcript" });
+  await expect(body).toHaveAttribute("lang", "ko-KR");
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "2";
+  });
+  const trigger = page.getByRole("button", { name: "Reading appearance" });
+  await trigger.press("Enter");
+  const panel = page.getByRole("region", { name: "Reading appearance" });
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(
+    (await page.getByRole("region", { name: "Article audio" }).boundingBox())!.y,
+  );
+  await panel.getByRole("radio", { name: "Sans" }).click();
+  await expect(body).toHaveCSS("font-family", /Malgun Gothic.*Noto Sans CJK KR/);
+  const range = await body.evaluateHandle((el, offset) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    range.setStart(walker.nextNode()!, offset);
+    range.collapse(true);
+    window.scrollBy(0, range.getBoundingClientRect().top + 4);
+    return range;
+  }, paragraph.length * 6);
+  const top = () => range.evaluate((r) => r.getBoundingClientRect().top);
+  const before = await top();
+  await panel.getByRole("button", { name: "Increase text size" }).click();
+  await expect(body).toHaveCSS("font-size", "24px");
+  expect(Math.abs((await top()) - before)).toBeLessThan(3);
+  expect(await body.textContent()).toBe(source);
+});
+
 test("edits and reviews published metadata while preserving the pinned recording", async ({
   page,
   request,
@@ -172,6 +220,17 @@ for (const [language, source] of [
     } else {
       await expect(transcript).toHaveCSS("font-family", /Noto Serif KR.*Batang.*Malgun Gothic/);
       await expect(transcript).toHaveCSS("word-break", "keep-all");
+      for (const weight of [400, 700]) {
+        expect(
+          await page.evaluate(
+            async (weight) =>
+              (
+                await document.fonts.load(`${weight} 22px "TaoTale Noto Serif KR"`, "첫 줄이에요")
+              ).some((font) => font.status === "loaded"),
+            weight,
+          ),
+        ).toBe(true);
+      }
     }
   });
 

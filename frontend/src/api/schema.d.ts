@@ -1216,7 +1216,7 @@ export interface paths {
         put?: never;
         /**
          * Import standalone drafts and new Series atomically
-         * @description Accept up to 1,000,000 UTF-8 bytes. Two empty arrays return zero counts without writing a receipt. Preserve source and chapter order. Retry with the original key and exact request bytes for 24 hours. Changed intent or expired keys conflict.
+         * @description Accept up to 1,000,000 UTF-8 bytes. An empty batch returns zero counts without writing a receipt. Preserve source and chapter order. Retry with the original key and exact request bytes for 24 hours. Changed intent or expired keys conflict.
          */
         post: operations["importLibrary"];
         delete?: never;
@@ -1471,6 +1471,7 @@ export interface components {
             pageSize: number;
         };
         /**
+         * @description Omitted or null top-level lists are treated as empty arrays.
          * @example {
          *       "items": [
          *         {
@@ -1494,11 +1495,11 @@ export interface components {
          *     }
          */
         LibraryImport: {
-            items: (components["schemas"]["ImportLibraryItem"] & {
+            items?: (components["schemas"]["ImportLibraryItem"] & {
                 /** @enum {string} */
                 languageCode: "zh-CN" | "ko-KR";
-            })[];
-            series: {
+            })[] | null;
+            series?: {
                 title: components["schemas"]["SeriesTitle"];
                 /** @enum {string} */
                 languageCode: "zh-CN" | "ko-KR";
@@ -1507,7 +1508,7 @@ export interface components {
                 topics?: components["schemas"]["LibraryImportTopics"];
                 /** @description Chapters inherit the parent language. An explicit code must match it. */
                 items: components["schemas"]["ImportLibraryItem"][];
-            }[];
+            }[] | null;
         };
         ImportLibraryItem: {
             title: components["schemas"]["SeriesTitle"];

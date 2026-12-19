@@ -1,3 +1,4 @@
+import { ArrowRight, BookText, ChevronDown, Copy, Eye, FileInput, LibraryBig } from "@lucide/solid";
 import { useBeforeLeave, useLocation } from "@solidjs/router";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import {
@@ -9,7 +10,7 @@ import Page from "../components/Page";
 import styles from "../features/import/Import.module.css";
 import ImportReview from "../features/import/ImportReview";
 import ImportResults from "../features/import/ImportResults";
-import JsonSource, { FileInput, readJsonFile } from "../features/import/JsonSource";
+import JsonSource, { ImportFooter, ImportTools, readJsonFile } from "../features/import/JsonSource";
 import LibraryContentImport from "../features/import/LibraryContentImport";
 import ReviewEditor from "../features/import/ReviewEditor";
 import {
@@ -38,23 +39,33 @@ export default function ImportCenter() {
   return (
     <Page
       title="Import Center"
-      description="Choose what to import from a JSON file or pasted text."
+      description={
+        library()
+          ? "Import drafts, new series, or both. Chapters keep their order."
+          : "Review new words and duplicates before saving."
+      }
     >
-      <nav class={[styles.actions, styles.categories]} aria-label="Import category">
-        <a class="ui-button" href="/import" aria-current={!library() ? "page" : undefined}>
-          Vocabulary
-        </a>
-        <a
-          class="ui-button"
-          href="/import?category=library"
-          aria-current={library() ? "page" : undefined}
-        >
-          Items &amp; Series
-        </a>
-      </nav>
-      <Show when={library()} fallback={<VocabularyImport />}>
-        <LibraryContentImport />
-      </Show>
+      <div class={styles.panel}>
+        <nav class={styles.categories} aria-label="Import category">
+          <a
+            class="ui-button ui-button--quiet ui-button--toggle"
+            href="/import"
+            aria-current={!library() ? "page" : undefined}
+          >
+            <BookText size={18} aria-hidden="true" /> Vocabulary
+          </a>
+          <a
+            class="ui-button ui-button--quiet ui-button--toggle"
+            href="/import?category=library"
+            aria-current={library() ? "page" : undefined}
+          >
+            <LibraryBig size={18} aria-hidden="true" /> Items &amp; Series
+          </a>
+        </nav>
+        <Show when={library()} fallback={<VocabularyImport />}>
+          <LibraryContentImport />
+        </Show>
+      </div>
     </Page>
   );
 }
@@ -184,13 +195,15 @@ function VocabularyImport() {
         setError(cause instanceof TypeError ? "Choose a valid UTF-8 JSON file." : message(cause));
     }
   }
+  let examples!: HTMLDivElement;
+  let preview!: HTMLDialogElement;
   async function copy(value: string, label: string) {
     try {
       await navigator.clipboard.writeText(value);
       setNotice(`${label} copied.`);
     } catch {
       setNotice(
-        "Clipboard unavailable. Select and copy the text from the example and prompt section.",
+        "Clipboard unavailable. Open Examples and choose View example and prompt to copy manually.",
       );
     }
   }
@@ -327,11 +340,11 @@ function VocabularyImport() {
         )}
       </Show>
       <Show when={!confirmation.receipt()}>
-        <section class={styles.panel} aria-labelledby="import-vocabulary">
-          <h2 id="import-vocabulary">Vocabulary</h2>
-          <label class="ui-field">
-            <span class="ui-label">Import language</span>
+        <section class={styles.content} aria-label="Vocabulary">
+          <ImportTools load={loadFile}>
             <select
+              aria-label="Import language"
+              title="Import language"
               class="ui-select"
               value={language()}
               disabled={!preferences.languages()?.length}
@@ -347,7 +360,61 @@ function VocabularyImport() {
                 )}
               </For>
             </select>
-          </label>
+            <button class="ui-button ui-button--quiet" type="button" popovertarget="examples">
+              Examples <ChevronDown size={16} aria-hidden="true" />
+            </button>
+            <div class="ui-dropdown ui-dropdown--menu" id="examples" ref={examples} popover="auto">
+              <button
+                class="ui-button ui-button--quiet"
+                type="button"
+                onClick={() => {
+                  examples.hidePopover();
+                  replaceSource(importExample(language()));
+                }}
+              >
+                <FileInput size={16} aria-hidden="true" /> Load example
+              </button>
+              <button
+                class="ui-button ui-button--quiet"
+                type="button"
+                onClick={() => {
+                  examples.hidePopover();
+                  void copy(importExample(language()), "Example JSON");
+                }}
+              >
+                <Copy size={16} aria-hidden="true" /> Copy example JSON
+              </button>
+              <button
+                class="ui-button ui-button--quiet"
+                type="button"
+                onClick={() => {
+                  examples.hidePopover();
+                  void copy(importPrompt(language()), "AI prompt");
+                }}
+              >
+                <Copy size={16} aria-hidden="true" /> Copy AI prompt
+              </button>
+              <button
+                class="ui-button ui-button--quiet"
+                type="button"
+                onClick={() => {
+                  examples.hidePopover();
+                  preview.showModal();
+                }}
+              >
+                <Eye size={16} aria-hidden="true" /> View example and prompt
+              </button>
+            </div>
+          </ImportTools>
+          <dialog ref={preview} class="ui-dialog" aria-labelledby="example-title">
+            <h2 id="example-title">Vocabulary example</h2>
+            <pre class={styles.example}>{importExample(language())}</pre>
+            <h2>AI prompt</h2>
+            <p>{importPrompt(language())}</p>
+            <button type="button" class="ui-button" onClick={() => preview.close()}>
+              Close
+            </button>
+          </dialog>
           <Show when={preferences.languageError()}>
             <button type="button" class="ui-button" onClick={preferences.retryLanguages}>
               Retry loading languages
@@ -356,41 +423,12 @@ function VocabularyImport() {
           <Show when={preferences.languages()?.length === 0}>
             <p role="status">No learning languages are enabled.</p>
           </Show>
-          <div class={styles.actions}>
-            <button
-              class="ui-button"
-              type="button"
-              onClick={() => replaceSource(importExample(language()))}
-            >
-              Load example
-            </button>
-            <button
-              class="ui-button"
-              type="button"
-              onClick={() => void copy(importExample(language()), "Example JSON")}
-            >
-              Copy example JSON
-            </button>
-            <button
-              class="ui-button"
-              type="button"
-              onClick={() => void copy(importPrompt(language()), "AI prompt")}
-            >
-              Copy AI prompt
-            </button>
-          </div>
-          <details class={styles.examples}>
-            <summary>Example and AI prompt</summary>
-            <pre>{importExample(language())}</pre>
-            <p>{importPrompt(language())}</p>
-          </details>
           <Show when={notice()}>
             <p role="status">{notice()}</p>
           </Show>
-          <label class="ui-label" for="import-json">
-            Vocabulary JSON
-          </label>
           <JsonSource
+            label="Vocabulary JSON"
+            load={loadFile}
             value={source()}
             change={(text) => {
               fileRead++;
@@ -398,14 +436,18 @@ function VocabularyImport() {
               setSource(text);
             }}
           />
-          <p class={styles.current} id="import-limits">
-            {bytes().toLocaleString("en")} / 1,000,000 UTF-8 bytes · Up to 500 rows
-          </p>
-          <FileInput load={loadFile} />
           <Show when={!open() && (error() || bytes() > maxBytes)}>
             <p role="alert">{error() || "Use at most 1,000,000 UTF-8 bytes."}</p>
           </Show>
-          <div class={styles.actions}>
+          <ImportFooter bytes={bytes()} vocabulary>
+            <button
+              class="ui-button ui-button--quiet"
+              type="button"
+              disabled={!dirty()}
+              onClick={() => replaceSource("")}
+            >
+              Clear
+            </button>
             <button
               class="ui-button ui-button--primary"
               type="button"
@@ -417,17 +459,9 @@ function VocabularyImport() {
                 !preferences.languages()?.some((item) => item.code === language())
               }
             >
-              {busy() ? "Reviewing…" : "Review import"}
+              {busy() ? "Reviewing…" : "Review import"} <ArrowRight size={17} aria-hidden="true" />
             </button>
-            <button
-              class="ui-button"
-              type="button"
-              disabled={!dirty()}
-              onClick={() => replaceSource("")}
-            >
-              Clear
-            </button>
-          </div>
+          </ImportFooter>
         </section>
       </Show>
       <dialog

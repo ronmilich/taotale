@@ -44,6 +44,10 @@ export default defineConfig(({ command }) => ({
             { name: 'runtime', test: /node_modules/ },
             // Coalesce small helpers without pulling the Editor into every route.
             { name: 'shared', minShareCount: 2, maxModuleSize: 12_000 },
+            // Both lazy editor routes load DraftEditor. Compress their common UI together.
+            { name: 'editor', test: /src\/(features\/editor\/|routes\/(create|items\/.*\/edit)).*\.tsx/ },
+            // Keep the two practice screens in a single lazy chunk.
+            { name: 'practice', test: /src\/(features|routes)\/practice\/.*\.tsx/ },
           ],
         },
       },

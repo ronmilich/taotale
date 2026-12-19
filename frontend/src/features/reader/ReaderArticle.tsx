@@ -29,7 +29,7 @@ import {
 } from "../../api/client";
 import { refreshRequest, requestSignal } from "../../api/reactive";
 import { usePreferences } from "../../preferences/Preferences";
-import type { Language } from "../../preferences/storage";
+import type { Language, ToolbarPatch } from "../../preferences/storage";
 import ReadingStatusControl from "../library/ReadingStatusControl";
 import { useLibraryReturn } from "../library/return";
 import { useReadingStatus } from "../library/useReadingStatus";
@@ -38,6 +38,7 @@ import { useTopics } from "../topics/TopicsProvider";
 import { annotateRuns, sameAnnotations, verifiedAnnotations } from "./annotations";
 import styles from "./ReaderArticle.module.css";
 import ReaderActions from "./ReaderActions";
+import ReaderToolbar from "./ReaderToolbar";
 import ReaderPlayer, { type Recording, type Seek } from "./ReaderPlayer";
 import ReaderVocabulary from "./ReaderVocabulary";
 import { SeriesHeader, SeriesFooter } from "./SeriesNavigation";
@@ -165,9 +166,11 @@ export default function ReaderArticle(props: {
     yield refresh(vocabulary);
   });
   const reloadVocabulary = () => refreshRequest(vocabulary);
-  const display = () => preferences.reader().vocabularyDisplay;
+  const display = createMemo(() => preferences.reader().vocabularyDisplay);
+  const toolbar = () => preferences.reader().toolbar;
   let transcript!: HTMLDivElement;
   let paper!: HTMLDivElement;
+  let dock: HTMLElement | undefined;
   const timing = () => recovered() ?? props.item?.transcript;
   const runs = createMemo(() => transcriptRuns(props.source, timing()));
   const textRuns = createMemo(() => runs() ?? [{ text: props.source }]);
@@ -194,8 +197,50 @@ export default function ReaderArticle(props: {
     }
     return words;
   });
-  const tooltipWord = createMemo(() => decorated().get(hoveredWord()?.id ?? ""));
+  const tooltipWord = createMemo(
+    () => toolbar().showVocabulary && decorated().get(hoveredWord()?.id ?? ""),
+  );
   const clearTooltip = () => setHoveredWord(undefined);
+
+  function visibleAnchor() {
+    if (runs()) {
+      return Array.from(transcript.querySelectorAll("[data-segment-index]")).find(
+        (node) => node.getBoundingClientRect().bottom > 0,
+      );
+    }
+    // Paragraphs can cross annotation boundaries. Measure them without splitting any words.
+    const walker = document.createTreeWalker(transcript, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    range.setStart(transcript, 0);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent!;
+      for (let i = 0; i < text.length; i++) {
+        if (text[i] !== "\n") continue;
+        range.setEnd(node, i + 1);
+        if (range.getBoundingClientRect().bottom > 0) return range;
+        range.collapse(false);
+      }
+    }
+    range.setEnd(transcript, transcript.childNodes.length);
+    return range;
+  }
+
+  function changeToolbar(patch: ToolbarPatch) {
+    clearTooltip();
+    if (patch.showVocabulary !== undefined || transcript.getBoundingClientRect().top >= 0) {
+      preferences.changeReader({ toolbar: patch });
+      return;
+    }
+    // Measure both sides of the reflow in this event, before another scroll or navigation.
+    const anchor = visibleAnchor();
+    const top = anchor?.getBoundingClientRect().top;
+    preferences.changeReader({ toolbar: patch });
+    if (anchor && top !== undefined && top < window.innerHeight) {
+      flush();
+      if (transcript.isConnected)
+        window.scrollBy({ top: anchor.getBoundingClientRect().top - top, behavior: "instant" });
+    }
+  }
 
   function transcriptSelection(selection: Selection | null) {
     return Boolean(
@@ -330,6 +375,7 @@ export default function ReaderArticle(props: {
     };
   });
   function showWordTooltip(event: PointerEvent) {
+    if (!toolbar().showVocabulary) return;
     const word = (event.target as Element).closest<HTMLElement>("[data-vocabulary-status]");
     const id = word?.dataset.vocabularyId;
     if (
@@ -425,11 +471,22 @@ export default function ReaderArticle(props: {
                 </>
               )}
             </Show>
+            <ReaderToolbar
+              change={changeToolbar}
+              dockTop={() => dock?.getBoundingClientRect().top ?? window.innerHeight}
+            />
           </header>
           <div
             ref={transcript}
             class={styles.transcript}
             lang={props.language}
+            data-face={toolbar().fontFamily}
+            data-vocabulary={toolbar().showVocabulary ? "shown" : "hidden"}
+            style={{
+              "--reader-size": toolbar().fontSize + "px",
+              "--reader-weight": String(toolbar().fontWeight),
+              "--reader-leading": String(toolbar().lineHeight),
+            }}
             role="region"
             aria-label="Transcript"
             onPointerDown={(event) => {
@@ -583,7 +640,7 @@ export default function ReaderArticle(props: {
         </Show>
       </div>
       <Show when={props.item}>
-        <section class={styles.dock} aria-label="Article audio">
+        <section ref={dock} class={styles.dock} aria-label="Article audio">
           <div class={styles.player}>
             <Show
               when={!mediaFailed() && recording()}

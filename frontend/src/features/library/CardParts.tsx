@@ -1,6 +1,6 @@
 import { BookOpen, LibraryBig, Star } from "@lucide/solid";
-import { For, Show } from "solid-js";
-import { coverURL, type Topic } from "../../api/client";
+import { For, Show, type ParentProps } from "solid-js";
+import { coverURL, type Topic, type LearningLanguage } from "../../api/client";
 import TopicChip from "../topics/TopicChip";
 import styles from "./Library.module.css";
 import type { useFavorite } from "./useFavorite";
@@ -32,9 +32,40 @@ export function CardCover(props: { image: string | null; series?: boolean }) {
   );
 }
 
+export function CardText(
+  props: ParentProps<{
+    title: string;
+    language?: LearningLanguage["code"];
+    description: string | null;
+    href: string;
+    returnTo: string;
+  }>,
+) {
+  return (
+    <div class={styles.articleText}>
+      {props.children}
+      <h2 class={styles.cardTitle} lang={props.language}>
+        <a
+          class={styles.titleLink}
+          href={props.href}
+          state={JSON.stringify({ library: props.returnTo })}
+          title={props.title}
+        >
+          {props.title}
+        </a>
+      </h2>
+      <Show when={props.description?.trim()}>
+        <p class={styles.excerpt} title={props.description ?? undefined}>
+          {props.description}
+        </p>
+      </Show>
+    </div>
+  );
+}
+
 export function CardTopics(props: { topics: Topic[] }) {
   return (
-    <div class={styles.tags} data-empty={!props.topics.length}>
+    <div class={styles.tags}>
       <For each={props.topics.slice(0, 2)}>
         {(topic) => <TopicChip name={topic.name} colors={topic.colors} />}
       </For>

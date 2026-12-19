@@ -1,3 +1,4 @@
+import { BookOpen } from "@lucide/solid";
 import { useBeforeLeave } from "@solidjs/router";
 import { Show, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import {
@@ -8,7 +9,7 @@ import {
 } from "../../api/client";
 import { useTopics } from "../topics/TopicsProvider";
 import styles from "./Import.module.css";
-import JsonSource, { FileInput, readJsonFile } from "./JsonSource";
+import JsonSource, { ImportFooter, ImportTools, readJsonFile } from "./JsonSource";
 import { maxBytes, utf8Bytes } from "./review";
 
 const example = JSON.stringify(
@@ -61,6 +62,7 @@ export default function LibraryContentImport() {
   let attempt: Attempt | undefined;
   let request: AbortController | undefined;
   let fileRead = 0;
+  let guide!: HTMLDialogElement;
 
   onCleanup(() => {
     fileRead++;
@@ -169,11 +171,12 @@ export default function LibraryContentImport() {
       // Validate the receipt only after the strict server decoder has accepted
       // the exact JSON. Sending a reserialized document would lose duplicate keys.
       const document = JSON.parse(current.body) as LibraryImport;
+      const series = document.series ?? [];
       if (
         !counts.every((n) => Number.isSafeInteger(n) && n >= 0) ||
-        result.standaloneItemsCreated !== document.items.length ||
-        result.seriesCreated !== document.series.length ||
-        result.chaptersCreated !== document.series.reduce((sum, s) => sum + s.items.length, 0)
+        result.standaloneItemsCreated !== (document.items?.length ?? 0) ||
+        result.seriesCreated !== series.length ||
+        result.chaptersCreated !== series.reduce((sum, s) => sum + s.items.length, 0)
       )
         throw new Error("Invalid counts");
     } catch (cause) {
@@ -209,51 +212,66 @@ export default function LibraryContentImport() {
     requestAnimationFrame(() => document.getElementById("import-json")?.focus());
   }
   return (
-    <section class={styles.panel} aria-labelledby="import-library">
+    <section class={styles.content} aria-label="Items & Series">
       <Show
         when={receipt()}
         fallback={
           <>
-            <h2 id="import-library">Items &amp; Series</h2>
-            <p>
-              Import creates new drafts and Series. It keeps chapter order and creates missing
-              Topics. You can generate audio later in the Editor.
-            </p>
-            <details class={styles.examples}>
-              <summary>JSON format and example</summary>
-              <p>
-                Include both arrays. Use [] for an empty list. Each standalone item and Series needs
-                a title and languageCode (zh-CN or ko-KR). Every item needs text. Chapters inherit
-                their Series language.
-              </p>
-              <p>
-                Use up to 1,500 UTF-16 units per text and 10 distinct Topics per item or Series.
-                Difficulty can be beginner, intermediate or advanced. To add chapters to an existing
-                Series, import them as standalone items first.
-              </p>
-              <pre>{example}</pre>
+            <ImportTools load={loadFile} disabled={locked()}>
               <button
-                class="ui-button"
+                class="ui-button ui-button--text"
                 type="button"
-                disabled={locked()}
-                onClick={() => replace(example)}
+                onClick={() => guide.showModal()}
               >
-                Load example
+                <BookOpen size={17} aria-hidden="true" /> JSON guide
               </button>
-            </details>
-            <FileInput load={loadFile} disabled={locked()} />
-            <label class="ui-label" for="import-json">
-              Items &amp; Series JSON
-            </label>
+            </ImportTools>
+            <dialog class="ui-dialog" aria-labelledby="format-title" ref={guide}>
+              <h2 id="format-title">JSON format</h2>
+              <p>
+                Use <code>items</code>, <code>series</code>, or both. Omit an unused list or set it
+                to <code>null</code>.
+              </p>
+              <p>
+                Each standalone item and series needs a title and languageCode (zh-CN or ko-KR).
+                Each series needs an items array for its chapters. Use [] for an empty series.
+                Chapters inherit the series language.
+              </p>
+              <p>
+                Each item needs text (up to 1,500 UTF-16 units). Difficulty can be beginner,
+                intermediate or advanced. Add up to 10 topics per item or series. Missing topics are
+                created automatically.
+              </p>
+              <p>
+                To add chapters to an existing series, import standalone items first. You can
+                generate audio later in the Editor.
+              </p>
+              <div class={styles.actions}>
+                <button
+                  class="ui-button ui-button--primary"
+                  type="button"
+                  disabled={locked()}
+                  onClick={() => {
+                    guide.close();
+                    replace(example);
+                  }}
+                >
+                  Load example
+                </button>
+                <button class="ui-button" type="button" onClick={() => guide.close()}>
+                  Close
+                </button>
+              </div>
+              <pre class={styles.example}>{example}</pre>
+            </dialog>
             <JsonSource
+              label="Items & Series JSON"
+              load={loadFile}
               value={source()}
               change={change}
               locked={locked()}
-              placeholder='{"items": [], "series": []}'
+              placeholder='{"items": [{"title": "Morning", "languageCode": "ko-KR", "text": "좋은 아침이에요."}]}'
             />
-            <p class={styles.current} id="import-limits">
-              {bytes().toLocaleString("en")} / 1,000,000 UTF-8 bytes
-            </p>
             <Show when={error() || bytes() > maxBytes}>
               <p role="alert" tabindex="-1" ref={(el) => queueMicrotask(() => el.focus())}>
                 {error() || "Use at most 1,000,000 UTF-8 bytes."}
@@ -262,7 +280,15 @@ export default function LibraryContentImport() {
             <Show
               when={problem()}
               fallback={
-                <div class={styles.actions}>
+                <ImportFooter bytes={bytes()}>
+                  <button
+                    type="button"
+                    class="ui-button ui-button--quiet"
+                    disabled={busy() || !source()}
+                    onClick={() => replace("")}
+                  >
+                    Clear
+                  </button>
                   <button
                     type="button"
                     class="ui-button ui-button--primary"
@@ -271,15 +297,7 @@ export default function LibraryContentImport() {
                   >
                     {busy() ? "Importing…" : "Import"}
                   </button>
-                  <button
-                    type="button"
-                    class="ui-button"
-                    disabled={busy() || !source()}
-                    onClick={() => replace("")}
-                  >
-                    Clear
-                  </button>
-                </div>
+                </ImportFooter>
               }
             >
               <p role="alert" tabindex="-1" ref={(el) => queueMicrotask(() => el.focus())}>

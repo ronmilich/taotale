@@ -1,15 +1,11 @@
 import { BookOpen, Download, Ellipsis, Pencil, Trash2 } from "@lucide/solid";
 import { Show, createMemo, createSignal, createUniqueId } from "solid-js";
 import { ApiError, downloadItemAudio, type LibraryItemSummary, type Topic } from "../../api/client";
-import { formatTime } from "../reader/playback";
-import { CardCover, CardFavorite, CardTopics, difficultyLabels } from "./CardParts";
-import ReadingStatusControl from "./ReadingStatusControl";
-import { useReadingStatus } from "./useReadingStatus";
+import { CardCover, CardFavorite, CardText, CardTopics } from "./CardParts";
+import { ReadingStatusLabel } from "./ReadingStatusControl";
 import styles from "./Library.module.css";
 import { useFavorite } from "./useFavorite";
 import { MembershipActions, MembershipDialog } from "../series/Membership";
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 export default function LibraryItemCard(props: {
   item: LibraryItemSummary;
@@ -23,17 +19,9 @@ export default function LibraryItemCard(props: {
   const draft = () => props.item.status === "draft";
   const title = () => props.item.title?.trim() || (draft() ? "Untitled draft" : "Untitled article");
   const href = () => (draft() ? `/create?draftId=${props.item.id}` : `/items/${props.item.id}`);
-  const difficulty = () =>
-    props.item.difficulty ? difficultyLabels[props.item.difficulty] : "Unspecified";
-  const date = createMemo(() =>
-    draft() ? props.item.updatedAt : (props.item.publishedAt ?? props.item.createdAt),
-  );
+  const action = () => (draft() ? "Continue Editing" : "Read in Reader");
   const tags = createMemo(
     () => props.topics?.filter((topic) => props.item.topicIds.includes(topic.id)) ?? [],
-  );
-  const reading = useReadingStatus(
-    () => props.item,
-    () => void props.refresh(),
   );
   const favorite = useFavorite(
     () => props.item,
@@ -88,67 +76,33 @@ export default function LibraryItemCard(props: {
   return (
     <article class={styles.card}>
       <CardCover image={props.item.coverImageId} />
-      <div class={styles.cardMeta}>
-        <div class={styles.metadata}>
-          <Show when={!draft()}>
-            <span class={["ui-badge", styles.publishedBadge]}>Published</span>
-          </Show>
-          <span>{difficulty()}</span>
-          <ReadingStatusControl control={reading} />
-        </div>
-        <CardTopics topics={tags()} />
-      </div>
-      <div class={styles.articleText}>
+      <CardText
+        title={title()}
+        language={props.item.title?.trim() ? props.item.languageCode : undefined}
+        description={props.item.description}
+        href={href()}
+        returnTo={props.returnTo}
+      >
         <Show when={props.item.series}>
           {(parent) => (
-            <a class={styles.parent} href={`/series/${parent().id}`} state={returnState()}>
+            <a
+              class={styles.parent}
+              href={`/series/${parent().id}`}
+              state={returnState()}
+              title={`${parent().title} · Chapter ${parent().position}`}
+            >
               {parent().title} · Chapter {parent().position}
             </a>
           )}
         </Show>
-        <h2
-          class={styles.cardTitle}
-          lang={props.item.title?.trim() ? props.item.languageCode : undefined}
-        >
-          <a class={styles.titleLink} href={href()} state={returnState()}>
-            {title()}
-          </a>
-        </h2>
-        <Show when={props.item.description?.trim()}>
-          <p class={styles.excerpt}>{props.item.description}</p>
-        </Show>
-      </div>
+      </CardText>
       <div class={styles.cardFooter}>
-        <div class={styles.date}>
-          <time datetime={date()} title={draft() ? "Last updated" : "Published"}>
-            {dateFormat.format(new Date(date()))}
-          </time>
-          <Show when={props.item.durationMs}>{(ms) => <span>{formatTime(ms())}</span>}</Show>
-          <Show when={!draft() && !recording()}>
-            <span>Audio unavailable</span>
-          </Show>
+        <div class={styles.cardMeta}>
+          <ReadingStatusLabel status={props.item.readingStatus} iconOnly />
+          <CardTopics topics={tags()} />
         </div>
         <div class={styles.cardActions}>
           <CardFavorite control={favorite} />
-          <a
-            class={["ui-button ui-button--text ui-button--compact", styles.read]}
-            href={href()}
-            state={returnState()}
-            aria-label={draft() ? "Continue Editing" : "Read in Reader"}
-          >
-            <Show
-              when={draft()}
-              fallback={
-                <>
-                  <BookOpen size={16} aria-hidden="true" />
-                  <span>Read</span>
-                </>
-              }
-            >
-              <Pencil size={16} aria-hidden="true" />
-              <span>Continue Editing</span>
-            </Show>
-          </a>
           <button
             type="button"
             class="ui-button ui-button--quiet ui-button--compact ui-button--icon"
@@ -205,6 +159,17 @@ export default function LibraryItemCard(props: {
               }}
             />
           </section>
+          <a
+            class={["ui-button ui-button--text ui-button--compact ui-button--icon", styles.read]}
+            href={href()}
+            state={returnState()}
+            aria-label={action()}
+            title={action()}
+          >
+            <Show when={draft()} fallback={<BookOpen size={18} aria-hidden="true" />}>
+              <Pencil size={18} aria-hidden="true" />
+            </Show>
+          </a>
           <Show when={membership()}>
             <MembershipDialog
               member={props.item}

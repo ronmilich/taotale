@@ -2064,7 +2064,7 @@ paths:
     post:
       operationId: importLibrary
       summary: Import standalone drafts and new Series atomically
-      description: Accept up to 1,000,000 UTF-8 bytes. Two empty arrays return zero counts without writing a receipt. Preserve source and chapter order. Retry with the original key and exact request bytes for 24 hours. Changed intent or expired keys conflict.
+      description: Accept up to 1,000,000 UTF-8 bytes. An empty batch returns zero counts without writing a receipt. Preserve source and chapter order. Retry with the original key and exact request bytes for 24 hours. Changed intent or expired keys conflict.
       parameters:
         - {$ref: '#/components/parameters/LibraryImportKey'}
       x-max-body-bytes: 1000000
@@ -2789,10 +2789,10 @@ components:
     LibraryImport:
       type: object
       additionalProperties: false
-      required: [items, series]
+      description: Omitted or null top-level lists are treated as empty arrays.
       properties:
         items:
-          type: array
+          type: [array, 'null']
           items:
             allOf:
               - {$ref: '#/components/schemas/ImportLibraryItem'}
@@ -2801,7 +2801,7 @@ components:
                 properties:
                   languageCode: {type: string, enum: [zh-CN, ko-KR]}
         series:
-          type: array
+          type: [array, 'null']
           items:
             type: object
             additionalProperties: false

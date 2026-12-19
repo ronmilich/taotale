@@ -42,9 +42,10 @@ export default function Shell(props: ParentProps) {
   });
 
   createEffect(
-    () => location.pathname,
-    (path, previous) => {
-      if (previous && path !== previous && compact()) setSidebarOverride(undefined);
+    () => ({ path: location.pathname, compact: compact() }),
+    (current, previous) => {
+      if (previous && current.path !== previous.path && current.compact)
+        setSidebarOverride(undefined);
     },
   );
   const focused = () => /^\/(items|practice)\/[^/]+\/?$/i.test(location.pathname);

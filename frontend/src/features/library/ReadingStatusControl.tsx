@@ -1,4 +1,4 @@
-import { ChevronDown, Circle, CircleCheck, Clock3, FilePenLine } from "@lucide/solid";
+import { ChevronDown, Circle, CircleCheck, CircleDashed, Clock3, FilePenLine } from "@lucide/solid";
 import { For, Match, Show, Switch, createUniqueId } from "solid-js";
 import type { ReadingStatus } from "../../api/client";
 import type { useReadingStatus } from "./useReadingStatus";
@@ -7,21 +7,36 @@ import styles from "./ReadingStatusControl.module.css";
 const labels = { new: "Not started", in_progress: "In progress", completed: "Completed" };
 const choices = Object.keys(labels) as ReadingStatus[];
 
-export function ReadingStatusLabel(props: { status: ReadingStatus | null }) {
+export function ReadingStatusLabel(props: {
+  status: ReadingStatus | null;
+  iconOnly?: boolean;
+  availability?: "Empty" | "Draft only";
+}) {
+  const label = () => (props.status ? labels[props.status] : (props.availability ?? "Draft"));
+  const size = () => (props.iconOnly ? 17 : 15);
   return (
-    <span class={styles.label} data-status={props.status}>
-      <Switch fallback={<FilePenLine size={15} aria-hidden="true" />}>
+    <span
+      class={styles.label}
+      data-status={props.status}
+      role={props.iconOnly ? "img" : undefined}
+      aria-label={props.iconOnly ? label() : undefined}
+      title={props.iconOnly ? label() : undefined}
+    >
+      <Switch fallback={<FilePenLine size={size()} aria-hidden="true" />}>
+        <Match when={!props.status && props.availability === "Empty"}>
+          <CircleDashed size={size()} aria-hidden="true" />
+        </Match>
         <Match when={props.status === "new"}>
-          <Circle size={15} aria-hidden="true" />
+          <Circle size={size()} aria-hidden="true" />
         </Match>
         <Match when={props.status === "in_progress"}>
-          <Clock3 size={15} aria-hidden="true" />
+          <Clock3 size={size()} aria-hidden="true" />
         </Match>
         <Match when={props.status === "completed"}>
-          <CircleCheck size={15} aria-hidden="true" />
+          <CircleCheck size={size()} aria-hidden="true" />
         </Match>
       </Switch>
-      {props.status ? labels[props.status] : "Draft"}
+      {!props.iconOnly && label()}
     </span>
   );
 }

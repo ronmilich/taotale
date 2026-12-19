@@ -78,11 +78,31 @@ test("imports a UTF-8 document and appends standalone drafts to an existing Seri
   await expect(page.getByRole("link", { name: "2. " + id + " First" })).toBeVisible();
 });
 
+test("drops a series-only file and counts its chapters without a top-level items list", async ({
+  page,
+}) => {
+  await page.goto("/import?category=library");
+  const body = JSON.stringify({
+    series: [
+      { title: crypto.randomUUID(), languageCode: "zh-CN", items: [{ title: "Tea", text: "茶" }] },
+    ],
+  });
+  await source(page).evaluate((input, text) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([text], "series.json", { type: "application/json" }));
+    input.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
+  }, body);
+  await expect(source(page)).toHaveValue(body);
+  await submit(page);
+  await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
+  expect(await page.locator("dd").allTextContents()).toEqual(["0", "1", "1", "0"]);
+});
+
 test("keeps invalid JSON and field paths, handles an empty batch and guards category changes", async ({
   page,
 }) => {
   await page.goto("/import?category=library");
-  await page.getByText("JSON format and example").click();
+  await button(page, "JSON guide").click();
   await button(page, "Load example").click();
   const json = source(page);
   expect(JSON.parse(await json.inputValue()).series[0].items).toHaveLength(2);
@@ -116,7 +136,7 @@ test("recovers a lost commit with identical bytes and key and uses a new key onl
 }) => {
   const title = crypto.randomUUID();
   const body = JSON.stringify(
-    { items: [{ languageCode: "ko-KR", title, text: "아침" }], series: [] },
+    { items: [{ languageCode: "ko-KR", title, text: "아침" }], series: null },
     null,
     2,
   );

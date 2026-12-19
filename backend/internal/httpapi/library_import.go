@@ -87,7 +87,7 @@ func jsonFieldPath(pointer jsontext.Pointer) string {
 }
 
 func decodeLibraryImport(body []byte) (contentimport.Batch, *importIssue) {
-	var input struct {
+	var input *struct {
 		Items  []importItem   `json:"items"`
 		Series []importSeries `json:"series"`
 	}
@@ -106,11 +106,8 @@ func decodeLibraryImport(body []byte) (contentimport.Batch, *importIssue) {
 		}
 		return batch, &importIssue{"$", "invalid_json", "Send one valid UTF-8 JSON object."}
 	}
-	if input.Items == nil {
-		return batch, missingArray("items")
-	}
-	if input.Series == nil {
-		return batch, missingArray("series")
+	if input == nil {
+		return batch, &importIssue{"$", "invalid_type", "Send one JSON object."}
 	}
 	batch.Topics = make(map[string]string)
 	var issue *importIssue

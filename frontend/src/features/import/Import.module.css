@@ -1,11 +1,13 @@
 .panel {
-  padding: var(--space-24);
+  padding: clamp(12px, 3vw, 24px);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
-.panel,
+.content,
+.content dialog[open],
 .review,
 .edit,
 .edit fieldset,
@@ -15,13 +17,24 @@
 }
 
 .categories {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--color-bg);
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
   margin-bottom: var(--space-16);
 }
 
-.categories a[aria-current] {
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  border-color: currentColor;
+.content :is(header, footer) > :first-child {
+  margin-right: auto;
+}
+
+.content [popover] {
+  width: max-content;
+}
+
+.content [popover] button {
+  justify-content: start;
 }
 
 .panel [role="alert"] {
@@ -40,21 +53,69 @@
   gap: var(--space-8);
 }
 
-.examples summary,
 .topics summary {
   cursor: pointer;
   font-weight: 600;
 }
 
-.examples pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.example,
+.source {
+  background: var(--color-bg);
+  border-radius: var(--radius-control);
 }
 
 .source {
   position: relative;
 }
 
+.hint {
+  display: none;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.hint svg,
+.token {
+  color: var(--color-primary);
+}
+
+.hint svg {
+  margin-bottom: var(--space-12);
+}
+
+.hint strong {
+  font-size: 1.125rem;
+  color: var(--color-text);
+}
+
+.source textarea:placeholder-shown:not(:focus) {
+  border-style: dashed;
+  &::placeholder {
+    color: transparent;
+  }
+  + .hint {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+  }
+}
+
+@media (max-width: 600px) {
+  .categories a {
+    flex-direction: column;
+  }
+  .panel :is(a, button) {
+    padding-inline: var(--space-8);
+  }
+  .content :is(select, small) {
+    width: 100%;
+  }
+  .content :is(header, footer) {
+    justify-content: space-between;
+  }
+}
+
+.example,
 .source textarea,
 .source pre {
   margin: 0;
@@ -73,26 +134,21 @@
 .source textarea {
   position: relative;
   display: block;
-  width: 100%;
-  resize: vertical;
   border-color: var(--color-interactive-border);
 }
 
-.source pre {
+.source pre,
+.hint {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
 
-.source[data-highlight="true"] textarea {
+.source[data-highlight] textarea {
   background: transparent;
   color: transparent;
   caret-color: var(--color-text);
-}
-
-.source textarea::placeholder {
-  color: var(--color-text-muted);
 }
 
 .source textarea::selection {
@@ -100,15 +156,11 @@
   background: var(--color-highlight);
 }
 
-.token {
-  color: var(--color-primary);
-}
-
 @media (forced-colors: active) {
   .source pre {
     display: none;
   }
-  .source[data-highlight="true"] textarea {
+  .source[data-highlight] textarea {
     color: CanvasText;
     background: Canvas;
   }

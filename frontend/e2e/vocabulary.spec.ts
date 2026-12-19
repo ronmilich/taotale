@@ -104,6 +104,9 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
       expect(await transcript.locator("[data-segment-index]").count()).toBeGreaterThan(2);
     }
     await selectText(transcript, word);
+    const highlights = page.getByRole("button", { name: "Vocabulary highlights" });
+    await highlights.click();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(word);
     await expect(choose).toBeEnabled();
     await choose.click();
     const add = page.getByRole("dialog", { name: "Add to Vocabulary" });
@@ -124,6 +127,7 @@ for (const languageCode of ["zh-CN", "ko-KR"] as const) {
     await add.getByRole("checkbox", { name: "Culture" }).check();
     await add.getByRole("button", { name: "Save Word" }).click();
     await expect(add).toHaveCount(0);
+    await highlights.click();
     const { entry } = (await (await request.get(lookupURL)).json()) as { entry: VocabularyDetail };
     expect(entry).toMatchObject({
       word,
@@ -598,6 +602,18 @@ test("highlights and syncs exact Mandarin matches while keeping native selection
   await expect(page.getByLabel("Vocabulary highlight legend")).toHaveCount(0);
   await annotation(compoundID).first().hover();
   await expect(page.getByRole("tooltip")).toContainText("cè shì");
+  await expect(page.getByRole("tooltip")).toContainText("Practice");
+  const eye = page.getByRole("button", { name: "Vocabulary highlights" });
+  const before = await transcript.boundingBox();
+  await eye.evaluate((el: HTMLButtonElement) => el.click());
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await expect(annotation(compoundID).first()).toHaveCSS("text-decoration-line", "none");
+  expect(await transcript.boundingBox()).toEqual(before);
+  await annotation(compoundID).last().hover();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await eye.click();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await annotation(compoundID).first().hover();
   await expect(page.getByRole("tooltip")).toContainText("Practice");
   expect(await transcript.textContent()).toBe(source);
   await page.keyboard.press("Escape");

@@ -9,6 +9,27 @@ import (
 	"taotale/backend/internal/tts"
 )
 
+func TestLibraryImportOptionalLists(t *testing.T) {
+	const items = `"items":[{"languageCode":"zh-CN","title":"A","text":"A"}]`
+	const series = `"series":[{"languageCode":"ko-KR","title":"Book","items":[{"title":"C","text":"C"}]}]`
+	for _, tc := range []struct {
+		body          string
+		items, series int
+	}{
+		{`{}`, 0, 0},
+		{`{"items":null,"series":null}`, 0, 0},
+		{`{` + items + `}`, 1, 0},
+		{`{` + items + `,"series":null}`, 1, 0},
+		{`{` + series + `}`, 0, 1},
+		{`{"items":null,` + series + `}`, 0, 1},
+	} {
+		batch, issue := decodeLibraryImport([]byte(tc.body))
+		if issue != nil || len(batch.Items) != tc.items || len(batch.Series) != tc.series {
+			t.Errorf("%s: got %d items, %d series, issue %+v", tc.body, len(batch.Items), len(batch.Series), issue)
+		}
+	}
+}
+
 func TestLibraryImportValidation(t *testing.T) {
 	item := func(fields string) string {
 		return `{"items":[{"languageCode":"zh-CN","title":"A","text":"A",` + fields + `}],"series":[]}`
@@ -17,7 +38,8 @@ func TestLibraryImportValidation(t *testing.T) {
 		return `{"items":[],"series":[{"languageCode":"ko-KR","title":"Book","items":[{"title":"C","text":"C",` + fields + `}]}]}`
 	}
 	for _, tc := range []struct{ body, path string }{
-		{`[]`, "$"}, {`{"items":[]}`, "series"}, {`{"series":[]}`, "items"}, {`{"items":[],"series":null}`, "series"},
+		{`[]`, "$"}, {`null`, "$"}, {`{"items":{}}`, "items"}, {`{"series":false}`, "series"},
+		{`{"series":[{"title":"Book","languageCode":"ko-KR","items":null}]}`, "series[0].items"},
 		{`{"items":[],"items":[],"series":[]}`, ""}, {`{"Items":[],"series":[]}`, "Items"},
 		{`{"items":[],"series":[],"version":1}`, "version"}, {`{"items":[],"series":[]}[]`, ""},
 		{`{"items":[{}],"series":[]}`, "items[0].languageCode"},

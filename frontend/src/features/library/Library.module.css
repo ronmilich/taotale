@@ -258,30 +258,11 @@
   box-shadow: inset 8px 0 color-mix(in srgb, var(--color-primary) 18%, transparent);
 }
 
-.parent,
-.statistics {
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
-  line-height: 1.5;
-}
-
-.availability {
-  padding: 3px var(--space-8);
-  border-radius: var(--radius-chip);
-  background: var(--color-surface-soft);
-  font-weight: 600;
-}
-
 .parent {
-  display: inline-block;
+  display: block;
   margin-bottom: var(--space-4);
+  font-size: var(--library-small-text);
   text-underline-offset: 0.2em;
-}
-
-.statistics {
-  margin-top: var(--space-8);
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .create {
@@ -308,38 +289,38 @@
 }
 
 .cardMeta,
-.metadata,
 .tags {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-8);
   min-width: 0;
   color: var(--color-text-muted);
   font-size: 0.75rem;
-  line-height: 1.25;
 }
 
-.cardMeta {
-  gap: var(--space-8);
-  margin: var(--space-12) var(--space-16) var(--space-4);
+.tags {
+  flex-wrap: wrap;
+  gap: var(--space-4);
 }
 
 .articleText {
   min-width: 0;
-  margin: 0 var(--space-16) var(--space-12);
+  margin: var(--space-16);
 }
 
-.titleLink,
+.parent,
 .excerpt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titleLink {
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.titleLink {
   width: fit-content;
   max-width: 100%;
   color: inherit;
@@ -360,15 +341,11 @@
 }
 
 .excerpt {
+  max-width: 48ch;
   margin-block-start: var(--space-4);
   color: var(--color-text-muted);
   font-size: var(--library-small-text);
   line-height: 1.4;
-}
-
-.publishedBadge {
-  --ui-badge-padding: 3px var(--space-8);
-  font-weight: 600;
 }
 
 .cardFooter,
@@ -386,30 +363,23 @@
   border-block-start: 1px solid var(--color-border);
 }
 
-.seriesActions {
+.cardActions {
   flex-wrap: wrap;
   justify-content: flex-end;
   margin-inline-start: auto;
 }
 
-.seriesActions > :is(a, button) {
-  --ui-button-padding: var(--space-4) var(--space-8);
-}
-
-.date {
-  display: grid;
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
-  line-height: 1.45;
+.cardActions [role="alert"] {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+  font-size: var(--library-small-text);
+  color: var(--color-danger);
 }
 
 .read {
-  --ui-button-hover-color: var(--color-text);
-  white-space: nowrap;
-}
-
-.read svg {
-  flex: none;
+  --ui-button-background: var(--color-primary-soft);
+  --ui-button-hover: var(--color-primary);
+  --ui-button-hover-color: var(--color-on-primary);
 }
 
 .actionMenu :is(a, button) {
@@ -475,13 +445,10 @@
   grid-template-columns: 58px minmax(0, 1fr);
   grid-template-areas:
     "cover text"
-    "metadata metadata"
-    "topics topics"
-    "date date"
-    "actions actions"
+    "footer footer"
     "feedback feedback";
   align-items: center;
-  column-gap: var(--space-8);
+  column-gap: var(--space-12);
   padding: var(--space-12);
   border: 0;
   border-radius: 0;
@@ -512,32 +479,10 @@
   font-size: 0.9375rem;
 }
 
-.library[data-view="list"] .metadata {
-  grid-area: metadata;
-  margin: var(--space-8) 0 0;
-}
-
-.library[data-view="list"] .tags {
-  grid-area: topics;
-  margin: var(--space-4) 0 0;
-}
-
-.library[data-view="list"] .tags[data-empty="true"] {
-  margin: 0;
-}
-
-.library[data-view="list"] .date {
-  grid-area: date;
-  margin-block-start: var(--space-4);
-}
-
-.library[data-view="list"] :is(.cardMeta, .cardFooter) {
-  display: contents;
-}
-
-.library[data-view="list"] .cardActions {
-  grid-area: actions;
-  justify-content: flex-end;
+.library[data-view="list"] .cardFooter {
+  grid-area: footer;
+  padding: var(--space-8) 0 0;
+  border: 0;
 }
 
 .library[data-view="list"] .star {
@@ -611,28 +556,37 @@
   }
 }
 
-@container library (min-width: 340px) {
+@container library (min-width: 480px) {
   .library[data-view="list"] .card {
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: 76px minmax(0, 1fr) auto;
     grid-template-areas:
-      "cover text"
-      "cover metadata"
-      "cover topics"
-      "date actions"
-      "feedback feedback";
+      "cover text actions"
+      "cover meta actions"
+      "feedback feedback feedback";
+  }
+
+  .library[data-view="list"] .cardFooter {
+    display: contents;
+  }
+
+  .library[data-view="list"] .cardMeta {
+    grid-area: meta;
+    margin-top: var(--space-4);
+  }
+
+  .library[data-view="list"] .cardActions {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: 36px 64px 36px;
+    justify-items: center;
   }
 }
 
-@container library (min-width: 900px) {
-  .collection {
-    --list-columns: 82px minmax(0, 2fr) minmax(148px, 0.85fr) minmax(76px, 0.7fr)
-      minmax(102px, 0.75fr) 216px;
-  }
-
+@container library (min-width: 760px) {
   .library[data-view="list"] .listHeader,
   .library[data-view="list"] .card {
-    grid-template-columns: var(--list-columns);
-    column-gap: var(--space-12);
+    grid-template-columns: 82px minmax(0, 1fr) minmax(120px, 22%) 64px 144px;
+    column-gap: var(--space-16);
     padding-inline: var(--space-16);
   }
 
@@ -650,14 +604,18 @@
     grid-column: span 2;
   }
 
+  .listHeader span:nth-child(3) {
+    text-align: center;
+  }
+
   .listHeader span:last-child {
     text-align: end;
   }
 
   .library[data-view="list"] .card {
     grid-template-areas:
-      "cover text metadata topics date actions"
-      "feedback feedback feedback feedback feedback feedback";
+      "cover text topics status actions"
+      "feedback feedback feedback feedback feedback";
     min-height: var(--library-list-row-height);
     border-block-start: 1px solid var(--color-border);
   }
@@ -666,23 +624,16 @@
     height: 56px;
   }
 
-  .library[data-view="list"] :is(.metadata, .tags, .date) {
-    margin: 0;
+  .library[data-view="list"] .cardMeta {
+    display: contents;
   }
 
-  .library[data-view="list"] .metadata {
-    flex-direction: column-reverse;
-    align-items: flex-start;
+  .library[data-view="list"] .cardMeta > [role="img"] {
+    grid-area: status;
+    justify-self: center;
   }
 
-  .library[data-view="list"] .tags[data-empty="true"]::after {
-    content: "—" / "";
-  }
-
-  .library[data-view="list"] .excerpt {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .library[data-view="list"] .tags {
+    grid-area: topics;
   }
 }

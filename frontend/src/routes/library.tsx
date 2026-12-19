@@ -388,9 +388,8 @@ export default function Library() {
                       <div class={styles.collection} aria-busy={loading() ? "true" : undefined}>
                         <div class={styles.listHeader} aria-hidden="true">
                           <span>Title</span>
-                          <span>Difficulty / Status</span>
                           <span>Topics</span>
-                          <span>Details</span>
+                          <span>Status</span>
                           <span>Actions</span>
                         </div>
                         <For

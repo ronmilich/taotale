@@ -176,6 +176,7 @@
 }
 
 .readerMain {
+  container-type: inline-size;
   --reader-gutter: clamp(16px, 3vw, 24px);
   max-width: none;
   padding-block-start: var(--space-40);
