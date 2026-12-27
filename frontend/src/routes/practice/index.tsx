@@ -7,8 +7,10 @@ import {
   createMemo,
   createSignal,
   createStore,
+  isPending,
   onCleanup,
   onSettled,
+  refresh,
 } from "solid-js";
 import {
   ApiError,
@@ -17,7 +19,7 @@ import {
   type PracticeConfig,
   type PracticeSessionSummary,
 } from "../../api/client";
-import { requestSignal } from "../../api/reactive";
+import { refreshRequest, requestSignal } from "../../api/reactive";
 import CustomFilters from "../../features/practice/CustomFilters";
 import SetupOptions from "../../features/practice/SetupOptions";
 import { command, controllerFor, submit, unresolved } from "../../features/practice/controller";
@@ -74,8 +76,6 @@ export default function Practice() {
     if (selection) return { ...base, workflow: "CUSTOM", filters: selection };
   });
 
-  const [revision, setRevision] = createSignal(0);
-  const reload = () => setRevision((value) => value + 1);
   const [busy, setBusy] = createSignal(false);
   const [notice, setNotice] = createSignal("");
   const [uncertain, setUncertain] = createSignal(() => unresolved());
@@ -91,50 +91,43 @@ export default function Practice() {
   onCleanup(() => {
     disposed = true;
   });
+  const summaryResult = createDeferred(
+    () =>
+      practiceSummary(language(), setup.settings.direction, requestSignal(15_000)).catch(
+        () => null,
+      ),
+    { loadingValue: undefined, ssrSource: "client" },
+  );
+  const previewResult = createDeferred(
+    () => {
+      const input = config();
+      if (input?.workflow === "CUSTOM")
+        return practicePreview(input, requestSignal(15_000)).catch(() => null);
+    },
+    { loadingValue: undefined, ssrSource: "client" },
+  );
+  // Changed inputs and explicit invalidations must get fresh counts before Start.
+  const summary = () => (isPending(summaryResult) ? undefined : summaryResult());
+  const preview = () => (isPending(previewResult) ? undefined : previewResult());
+  const unfinished = () => summary()?.unfinishedSession;
+  function reload() {
+    refreshRequest(summaryResult);
+    if (custom()) refreshRequest(previewResult);
+  }
   useVocabularyChanges((code) => {
     if (code === language()) reload();
   });
   onSettled(() => {
     function refreshOnFocus() {
-      if (!busy()) reload();
+      if (busy()) return;
+      // A quiet refresh rechecks the same setup without hiding the last answer.
+      if (summary() !== undefined) void refresh(summaryResult).catch(() => {});
+      if (preview() !== undefined) void refresh(previewResult).catch(() => {});
     }
     window.addEventListener("focus", refreshOnFocus);
     return () => window.removeEventListener("focus", refreshOnFocus);
   });
 
-  const summaryInput = createMemo(() => ({
-    language: language(),
-    direction: setup.settings.direction,
-    revision: revision(),
-  }));
-  const summaryResult = createDeferred(
-    () => {
-      const input = summaryInput();
-      return practiceSummary(input.language, input.direction, requestSignal(15_000)).then(
-        (data) => ({ input, data }),
-        () => ({ input, data: null }),
-      );
-    },
-    { loadingValue: undefined, ssrSource: "client" },
-  );
-  // Only a response for the exact current request can authorize a Start.
-  const summary = () =>
-    summaryResult()?.input === summaryInput() ? summaryResult()?.data : undefined;
-  const unfinished = () => summary()?.unfinishedSession;
-  const previewInput = createMemo(() => ({ config: config(), revision: revision() }));
-  const previewResult = createDeferred(
-    () => {
-      const input = previewInput();
-      if (input.config?.workflow !== "CUSTOM") return;
-      return practicePreview(input.config, requestSignal(15_000)).then(
-        (data) => ({ input, data }),
-        () => ({ input, data: null }),
-      );
-    },
-    { loadingValue: undefined, ssrSource: "client" },
-  );
-  const preview = () =>
-    previewResult()?.input === previewInput() ? previewResult()?.data : undefined;
   const planned = () => {
     const daily = summary();
     if (!daily || !config()) return 0;

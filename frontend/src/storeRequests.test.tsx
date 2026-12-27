@@ -1,6 +1,7 @@
 import { fireEvent, render } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
+import { ApiError } from "./api/client";
 import RevisionEditor from "./features/editor/RevisionEditor";
 import Vocabulary from "./routes/vocabulary";
 
@@ -18,8 +19,9 @@ vi.mock("./api/client", async (original) => ({
   ...(await original<typeof import("./api/client")>()),
   ...api,
 }));
+const beforeLeave = vi.hoisted(() => vi.fn());
 vi.mock("@solidjs/router", () => ({
-  useBeforeLeave: () => {},
+  useBeforeLeave: beforeLeave,
   useLocation: () => ({ search: "" }),
   useNavigate: () => () => {},
 }));
@@ -125,18 +127,57 @@ it("compares word edits against the saved fields and only submits changed values
   ui.unmount();
 });
 
+it("shows the server message when opening a revision fails", async () => {
+  api.openRevision.mockRejectedValueOnce(new ApiError(409, "CONFLICT", "Article changed.", null));
+  const ui = render(() => <RevisionEditor itemId="i" />);
+  expect(await ui.findByRole("alert")).toHaveTextContent("Article changed.");
+  ui.unmount();
+});
+
+const revision = {
+  itemId: "i",
+  id: "r",
+  version: 1,
+  languageCode: "zh-CN",
+  sourceText: "a",
+  voiceId: null,
+  speakingRate: null,
+  audioStatus: "NOT_GENERATED",
+  audioGenerationId: null,
+};
+
+it("keeps the leave dialog open if Escape is pressed during a revision save", async () => {
+  const pending = Promise.withResolvers<typeof revision>();
+  api.openRevision.mockResolvedValue(revision);
+  api.listVoices.mockResolvedValue({ items: [] });
+  api.patchRevision.mockReturnValueOnce(pending.promise);
+  const ui = render(() => <RevisionEditor itemId="i" />);
+  fireEvent.input(await ui.findByLabelText("Source text"), { target: { value: "edited" } });
+  flush();
+  const dialog = ui.container.querySelector<HTMLDialogElement>(
+    'dialog[aria-labelledby="revision-leave"]',
+  )!;
+  dialog.showModal = () => (dialog.open = true);
+  dialog.close = () => (dialog.open = false);
+  const retry = vi.fn();
+  beforeLeave.mock.calls[0][0]({ preventDefault: vi.fn(), retry });
+  flush();
+  fireEvent.click(ui.getByRole("button", { name: "Save Revision & Leave" }));
+  flush();
+  const escape = new Event("cancel", { cancelable: true });
+  fireEvent(dialog, escape);
+  flush();
+  expect(escape.defaultPrevented).toBe(true);
+  expect(dialog.open).toBe(true);
+  expect(retry).not.toHaveBeenCalled();
+  pending.resolve({ ...revision, sourceText: "edited" });
+  await ui.findByText("Revision saved");
+  expect(retry).toHaveBeenCalledExactlyOnceWith(true);
+  expect(dialog.open).toBe(false);
+  ui.unmount();
+});
+
 it("keeps the voice catalog when editing and saving text in the same language", async () => {
-  const revision = {
-    itemId: "i",
-    id: "r",
-    version: 1,
-    languageCode: "zh-CN",
-    sourceText: "a",
-    voiceId: null,
-    speakingRate: null,
-    audioStatus: "NOT_GENERATED",
-    audioGenerationId: null,
-  };
   api.openRevision.mockResolvedValue(revision);
   api.patchRevision.mockResolvedValue({ ...revision, sourceText: "abcd", version: 2 });
   api.listVoices.mockResolvedValue({

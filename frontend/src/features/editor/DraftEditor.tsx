@@ -312,7 +312,11 @@ export default function DraftEditor(props: { publishedId?: string }) {
       publication.clearMessage();
     },
   );
-  onCleanup(() => reviewRequest?.abort());
+  const lifetime = new AbortController();
+  onCleanup(() => {
+    lifetime.abort();
+    reviewRequest?.abort();
+  });
 
   async function save() {
     if (saving() || coverUploading() || conflict() || audio.submitting() || publication.locked())
@@ -333,7 +337,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
     setSaveError("");
     setSaving(true);
 
-    let saved: Item;
+    let saved: Item | undefined;
     try {
       saved = item
         ? await patchItem(
@@ -357,7 +361,25 @@ export default function DraftEditor(props: { publishedId?: string }) {
             speakingRate: speech?.speakingRate ?? values.speakingRate,
             previewGenerationId,
           });
+      if (lifetime.signal.aborted) return false;
+      confirmDraft(saved);
+      setSavedThisSession(true);
+      if (!item) {
+        audio.reset();
+        locallyCreated = saved;
+        const id = saved.id;
+        canonicalPath = `/create?draftId=${encodeURIComponent(id)}`;
+        navigate(canonicalPath, { replace: true, scroll: false, state: location.state });
+        canonicalPath = undefined;
+        await until(() => requestedId() === id, { timeout: 15_000, signal: lifetime.signal });
+      }
+      return true;
     } catch (error) {
+      if (lifetime.signal.aborted) return false;
+      if (saved) {
+        setSaveError("The draft was saved. Reopen it from the Library to update the address.");
+        return false;
+      }
       if (!item && error instanceof ApiError) parentError(error);
       if (error instanceof ApiError && error.code === "VERSION_CONFLICT") {
         setConflict({ phase: "unreviewed" });
@@ -377,23 +399,12 @@ export default function DraftEditor(props: { publishedId?: string }) {
               : "Could not confirm the draft was saved. Your edits are still here.",
         );
       }
-      setSaving(false);
       return false;
-    }
-
-    if (!item) locallyCreated = saved;
-    confirmDraft(saved);
-    setSavedThisSession(true);
-    if (!item) {
-      audio.reset();
-      canonicalPath = `/create?draftId=${encodeURIComponent(saved.id)}`;
-      navigate(canonicalPath, { replace: true, scroll: false, state: location.state });
+    } finally {
       canonicalPath = undefined;
-      await until(() => requestedId() === saved.id);
       locallyCreated = undefined;
+      if (!lifetime.signal.aborted) setSaving(false);
     }
-    setSaving(false);
-    return true;
   }
 
   async function reviewLatest() {
@@ -470,6 +481,7 @@ export default function DraftEditor(props: { publishedId?: string }) {
     const request = leaveRequest();
     if (!request || saving()) return;
     const saved = await save();
+    if (lifetime.signal.aborted || leaveRequest() !== request) return;
     setLeaveRequest(undefined);
     if (saved) request.retry(true);
   }

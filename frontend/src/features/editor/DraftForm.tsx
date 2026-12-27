@@ -1,6 +1,6 @@
 import { ChevronDown, FileCog, FileText, NotebookPen, Volume2 } from "@lucide/solid";
 import { useLocation } from "@solidjs/router";
-import { For, Show, createMemo, type ParentProps } from "solid-js";
+import { For, Show, createEffect, createMemo, type ParentProps } from "solid-js";
 import type { LearningLanguage } from "../../api/client";
 import TopicPicker from "../topics/TopicPicker";
 import type { useTopics } from "../topics/TopicsProvider";
@@ -33,6 +33,13 @@ type DraftFormProps = {
 
 export function DraftForm(props: DraftFormProps) {
   const location = useLocation();
+  let privateNotes!: HTMLDetailsElement;
+  createEffect(
+    () => props.errors.notes,
+    (error) => {
+      if (error) privateNotes.open = true;
+    },
+  );
   const languageName = createMemo(() => {
     const code = props.values.languageCode;
     return (
@@ -242,7 +249,7 @@ export function DraftForm(props: DraftFormProps) {
             error={props.errors.description}
             update={(value) => props.update("description", value)}
           />
-          <details class={styles.privateNotes} open={Boolean(props.errors.notes)}>
+          <details class={styles.privateNotes} ref={privateNotes}>
             <summary>
               <span>
                 <NotebookPen size={16} aria-hidden="true" /> Private notes

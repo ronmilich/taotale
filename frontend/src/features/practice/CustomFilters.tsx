@@ -16,17 +16,17 @@ function LibraryItems(props: {
 }) {
   const id = createUniqueId();
   const selected = createSelectionLookup(() => props.selected);
-  const [page, setPage] = createSignal(() => ({ language: props.language, number: 1 }));
-  const resultPage = createDeferred(
+  const [page, setPage] = createSignal(1);
+  const items = createDeferred(
     () =>
-      listItems(page().language, page().number, requestSignal(15_000), new URLSearchParams()).catch(
+      listItems(props.language, page(), requestSignal(15_000), new URLSearchParams()).catch(
         () => null,
       ),
     { loadingValue: undefined, ssrSource: "client" },
   );
-  const items = () => (isPending(resultPage) ? undefined : resultPage());
+  const loading = () => items() === undefined || isPending(items);
   function move(delta: number) {
-    setPage((current) => ({ ...current, number: current.number + delta }));
+    setPage((current) => current + delta);
   }
   return (
     <>
@@ -40,12 +40,12 @@ function LibraryItems(props: {
         popover="auto"
         aria-label="Library items"
       >
-        <Show when={items() === undefined}>
+        <Show when={loading()}>
           <p role="status">Loading Library items…</p>
         </Show>
-        <Show when={items() === null}>
+        <Show when={!loading() && items() === null}>
           <p role="alert">Could not load Library items.</p>
-          <button type="button" class="ui-button" onClick={() => refreshRequest(resultPage)}>
+          <button type="button" class="ui-button" onClick={() => refreshRequest(items)}>
             Retry Library items
           </button>
         </Show>
@@ -78,7 +78,7 @@ function LibraryItems(props: {
                     type="button"
                     class="ui-button ui-button--icon"
                     aria-label="Previous Library items"
-                    disabled={result().page <= 1}
+                    disabled={loading() || result().page <= 1}
                     onClick={() => move(-1)}
                   >
                     <ChevronLeft size={16} aria-hidden="true" />
@@ -88,7 +88,7 @@ function LibraryItems(props: {
                     type="button"
                     class="ui-button ui-button--icon"
                     aria-label="Next Library items"
-                    disabled={result().page * result().pageSize >= result().total}
+                    disabled={loading() || result().page * result().pageSize >= result().total}
                     onClick={() => move(1)}
                   >
                     <ChevronRight size={16} aria-hidden="true" />
@@ -149,11 +149,15 @@ export default function CustomFilters(props: {
               selected={props.value.topicIds}
               change={(topicIds) => props.change({ topicIds })}
             />
-            <LibraryItems
-              language={props.language}
-              selected={props.value.libraryItemIds}
-              change={(libraryItemIds) => props.change({ libraryItemIds })}
-            />
+            <Show when={props.language} keyed>
+              {(language) => (
+                <LibraryItems
+                  language={language}
+                  selected={props.value.libraryItemIds}
+                  change={(libraryItemIds) => props.change({ libraryItemIds })}
+                />
+              )}
+            </Show>
           </div>
         </div>
         <label class="ui-field">

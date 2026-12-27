@@ -453,7 +453,7 @@ export function previewAudioURLs(id: string) {
 }
 
 export function createItem(item: ItemCreate): Promise<Item> {
-  return writeItem("/items", "POST", item);
+  return writeItem("/items", "POST", item, AbortSignal.timeout(15_000));
 }
 
 export function patchItem(id: string, patch: ItemPatch, signal?: AbortSignal): Promise<Item> {

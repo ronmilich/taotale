@@ -10,7 +10,7 @@ export default function TopicPicker(props: {
   selected: readonly string[];
   change: (ids: string[]) => void;
 }) {
-  const [creating, setCreating] = createSignal(false);
+  const [creating, setCreating] = createSignal<symbol>();
   const [query, setQuery] = createSignal("");
   const searchable = () => (props.topics.items()?.length ?? 0) > 12;
   const choices = createMemo(() => {
@@ -65,7 +65,7 @@ export default function TopicPicker(props: {
         type="button"
         class="ui-button ui-button--text ui-button--compact"
         disabled={!props.topics.items() || props.selected.length >= 10}
-        onClick={() => setCreating(true)}
+        onClick={() => setCreating(Symbol())}
       >
         <Plus size={15} aria-hidden="true" /> Create topic
       </button>
@@ -75,19 +75,23 @@ export default function TopicPicker(props: {
         aria-label="Create topic"
         onCancel={(event) => {
           event.preventDefault();
-          setCreating(false);
+          setCreating(undefined);
         }}
       >
-        <Show when={creating()}>
-          <TopicEditor
-            cancel={() => setCreating(false)}
-            saved={(topic) => {
-              props.topics.save(topic);
-              if (props.selected.length < 10) props.change([...props.selected, topic.id]);
-              setQuery("");
-              setCreating(false);
-            }}
-          />
+        <Show when={creating()} keyed>
+          {(session) => (
+            <TopicEditor
+              cancel={() => setCreating(undefined)}
+              saved={(topic) => {
+                props.topics.save(topic);
+                // Escape may have closed this editor or the user may have opened another.
+                if (session !== creating()) return;
+                if (props.selected.length < 10) props.change([...props.selected, topic.id]);
+                setQuery("");
+                setCreating(undefined);
+              }}
+            />
+          )}
         </Show>
       </dialog>
     </section>

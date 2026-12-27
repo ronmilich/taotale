@@ -29,36 +29,36 @@ import styles from "./Series.module.css";
 
 export default function SeriesDetailsPage(props: { id: string }) {
   const back = useLibraryReturn();
-  const [data, setData] = createSignal<SeriesDetails>();
+  const [data, setData] = createSignal<SeriesDetails | null>();
   const [loading, setLoading] = createSignal(true);
-  const [error, setError] = createSignal("");
-  const [missing, setMissing] = createSignal(false);
+  const [failed, setFailed] = createSignal(false);
+  let disposed = false;
   let request: AbortController | undefined;
-  async function refresh() {
+  let completion: PromiseWithResolvers<boolean> | undefined;
+  function refresh() {
+    if (disposed) return Promise.resolve(false);
+    // Overlapping writes all need the result of the newest read. Aborting
+    // an older read must not release a pending reorder or report a failure.
+    const result = (completion ??= Promise.withResolvers<boolean>());
     request?.abort();
-    const controller = new AbortController();
-    request = controller;
+    request = new AbortController();
     setLoading(true);
+    void load(request.signal, result);
+    return result.promise;
+  }
+  async function load(signal: AbortSignal, result: PromiseWithResolvers<boolean>) {
+    let next: SeriesDetails | null | undefined;
     try {
-      const next = await getSeries(
-        props.id,
-        AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
-      );
-      if (controller.signal.aborted) return false;
-      setData(next);
-      setError("");
-      return true;
+      next = await getSeries(props.id, AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
     } catch (cause) {
-      if (!controller.signal.aborted) {
-        if (cause instanceof ApiError && cause.status === 404) {
-          setMissing(true);
-          setData(undefined);
-        } else setError("Could not load the latest Series details.");
-      }
-      return false;
-    } finally {
-      if (!controller.signal.aborted) setLoading(false);
+      if (cause instanceof ApiError && cause.status === 404) next = null;
     }
+    if (signal.aborted) return;
+    if (next !== undefined) setData(next);
+    setFailed(!next);
+    setLoading(false);
+    completion = undefined;
+    result.resolve(!!next);
   }
   createEffect(
     () => props.id,
@@ -66,19 +66,23 @@ export default function SeriesDetailsPage(props: { id: string }) {
       void refresh();
     },
   );
-  onCleanup(() => request?.abort());
+  onCleanup(() => {
+    disposed = true;
+    request?.abort();
+    completion?.resolve(false);
+  });
   return (
     <Show
-      when={!missing()}
+      when={data() !== null}
       fallback={
         <Page title="Series not found">
           <a href={back("/library")}>Back to Library</a>
         </Page>
       }
     >
-      <Show when={error()}>
+      <Show when={failed()}>
         <div role="alert" class={styles.error}>
-          {error()}{" "}
+          Could not load the latest Series details.{" "}
           <button
             type="button"
             class="ui-button"
@@ -103,7 +107,7 @@ export default function SeriesDetailsPage(props: { id: string }) {
         }
       >
         {(details) => (
-          <SeriesView data={details()} refresh={refresh} loading={loading()} stale={!!error()} />
+          <SeriesView data={details()} refresh={refresh} loading={loading()} stale={failed()} />
         )}
       </Show>
     </Show>
@@ -126,6 +130,10 @@ function SeriesView(props: {
   const [dialog, setDialog] = createSignal<"edit" | "append">();
   let editButton!: HTMLButtonElement;
   const [deleting, setDeleting] = createSignal(false);
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+  });
   const [error, setError] = createSignal("");
   const favorite = useFavorite(series, () => props.refresh(), setSeriesFavorite);
   const reorder = useReorder({
@@ -148,18 +156,14 @@ function SeriesView(props: {
 
   async function remove(chapter?: Chapter) {
     const parent = series();
-    const consequence =
-      parent.itemCount === 0
-        ? "This Series has no chapters."
-        : parent.itemCount === 1
-          ? "Its 1 chapter will become a standalone item."
-          : `All ${parent.itemCount} chapters will become standalone items.`;
+    const count = parent.itemCount;
     const question = chapter
-      ? `Delete “${chapter.title?.trim() || "Untitled draft"}”? This removes chapter ${chapter.position} from “${parent.title}” and deletes the item and its recording. Linked vocabulary entries will remain.`
-      : `Delete Series “${parent.title}”? ${consequence} This removes the Series metadata, Topic associations and order. Each item keeps its text, audio, cover, metadata, vocabulary, reading status and resume position.`;
+      ? `Delete “${chapter.title?.trim() || "Untitled draft"}” (chapter ${chapter.position} of “${parent.title}”) and its recording? Linked vocabulary entries will remain.`
+      : `Delete Series “${parent.title}” (${count} ${count === 1 ? "chapter" : "chapters"})? This removes the Series metadata, Topic links and order. Chapters become standalone items and keep their text, audio, cover, metadata, vocabulary, reading status and resume position.`;
     if (blocked() || !window.confirm(question)) return;
     setDeleting(true);
     setError("");
+    let message = "";
     try {
       if (chapter) {
         await deleteItem(chapter.itemId, {
@@ -168,22 +172,24 @@ function SeriesView(props: {
           version: parent.version,
           position: chapter.position,
         });
-        await props.refresh();
       } else {
         await deleteSeries(parent);
-        navigate(library(), { replace: true });
       }
     } catch (cause) {
-      await props.refresh();
-      setError(
+      message =
         cause instanceof ApiError && cause.status === 409
-          ? "The Series changed. Review the latest chapters, then confirm deletion again."
-          : "Could not confirm deletion. Check the latest details before retrying.",
-      );
-    } finally {
-      setDeleting(false);
-      requestAnimationFrame(() => document.getElementById("manage-series")?.focus());
+          ? "The Series changed. Review the latest chapters before deleting."
+          : "Could not confirm deletion. Check the latest details before retrying.";
     }
+    if (disposed) return;
+    if (chapter || message) await props.refresh();
+    if (disposed) return;
+    setDeleting(false);
+    if (!chapter && !message) return navigate(library(), { replace: true });
+    setError(message);
+    requestAnimationFrame(() => {
+      if (!disposed) document.getElementById("manage-series")?.focus();
+    });
   }
 
   return (

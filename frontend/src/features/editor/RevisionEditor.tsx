@@ -35,6 +35,10 @@ import { useDraftAudio } from "./useDraftAudio";
 type Speech = Pick<WorkingRevision, "sourceText" | "voiceId" | "speakingRate">;
 const speechFields = ["sourceText", "voiceId", "speakingRate"] as const;
 
+function openError(error: unknown) {
+  return error instanceof ApiError ? error.message : "Could not open the working revision.";
+}
+
 function speech(revision: Speech): Speech {
   return {
     sourceText: revision.sourceText,
@@ -66,9 +70,7 @@ export default function RevisionEditor(props: { itemId: string }) {
       <Errored
         fallback={(error) => (
           <>
-            <p role="alert">
-              {error instanceof ApiError ? error.message : "Could not open the working revision."}
-            </p>
+            <p role="alert">{openError(error())}</p>
             <button type="button" class="ui-button" onClick={() => refreshRequest(opened)}>
               Retry
             </button>
@@ -305,6 +307,7 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
     const request = leaveRequest();
     if (!request || busy()) return;
     const confirmed = await save();
+    if (!mounted || leaveRequest() !== request) return;
     setLeaveRequest(undefined);
     if (confirmed) request.retry(true);
   }
@@ -435,7 +438,10 @@ function RevisionForm(props: { itemId: string; initial: WorkingRevision }) {
         ref={leaveDialog}
         class={["ui-dialog", styles.dialog]}
         aria-labelledby="revision-leave"
-        onCancel={() => setLeaveRequest(undefined)}
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!busy()) setLeaveRequest(undefined);
+        }}
       >
         <h2 id="revision-leave">Leave with unsaved changes?</h2>
         <p>You can save the working revision before leaving.</p>

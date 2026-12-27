@@ -23,9 +23,11 @@ export function useReorder(options: {
   let pointer: Pointer | undefined;
   let suppressClick = false;
   let frame = 0;
+  let disposed = false;
 
   const focus = (id: string) =>
     requestAnimationFrame(() => {
+      if (disposed) return;
       const handle = document.getElementById("move-" + id);
       if (handle) handle.focus();
       else document.getElementById("manage-series")?.focus();
@@ -77,7 +79,10 @@ export function useReorder(options: {
       return () => window.removeEventListener("keydown", escape);
     },
   );
-  onCleanup(stopPointer);
+  onCleanup(() => {
+    disposed = true;
+    stopPointer();
+  });
 
   async function place(move: Picked) {
     setPicked(undefined);
@@ -100,25 +105,29 @@ export function useReorder(options: {
     const next = moved(options.chapters(), move.from, move.to);
     setPending(next);
     setNotice("Saving position " + (move.to + 1) + "…");
+    let failure = "";
     try {
       await reorderChapters(series.id, {
         expectedVersion: move.version,
         orderedItemIds: next.map((c) => c.itemId),
       });
-      const loaded = await options.refresh();
-      setNotice(loaded ? "Order saved." : "Order saved. Refresh to see the latest list.");
     } catch (error) {
-      setPending(undefined);
-      const conflict = error instanceof ApiError && error.status === 409;
-      const loaded = await options.refresh();
-      setNotice(
-        (conflict ? "The Series changed." : "Could not confirm the new order.") +
-          (loaded ? " Review the latest order and try again." : " Refresh before trying again."),
-      );
-    } finally {
-      setPending(undefined);
-      focus(move.id);
+      failure =
+        error instanceof ApiError && error.status === 409
+          ? "The Series changed."
+          : "Could not confirm the new order.";
     }
+    if (disposed) return;
+    const loaded = await options.refresh().catch(() => false);
+    if (disposed) return;
+    setPending(undefined);
+    // The page already shows a Retry control if the details read failed.
+    setNotice(
+      failure && loaded
+        ? failure + " Review the latest order and try again."
+        : failure || "Order saved.",
+    );
+    focus(move.id);
   }
   function click(event: MouseEvent, id: string, index: number) {
     if (suppressClick && event.detail) {

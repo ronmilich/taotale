@@ -632,7 +632,7 @@ export default function ReaderArticle(props: {
               closeCollection={() => setCollection(undefined)}
               topics={topics}
               view={view()}
-              loading={isPending(vocabulary)}
+              loading={vocabulary() === undefined || isPending(vocabulary)}
               failed={projection()?.failed === true}
               reload={reloadVocabulary}
               pendingId={statusChange()?.id}

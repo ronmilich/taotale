@@ -106,16 +106,30 @@ it("reports failed writes once and keeps changes in memory", () => {
   expect(view.getByText("24 px")).toBeInTheDocument();
 });
 
+const matchingArticle = {
+  id: "article",
+  automaticVocabularyMatching: true,
+  topicIds: [],
+  languageCode: "zh-CN",
+  readingStatus: "new",
+} as unknown as Item;
+
+it("shows progress when the vocabulary panel opens before automatic matching returns", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const { view, click } = fixture(matchingArticle, pending.promise);
+  view.container.querySelector<HTMLElement>(
+    'aside[aria-label="Article vocabulary"]',
+  )!.scrollIntoView = vi.fn();
+  click("Article vocabulary");
+  expect(view.getByText("Loading linked words…")).toBeVisible();
+  pending.resolve(Response.json({ sourceText: "学习", items: [], annotations: [] }));
+  await view.findByText("No words linked to this article yet.");
+  expect(view.queryByText("Loading linked words…")).toBeNull();
+});
+
 it("suppresses late vocabulary results and clears the last hover before restoring cues", async () => {
   const pending = Promise.withResolvers<Response>();
-  const item = {
-    id: "article",
-    automaticVocabularyMatching: true,
-    topicIds: [],
-    languageCode: "zh-CN",
-    readingStatus: "new",
-  } as unknown as Item;
-  const { view, click, transcript } = fixture(item, pending.promise);
+  const { view, click, transcript } = fixture(matchingArticle, pending.promise);
   click("Vocabulary highlights");
   pending.resolve(
     Response.json({
